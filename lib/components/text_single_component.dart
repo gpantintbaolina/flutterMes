@@ -1,0 +1,27 @@
+import 'package:flutter/material.dart';
+
+class TextSingleComponent extends StatelessWidget {
+  final String textContent;
+  final Color? colorString;
+  final FontWeight? fontWeight;
+  final TextAlign? textAlign;
+  final double? size;
+  const TextSingleComponent(
+      {super.key,
+      this.fontWeight,
+      this.textAlign,
+      this.size,
+      required this.textContent,
+      this.colorString});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(textContent,
+        textAlign: textAlign,
+        style: TextStyle(
+          fontSize: size ?? 14,
+          fontWeight: fontWeight,
+          color: colorString ?? Colors.black,
+        ));
+  }
+}
