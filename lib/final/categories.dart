@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_application_1/interfaces/category_interface.dart';
+import 'package:flutter_application_1/interfaces_frontend/category_interface.dart';
 
 final List<CategoryInterface> categoriesFinal = [
   CategoryInterface(

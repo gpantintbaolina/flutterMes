@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_application_1/config/colors_compoents.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -33,13 +32,14 @@ class _IntroAppState extends State<IntroApp> {
 
   @override
   Widget build(BuildContext context) {
+    Color surface = Theme.of(context).colorScheme.surface;
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [
-          Theme.of(context).colorScheme.primary,
-          colorsDefaults.surface
-        ], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
+            gradient: LinearGradient(
+                colors: [Theme.of(context).colorScheme.primary, surface],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter)),
         child: Center(
           child: SvgPicture.asset(
             'images/logoBgPurple.svg',

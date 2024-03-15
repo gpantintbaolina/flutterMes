@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_application_1/config/colors_compoents.dart';
 import 'package:flutter_application_1/provider/history_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 AppBar appBar = AppBar();
-Color backgroundColor = colorsDefaults.primary;
 
 class BaseAppBar extends StatelessWidget implements PreferredSizeWidget {
   final Text? title;
@@ -19,10 +17,10 @@ class BaseAppBar extends StatelessWidget implements PreferredSizeWidget {
       : super(key: key);
 
   Widget? goBack(HistoryLogProvider value2, BuildContext context) {
+    Color backgroundColor = Theme.of(context).colorScheme.background;
     if (goBackBool != null && goBackBool == true) {
       return TextButton(
           onPressed: () {
-            value2.removeOve();
             value2.removeOve();
             context.go(value2.lastPush);
             // returnPage(context);
@@ -31,7 +29,7 @@ class BaseAppBar extends StatelessWidget implements PreferredSizeWidget {
           },
           child: Icon(
             Icons.arrow_back,
-            color: colorsDefaults.background,
+            color: backgroundColor,
           ));
     }
     return null;
@@ -39,6 +37,7 @@ class BaseAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    Color backgroundColor = Theme.of(context).colorScheme.primary;
     return Consumer<HistoryLogProvider>(builder: (context2, value2, child2) {
       return AppBar(
         title: title ?? const Text(''),

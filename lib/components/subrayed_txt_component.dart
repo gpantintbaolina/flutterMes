@@ -9,6 +9,7 @@ class SubrayedTxtComponent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Color secondary = Theme.of(context).colorScheme.secondary;
     return Row(children: [
       Container(
         width: 4,
@@ -20,7 +21,7 @@ class SubrayedTxtComponent extends StatelessWidget {
       TitleComponent(
         size: 14,
         textContent: textContent,
-        colorString: Colors.black,
+        colorString: secondary,
       ),
     ]);
   }

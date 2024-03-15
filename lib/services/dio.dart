@@ -14,5 +14,24 @@ abstract class HttpDioCustom {
     dio.options.headers = {
       'authorization': 'Bearer $tokenUser',
     };
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onResponse: (options, handler) {
+          return handler.resolve(
+            Response(
+                requestOptions: options.requestOptions,
+                data: options.data[0]['data']),
+          );
+        },
+        onError: (options, handler) {
+          return handler.reject(
+            DioException(
+                requestOptions: options.requestOptions,
+                message:
+                    'Error desconocido. Si el problema persiste, pongase en contacto con nuestro equipo de soporte.'),
+          );
+        },
+      ),
+    );
   }
 }

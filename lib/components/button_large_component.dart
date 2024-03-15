@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_application_1/config/colors_compoents.dart';
 
 class ButttonLargeGradientComponent extends StatelessWidget {
   final String labelText;
@@ -9,21 +8,23 @@ class ButttonLargeGradientComponent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Color backgroundColor = Theme.of(context).colorScheme.background;
+    Color surfaceColor = Theme.of(context).colorScheme.surface;
     return Container(
       width: MediaQuery.of(context).size.width,
       decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          gradient: LinearGradient(colors: [
-            Theme.of(context).colorScheme.primary,
-            colorsDefaults.surface
-          ], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
+          gradient: LinearGradient(
+              colors: [Theme.of(context).colorScheme.primary, surfaceColor],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter)),
       child: TextButton(
         onPressed: () {
           onPressed();
         },
         child: Text(
           labelText,
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(color: backgroundColor),
         ),
       ),
     );

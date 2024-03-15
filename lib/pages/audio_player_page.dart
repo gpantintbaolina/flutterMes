@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
-import 'package:flutter_application_1/config/colors_compoents.dart';
 
 class AudioPlayerPage extends StatefulWidget {
   const AudioPlayerPage({super.key});
@@ -18,13 +17,15 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
 
   @override
   Widget build(BuildContext context) {
+    Color background = Theme.of(context).colorScheme.background;
+    Color primary = Theme.of(context).colorScheme.primary;
     return Scaffold(
       appBar: const BaseAppBar(),
       body: Container(
         height: MediaQuery.of(context).size.height,
         width: MediaQuery.of(context).size.width,
         padding: const EdgeInsets.all(40),
-        decoration: const BoxDecoration(color: Colors.white),
+        decoration: BoxDecoration(color: background),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.start,
@@ -33,7 +34,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
               height: 336,
               width: 352,
               // padding: const EdgeInsets.all(40),
-              decoration: BoxDecoration(color: colorsDefaults.primary),
+              decoration: BoxDecoration(color: primary),
             ),
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),

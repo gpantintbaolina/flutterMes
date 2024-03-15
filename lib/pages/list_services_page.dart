@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/subrayed_txt_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
-import 'package:flutter_application_1/config/colors_compoents.dart';
 import 'package:flutter_application_1/final/categories.dart';
 import 'package:flutter_application_1/hooks/reduce_string.dart';
-import 'package:flutter_application_1/interfaces/category_interface.dart';
+import 'package:flutter_application_1/interfaces_frontend/category_interface.dart';
 import 'package:go_router/go_router.dart';
 
 class ListServicesPage extends StatefulWidget {
@@ -46,6 +45,8 @@ class _ListServicesPageState extends State<ListServicesPage> {
 
   @override
   Widget build(BuildContext context) {
+    Color background = Theme.of(context).colorScheme.background;
+    Color primary = Theme.of(context).colorScheme.primary;
     return Scaffold(
       body: Container(
         margin: const EdgeInsets.only(top: 16),
@@ -53,8 +54,7 @@ class _ListServicesPageState extends State<ListServicesPage> {
         width: MediaQuery.of(context).size.width,
         // height: 300,
         decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            color: colorsDefaults.background),
+            borderRadius: BorderRadius.circular(16), color: background),
         child: Column(
           // crossAxisCount: 1,
           children: [
@@ -66,8 +66,7 @@ class _ListServicesPageState extends State<ListServicesPage> {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8.0),
                     child: SubrayedTxtComponent(
-                        color: colorsDefaults.primary,
-                        textContent: 'Servicios'),
+                        color: primary, textContent: 'Servicios'),
                   ),
                 ],
               ),

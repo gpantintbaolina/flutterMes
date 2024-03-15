@@ -6,9 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
 import 'package:flutter_application_1/components/button_large_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
-import 'package:flutter_application_1/config/colors_compoents.dart';
 import 'package:flutter_application_1/hooks/reduce_string.dart';
-import 'package:flutter_application_1/interfaces/pdf_interface.dart';
+import 'package:flutter_application_1/interfaces_frontend/pdf_interface.dart';
 import 'package:flutter_application_1/services/pdf.dart';
 
 class UpPdfsPage extends StatefulWidget {
@@ -83,7 +82,8 @@ class _UpPdfsPageState extends State<UpPdfsPage> {
                                       textContent: reduceString(
                                           nameFile(item.file.path),
                                           longitudMaxima: 20)),
-                                  activeColor: colorsDefaults.primary,
+                                  activeColor:
+                                      Theme.of(context).colorScheme.primary,
                                   value: item.toUse,
                                   onChanged: (pdf) {
                                     setState(() {
@@ -157,13 +157,14 @@ class _UpPdfsPageState extends State<UpPdfsPage> {
 
   @override
   Widget build(BuildContext context) {
+    Color background = Theme.of(context).colorScheme.background;
     return Scaffold(
       appBar: const BaseAppBar(),
       body: Container(
         height: MediaQuery.of(context).size.height,
         width: MediaQuery.of(context).size.width,
         padding: const EdgeInsets.all(40),
-        decoration: const BoxDecoration(color: Colors.white),
+        decoration: BoxDecoration(color: background),
         child: switchPage(),
       ),
     );

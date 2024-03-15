@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_application_1/config/colors_compoents.dart';
 import 'package:flutter_application_1/config/routes.dart';
 import 'package:flutter_application_1/provider/history_provider.dart';
 import 'package:flutter_application_1/provider/select_servider.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
+import 'package:flutter_application_1/provider/theme_provider.dart';
 import 'package:provider/provider.dart';
 
 void main() {
@@ -16,18 +16,21 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        // ChangeNotifierProvider(create: (context) => SelectProvider()),
+        ChangeNotifierProvider(
+            create: (context) => ThemeProvider(
+                ThemeData(fontFamily: 'DM Sans', colorScheme: colorsDefaults))),
         ChangeNotifierProvider(create: (context) => SelectProvider()),
         ChangeNotifierProvider(create: (context) => HistoryLogProvider()),
         ChangeNotifierProvider(
             create: (context) => SharedPreferencesProvider()),
       ],
-      child: MaterialApp.router(
-        routerConfig: router,
-        debugShowCheckedModeBanner: false,
-        title: 'Material App',
-        theme: ThemeData(colorScheme: colorsDefaults),
-        // theme: ThemeData(fontFamily: 'DM Sans', colorScheme: colorsDefaults),
+      child: Consumer<ThemeProvider>(
+        builder: (context, theme, child) => MaterialApp.router(
+          routerConfig: router,
+          debugShowCheckedModeBanner: false,
+          title: 'Material App',
+          theme: theme.themeData, // Aquí se utiliza el tema del ThemeProvider
+        ),
       ),
     );
   }

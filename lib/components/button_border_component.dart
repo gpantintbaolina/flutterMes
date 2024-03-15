@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
-import 'package:flutter_application_1/config/colors_compoents.dart';
 
 class ButtonBorderComponent extends StatelessWidget {
   final String textContent;
@@ -18,6 +17,8 @@ class ButtonBorderComponent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Color primary = Theme.of(context).colorScheme.primary;
+    Color secondary = Theme.of(context).colorScheme.secondary;
     return TextButton(
         onPressed: onPressed,
         child: Container(
@@ -25,20 +26,18 @@ class ButtonBorderComponent extends StatelessWidget {
             width: width ?? MediaQuery.of(context).size.width - 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              // color: Colors.red,
-              border: Border.all(color: colorBorder ?? colorsDefaults.primary),
+              border: Border.all(color: colorBorder ?? primary),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
               children: [
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                  child:
-                      Icon(Icons.close_rounded, color: colorsDefaults.primary),
+                  child: Icon(Icons.close_rounded, color: primary),
                 ),
                 TextSingleComponent(
                   textContent: textContent,
-                  colorString: colorText ?? Colors.black87,
+                  colorString: colorText ?? secondary,
                 ),
               ],
             )));

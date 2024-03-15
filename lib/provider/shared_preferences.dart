@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_application_1/interfaces/user_interface.dart';
+import 'package:flutter_application_1/interfaces_frontend/user_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SharedPreferencesProvider extends ChangeNotifier {
