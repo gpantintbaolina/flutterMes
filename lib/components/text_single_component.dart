@@ -5,11 +5,13 @@ class TextSingleComponent extends StatelessWidget {
   final Color? colorString;
   final FontWeight? fontWeight;
   final TextAlign? textAlign;
+  final FontStyle? fontStyle;
   final double? size;
   const TextSingleComponent(
       {super.key,
       this.fontWeight,
       this.textAlign,
+      this.fontStyle,
       this.size,
       required this.textContent,
       this.colorString});
@@ -21,6 +23,7 @@ class TextSingleComponent extends StatelessWidget {
         style: TextStyle(
           fontSize: size ?? 14,
           fontWeight: fontWeight,
+          fontStyle: fontStyle,
           color: colorString ?? Colors.black,
         ));
   }

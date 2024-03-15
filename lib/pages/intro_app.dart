@@ -23,7 +23,7 @@ class _IntroAppState extends State<IntroApp> {
 
   validateUser(BuildContext context) async {
     await Provider.of<SharedPreferencesProvider>(context, listen: false).init();
-    if (mounted) context.go('/auth/dashboard');
+    if (mounted) context.go('/auth/dashboard/1');
     // if (mounted) {
     //   final Response res = await UserDio(context: context).authMe();
     //   print('REEES ${res}');

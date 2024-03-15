@@ -1,13 +1,15 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
-import 'package:flutter_application_1/components/button_border_component.dart';
 import 'package:flutter_application_1/components/button_large_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/config/colors_compoents.dart';
 import 'package:flutter_application_1/hooks/reduce_string.dart';
+import 'package:flutter_application_1/interfaces/pdf_interface.dart';
+import 'package:flutter_application_1/services/pdf.dart';
 
 class UpPdfsPage extends StatefulWidget {
   const UpPdfsPage({super.key});
@@ -19,11 +21,10 @@ class UpPdfsPage extends StatefulWidget {
 List cards = [];
 
 class _UpPdfsPageState extends State<UpPdfsPage> {
-  List<File> files = [];
-  List filesSelected = [];
+  List<PdfInterface> files = [];
+  int page = 1;
+
   Future pickPDFS() async {
-    // return ExtStorage.getExternalStoragePublicDirectory(
-    //     ExtStorage.DIRECTORY_DOWNLOADS);
     FilePickerResult? result = await FilePicker.platform.pickFiles(
       allowMultiple: true,
       type: FileType.custom,
@@ -33,16 +34,125 @@ class _UpPdfsPageState extends State<UpPdfsPage> {
     if (result != null) {
       List<File> newFiles = result.paths.map((path) => File(path!)).toList();
       setState(() {
-        files = newFiles;
+        for (var el in newFiles) {
+          files.add(PdfInterface(file: el, toUse: true));
+        }
       });
-      print('files $files');
     } else {
       // User canceled the picker
     }
   }
 
+  Widget switchPage() {
+    switch (page) {
+      case 2:
+        return TextButton(
+            onPressed: () {
+              setState(() {
+                page = 1;
+              });
+            },
+            child: const Text('Ver presupuesto'));
+      default:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.start,
+          children: [
+            const TextSingleComponent(
+                textAlign: TextAlign.center,
+                textContent: 'Hasta un maximo de 3 PDF al mismo tiempo'),
+            SizedBox(
+              height: MediaQuery.of(context).size.height - 370,
+              child: ListView.builder(
+                  itemCount: files.length,
+                  scrollDirection: Axis.vertical,
+                  shrinkWrap: true,
+                  itemBuilder: (BuildContext context, int index) {
+                    final PdfInterface item = files.elementAt(index);
+                    return Container(
+                      margin: const EdgeInsets.only(top: 8),
+                      child: TextButton(
+                        onPressed: () {},
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: CheckboxListTile(
+                                  title: TextSingleComponent(
+                                      textContent: reduceString(
+                                          nameFile(item.file.path),
+                                          longitudMaxima: 20)),
+                                  activeColor: colorsDefaults.primary,
+                                  value: item.toUse,
+                                  onChanged: (pdf) {
+                                    setState(() {
+                                      item.toUse = !item.toUse;
+                                    });
+                                  }),
+                            )
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+            ),
+            ButttonLargeGradientComponent(
+              labelText: 'Cargar PDFS',
+              onPressed: pickPDFS,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8.0),
+              child: ButttonLargeGradientComponent(
+                labelText: 'Ver presupuesto',
+                onPressed: () {
+                  setState(() {
+                    pdfAmount();
+                    page = 2;
+                  });
+                },
+              ),
+            )
+          ],
+        );
+    }
+  }
+
   String nameFile(String namePath) {
     return namePath.split(Platform.pathSeparator).last;
+  }
+
+  Future pdfAmount() async {
+    FormData formData = FormData();
+    List<PdfInterface> fileUps = [
+      ...files.where((e) {
+        return e.toUse == true;
+      })
+    ];
+    List<File> justFilesUp = [
+      ...fileUps.map((e) {
+        return e.file;
+      })
+    ];
+
+    for (File file in justFilesUp) {
+      String fileName =
+          file.path.split('/').last; // Obtiene el nombre del archivo
+      formData.files.add(MapEntry(
+        'pdf[]', // La clave para los archivos (puedes cambiarla según tus necesidades)
+        await MultipartFile.fromFile(file.path, filename: fileName),
+      ));
+    }
+
+    try {
+      if (mounted) {
+        final Response response =
+            await PdfDio(context: context).amount(formData);
+        print('Respuesta del servidor: ${response.data}');
+      }
+    } catch (error) {
+      print('Error al cargar archivos: $error');
+    }
   }
 
   @override
@@ -54,70 +164,7 @@ class _UpPdfsPageState extends State<UpPdfsPage> {
         width: MediaQuery.of(context).size.width,
         padding: const EdgeInsets.all(40),
         decoration: const BoxDecoration(color: Colors.white),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.start,
-          children: [
-            ButttonLargeGradientComponent(
-              labelText: 'Cargar PDFS',
-              onPressed: pickPDFS,
-            ),
-            // ButtonBorderComponent(
-            //   textContent: reduceString(
-            //       'qldsahkldsadlñashdjñahdñasdhsakdaskdslhdsahdahdklsalkdhljsadq',
-            //       longitudMaxima: 25),
-            // ),
-
-            ListView.builder(
-                itemCount: files.length,
-                scrollDirection: Axis.vertical,
-                shrinkWrap: true,
-                itemBuilder: (BuildContext context, int index) {
-                  final File item = files.elementAt(index);
-                  return Container(
-                    margin: const EdgeInsets.only(top: 8),
-                    child: TextButton(
-                      onPressed: () {
-                        print('fileee $item');
-                        // widget.handleScreen(item);
-                      },
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          const Row(
-                            children: [
-                              // SvgCustom(
-                              //     routeSvg:
-                              //         'images/credit_cart_visa.svg',
-                              //     semanticsLabel: 'credit_card'),
-                              Padding(
-                                padding: EdgeInsets.only(left: 16.0),
-                                child: TextSingleComponent(
-                                    size: 12,
-                                    colorString: Colors.black,
-                                    fontWeight: FontWeight.w900,
-                                    textContent: '**** **** **** 6754'),
-                              ),
-                            ],
-                          ),
-                          Radio(
-                              activeColor: colorsDefaults.primary,
-                              value: item,
-                              groupValue: filesSelected,
-                              onChanged: (a) {
-                                print('aaa $a');
-                                setState(() {
-                                  filesSelected = [];
-                                });
-                              })
-                        ],
-                      ),
-                    ),
-                  );
-                })
-          ],
-        ),
+        child: switchPage(),
       ),
     );
   }

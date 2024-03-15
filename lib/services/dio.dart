@@ -10,7 +10,7 @@ abstract class HttpDioCustom {
     final tokenUser =
         Provider.of<SharedPreferencesProvider>(context, listen: false)
             .tokenUser;
-    dio.options.baseUrl = 'https://apitasking.onrender.com';
+    dio.options.baseUrl = 'https://copynow.zapto.org';
     dio.options.headers = {
       'authorization': 'Bearer $tokenUser',
     };

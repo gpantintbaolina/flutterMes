@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/config/colors_compoents.dart';
 import 'package:flutter_application_1/config/routes.dart';
+import 'package:flutter_application_1/provider/history_provider.dart';
+import 'package:flutter_application_1/provider/select_servider.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:provider/provider.dart';
 
@@ -10,12 +12,13 @@ void main() {
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
-// final dioDio  = await SharedPreferences.getInstance();
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        // ChangeNotifierProvider(create: (context) => DioProvider()),
+        // ChangeNotifierProvider(create: (context) => SelectProvider()),
+        ChangeNotifierProvider(create: (context) => SelectProvider()),
+        ChangeNotifierProvider(create: (context) => HistoryLogProvider()),
         ChangeNotifierProvider(
             create: (context) => SharedPreferencesProvider()),
       ],
