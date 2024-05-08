@@ -5,6 +5,9 @@ class LoaderComponent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const CircularProgressIndicator();
+    return const Center(
+        child: const CircularProgressIndicator(
+      color: Colors.white,
+    ));
   }
 }

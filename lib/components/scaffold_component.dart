@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/hooks/return_page.dart';
-import 'package:flutter_application_1/pages/audio_player_page.dart';
+import 'package:flutter_application_1/pages/dashboard.dart';
 import 'package:flutter_application_1/pages/list_services_page.dart';
 import 'package:flutter_application_1/provider/history_provider.dart';
 import 'package:provider/provider.dart';
@@ -15,7 +15,7 @@ class ScaffoldComponent extends StatefulWidget {
 
 class _ScaffoldComponentState extends State<ScaffoldComponent> {
   int _selectedIndex = 0;
-  Widget widgetPresent = const AudioPlayerPage();
+  Widget widgetPresent = const DashboardPage();
   void _onItemTapped(
       int index, HistoryLogProvider history, BuildContext context) {
     setState(() {
@@ -31,7 +31,7 @@ class _ScaffoldComponentState extends State<ScaffoldComponent> {
         widgetPresent = const ListServicesPage();
       default:
         pushingHistory(context, '/auth/dashboard/0');
-        widgetPresent = const AudioPlayerPage();
+        widgetPresent = const DashboardPage();
     }
   }
 

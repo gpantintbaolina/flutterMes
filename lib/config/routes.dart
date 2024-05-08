@@ -1,6 +1,7 @@
-import 'package:flutter_application_1/components/scaffold_component.dart';
 import 'package:flutter_application_1/final/page_builder.dart';
-import 'package:flutter_application_1/pages/form_pdf_audio.dart';
+import 'package:flutter_application_1/pages/dashboard.dart';
+import 'package:flutter_application_1/pages/gmao_asset2_list_page.dart';
+import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/pages/intro_app.dart';
 import 'package:go_router/go_router.dart';
 
@@ -13,16 +14,10 @@ final router = GoRouter(
           pageBuilder(context, state, const IntroApp()),
     ),
     GoRoute(
-        path: '/form',
-        redirect: (context, state) {
-          return state.fullPath;
-        },
-        routes: [
-          GoRoute(
-              path: 'pdfAudio',
-              builder: (context, state) =>
-                  pageBuilder(context, state, const PdfAudioForm()))
-        ]),
+      path: '/login',
+      builder: (context, state) =>
+          pageBuilder(context, state, const LoginPage()),
+    ),
     GoRoute(
         path: '/auth',
         redirect: (context, state) {
@@ -37,17 +32,27 @@ final router = GoRouter(
         routes: [
           GoRoute(
               path: 'dashboard/:id',
-              builder: (context, state) {
-                print(state.pathParameters);
-                final int id = int.parse(state.pathParameters['id'] ?? '0');
-                print(id);
-                return pageBuilder(
-                    context,
-                    state,
-                    ScaffoldComponent(
-                      pageIndex: id,
-                    ));
-              }),
+              builder: (context, state) =>
+                  pageBuilder(context, state, const DashboardPage())),
+          GoRoute(
+              path: 'module',
+              redirect: (context, state) {
+                return state.uri.path;
+              },
+              routes: [
+                GoRoute(
+                    path: 'gmao_assets2',
+                    redirect: (context, state) {
+                      return state.uri.path;
+                    },
+                    routes: [
+                      GoRoute(
+                        path: 'list',
+                        builder: (context, state) => pageBuilder(
+                            context, state, const GmaoAsset2ListPage()),
+                      ),
+                    ]),
+              ])
         ]),
   ],
 );

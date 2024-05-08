@@ -1,0 +1,122 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_application_1/components/app_bar.dart';
+import 'package:flutter_application_1/components/text_single_component.dart';
+import 'package:flutter_application_1/config/modules_actives.dart';
+import 'package:flutter_application_1/final/snack_bar.dart';
+import 'package:flutter_application_1/interfaces_frontend/menu_interface.dart';
+import 'package:flutter_application_1/lang/global.dart';
+import 'package:flutter_application_1/provider/shared_preferences.dart';
+import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+class DashboardPage extends StatefulWidget {
+  const DashboardPage({super.key});
+
+  @override
+  // ignore: library_private_types_in_public_api
+  _DashboardPageState createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<DashboardPage> {
+  // DashboardPage _player = DashboardPage();
+  double currentSeg = 0;
+  List<Module> currentModules = [];
+
+  logOut() async {
+    final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
+    if (mounted) {
+      user.close();
+      context.go('/login');
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+
+    handleModules();
+  }
+
+  handleModules() async {
+    await Provider.of<SharedPreferencesProvider>(context, listen: false).init();
+    try {
+      // ignore: use_build_context_synchronously
+      final response = await GetHttpClientCustom().getUrl(
+        context: context,
+        urlPath: 'api/v1/auths2/config/modules?auth_user=true',
+        // loader: false,
+      );
+      final String lang =
+          // ignore: use_build_context_synchronously
+          Provider.of<SharedPreferencesProvider>(context, listen: false).lang;
+      // api/v1/login
+
+      List<Module> modules = [];
+      final modulesRaw = response['data'];
+      for (var element in modulesRaw) {
+        final spitName = element['name'].toString().split(' / ').last;
+        final wordExists = globalLang[spitName];
+        if (wordExists == null) {
+          modules.add(Module(name: spitName, key: element['key']));
+        } else {
+          modules.add(
+              Module(name: wordExists[lang] ?? spitName, key: element['key']));
+        }
+      }
+
+      final List<Module> listModulesActives = modules
+          .where((element) => modulesActives.contains(element.key))
+          .toList();
+
+      setState(() {
+        currentModules = listModulesActives;
+      });
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Color background = Theme.of(context).colorScheme.background;
+    return Scaffold(
+      appBar: const BaseAppBar(
+        titleCode: 'MSDRL01',
+      ),
+      body: Container(
+        height: MediaQuery.of(context).size.height,
+        width: MediaQuery.of(context).size.width,
+        padding: const EdgeInsets.all(40),
+        decoration: BoxDecoration(color: background),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.start,
+          children: [
+            // Padding(
+            //   padding: const EdgeInsets.only(top: 16.0),
+            //   child: ButttonLargeGradientComponent(
+            //       labelText: traslate(context: context, code: 'MSAUTH02'),
+            //       onPressed: logOut),
+            // ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: currentModules.length,
+                itemBuilder: (context, index) {
+                  final Module module = currentModules.elementAt(index);
+                  return TextButton(
+                      onPressed: () {
+                        context.go('/auth/module/${module.key}/list');
+                      },
+                      child: TextSingleComponent(textContent: module.name));
+                },
+              ),
+            )
+          ],
+        ),
+      ),
+    );
+  }
+}

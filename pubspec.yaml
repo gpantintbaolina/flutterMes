@@ -41,6 +41,10 @@ dependencies:
   shared_preferences: ^2.2.1
   provider: ^6.0.5
   file_picker: ^6.2.0
+  flutter_translate: ^4.0.4
+  curl_logger_dio_interceptor: ^1.0.0
+  http: ^1.1.0
+  cross_scroll: ^0.1.1
 
 dev_dependencies:
   flutter_test:

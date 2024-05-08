@@ -8,7 +8,6 @@ import 'package:flutter_application_1/components/button_large_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/hooks/reduce_string.dart';
 import 'package:flutter_application_1/interfaces_frontend/pdf_interface.dart';
-import 'package:flutter_application_1/services/pdf.dart';
 
 class UpPdfsPage extends StatefulWidget {
   const UpPdfsPage({super.key});
@@ -144,15 +143,15 @@ class _UpPdfsPageState extends State<UpPdfsPage> {
       ));
     }
 
-    try {
-      if (mounted) {
-        final Response response =
-            await PdfDio(context: context).amount(formData);
-        print('Respuesta del servidor: ${response.data}');
-      }
-    } catch (error) {
-      print('Error al cargar archivos: $error');
-    }
+    // try {
+    //   if (mounted) {
+    //     final Response response =
+    //         await PdfDio(context: context).amount(formData);
+    //     print('Respuesta del servidor: ${response.data}');
+    //   }
+    // } catch (error) {
+    //   print('Error al cargar archivos: $error');
+    // }
   }
 
   @override

@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 
 const ColorScheme colorsDefaults = ColorScheme(
-    background: Colors.white,
-    onBackground: Color(0xFF929292),
-    brightness: Brightness.light,
-    secondary: Colors.black,
-    onSecondary: Colors.black26,
-    error: Color(0xFFFF0000),
-    onError: Colors.white,
-    surface: Color(0xFF5C19A0),
-    onSurface: Colors.white,
-    primary: Color(0xFF5C19A0),
-    onPrimary: Colors.white);
+  background: Color(0xFFEFEFEF),
+  onBackground: Color(0xFF333333),
+  brightness: Brightness.light,
+  secondary: Color(0xFF009688),
+  onSecondary: Color(0xFFFFFFFF),
+  error: Color(0xFFD32F2F),
+  onError: Color(0xFFFFFFFF),
+  surface: Color.fromARGB(255, 20, 83, 164),
+  onSurface: Color(0xFFFFFFFF),
+  primary: Color.fromARGB(255, 12, 106, 182),
+  onPrimary: Color(0xFFFFFFFF),
+);
 
 class ThemeProvider with ChangeNotifier {
   ThemeData? themeData =
