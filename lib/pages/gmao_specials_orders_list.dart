@@ -16,18 +16,24 @@ class _GmaoSpecialOrdersPageState extends State<GmaoSpecialOrdersPage> {
       urlGet: 'api/v1/gmao/order2',
       format: (element) {
         return {
-          'gp_id': element['id'] ?? '',
-          'gp_type': element['type']['name_maintenancetype'] ?? '',
-          'MSDRLS07': element['individual']['asset']['name_asset'] ?? '',
-          'gp_hours_estimated': element['estimated_time'] ?? '',
-          'MSINPUT05': element['description_order'] ?? '',
-          'Técnico/Proveedor': element['executor']['providers']
+          'gp_id': element?['id'] ?? '',
+          'gp_type': element?['type']?['name_maintenancetype'] ?? '',
+          'gp_state': element?['status']?['name_status'] ?? '',
+          'MSDRLS07': element?['individual']?['asset']?['name_asset'] ?? '',
+          'gp_hours_estimated': element?['estimated_time'] ?? '',
+          'MSINPUT05': element?['description_order'] ?? '',
+          'Técnico/Proveedor': element?['executor']?['providers']
                   ?['business_name'] ??
-              element['executor']['staff']?['fullname'] ??
+              element?['executor']?['staff']?['fullname'] ??
               '',
-          'gp_type_maintenance_2': element['type']['name_maintenancetype'],
+          'Solicitante': element?['staff']?['fullname'] ?? '',
+          'gp_priority': element?['priority']?['name_priority'] ?? '',
+          'gp_type_maintenance_2':
+              element?['type']?['name_maintenancetype'] ?? '',
           // 'gp_priority': element['priority']['name_priority'] ?? '',
-          'Fecha de inicio estimada': element['start_date'] ?? ''
+          'Fecha de inicio estimada': element?['start_date'] ?? '',
+          'Fecha de inicio real': element?['start_date'] ?? '',
+          'Fecha de finalización real': element?['start_date'] ?? '',
         };
       },
     );

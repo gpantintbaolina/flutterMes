@@ -55,6 +55,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
     try {
       // ignore: use_build_context_synchronously
       final response = await GetHttpClientCustom().getUrl(
+        loader: scrolling == true ? false : true,
         context: context,
         urlPath:
             '${widget.urlGet}/list?isList=true&search=${searchController.text}&paginate=10&page=$currentPage',
@@ -63,8 +64,9 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
       // print('res ${response['data']}');
       final listRaw = response['data']['data'];
       final List<Map> format = [];
+
       if (listRaw.isEmpty) {
-        final Map mapFormat = widget.format();
+        final Map mapFormat = widget.format({});
         format.add(mapFormat);
       } else {
         for (var element in listRaw) {
@@ -150,13 +152,13 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                   for (var i = 0; i < keys.length; i++) {
                     rowRaw.add(Flex(
                       direction: Axis.vertical,
-                      mainAxisAlignment: MainAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         TitleComponent(
                           size: 16,
                           textContent:
-                              traslate(context: context, code: keys[i]),
+                              '${traslate(context: context, code: keys[i])}:',
                           colorString: Theme.of(context).colorScheme.background,
                         ),
                         TextSingleComponent(
@@ -168,15 +170,21 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                       ],
                     ));
                   }
-                  return Container(
-                    width: MediaQuery.of(context).size.width,
-                    margin: const EdgeInsets.symmetric(vertical: 8),
-                    padding: const EdgeInsets.all(32),
-                    decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary,
-                        borderRadius: BorderRadius.circular(16)),
-                    child: Wrap(
-                        spacing: 16, runSpacing: 16, children: [...rowRaw]),
+                  return TextButton(
+                    onPressed: () {},
+                    child: Container(
+                      width: MediaQuery.of(context).size.width,
+                      margin: const EdgeInsets.symmetric(vertical: 8),
+                      padding: const EdgeInsets.all(32),
+                      decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary,
+                          borderRadius: BorderRadius.circular(16)),
+                      child: Wrap(
+                          // runAlignment: WrapAlignment.end,
+                          spacing: 16,
+                          runSpacing: 16,
+                          children: [...rowRaw]),
+                    ),
                   );
                 },
               ),
