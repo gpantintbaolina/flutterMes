@@ -1,1 +1,5 @@
-final List<String> modulesActives = ["gmao_assets2", "gmao_movements"];
+final List<String> modulesActives = [
+  "gmao_view_technical",
+  'gmao_special_orders'
+];
+// "gmao_assets2"

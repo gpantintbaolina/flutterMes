@@ -114,7 +114,15 @@ class _GmaoAsset2ListPageState extends State<GmaoAsset2ListPage> {
         body: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(
-            children: [Expanded(child: MesDataTableComponent(info: assets))],
+            children: [
+              Expanded(child: MesDataTableComponent(info: assets)),
+              Container(
+                width: 300,
+                height: 300,
+                child:
+                    Flex(direction: Axis.horizontal, children: [Text('qlq')]),
+              )
+            ],
           ),
         ));
   }
