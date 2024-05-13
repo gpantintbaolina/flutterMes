@@ -33,50 +33,49 @@ class TextFieldComponent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      // height: ,
-      child: TextFormField(
-        onTap: onTap,
-        enabled: enabled,
-        obscureText: obscureText ?? false,
-        controller: controller,
-        onChanged: onChanged,
-        maxLines: maxLines,
-        validator: validator,
-        inputFormatters: onlyNumbers == true
-            ? <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly]
-            : null, // Only numbers can
-        // style: TextStyle(backgroundColor: Colors.blue),
-        decoration: InputDecoration(
-          suffixIcon: suffixIcon,
-          prefixIcon: prefixIcon,
-          filled: true,
-          fillColor: bgColor,
-          floatingLabelStyle:
-              const TextStyle(inherit: true, fontWeight: FontWeight.bold),
-          labelText: label,
-          labelStyle: TextStyle(color: Theme.of(context).colorScheme.primary),
-          enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(
-                color: Theme.of(context).colorScheme.primary,
-              )),
-          disabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Colors.grey)),
-          errorBorder: OutlineInputBorder(
-              borderSide:
-                  BorderSide(color: Theme.of(context).colorScheme.error),
-              borderRadius: BorderRadius.circular(12)),
-          // focusedErrorBorder: OutlineInputBorder(
-          //   borderSide:
-          //       BorderSide(color: Theme.of(context).colorScheme.error),
-          //   borderRadius: BorderRadius.circular(12),
-          // ),
-          errorMaxLines: 1,
-          // errorStyle:
-          //     const TextStyle(fontSize: 12, overflow: TextOverflow.visible),
-        ),
+    return TextFormField(
+      onTap: onTap,
+      enabled: enabled,
+      obscureText: obscureText ?? false,
+      controller: controller,
+      onChanged: onChanged,
+      maxLines: maxLines,
+      validator: validator,
+      inputFormatters: onlyNumbers == true
+          ? <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly]
+          : null, // Only numbers can
+      // style: TextStyle(backgroundColor: Colors.blue),
+      decoration: InputDecoration(
+        suffixIcon: suffixIcon,
+        prefixIcon: prefixIcon,
+        filled: true,
+        fillColor: bgColor,
+        floatingLabelStyle:
+            const TextStyle(inherit: true, fontWeight: FontWeight.bold),
+        labelText: label,
+        labelStyle: TextStyle(
+            color: enabled == true
+                ? Theme.of(context).colorScheme.primary
+                : Colors.grey),
+        enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(
+              color: Theme.of(context).colorScheme.primary,
+            )),
+        disabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Colors.grey)),
+        errorBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: Theme.of(context).colorScheme.error),
+            borderRadius: BorderRadius.circular(12)),
+        // focusedErrorBorder: OutlineInputBorder(
+        //   borderSide:
+        //       BorderSide(color: Theme.of(context).colorScheme.error),
+        //   borderRadius: BorderRadius.circular(12),
+        // ),
+        errorMaxLines: 1,
+        // errorStyle:
+        //     const TextStyle(fontSize: 12, overflow: TextOverflow.visible),
       ),
     );
   }

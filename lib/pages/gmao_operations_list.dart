@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
+import 'package:go_router/go_router.dart';
 
 class GmaoOperationsPage extends StatefulWidget {
   const GmaoOperationsPage({super.key});
@@ -14,6 +15,9 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
     return MesDataTablePage(
       codeTitle: 'Operaciones',
       urlGet: 'api/v1/gmao/order2',
+      onClick: (element) {
+        context.go('/auth/module/gmao_view_technical/edit/${element['gp_id']}');
+      },
       format: (element) {
         return {
           'gp_id': element['id'] ?? '',

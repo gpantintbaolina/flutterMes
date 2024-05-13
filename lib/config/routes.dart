@@ -1,6 +1,7 @@
 import 'package:flutter_application_1/final/page_builder.dart';
 import 'package:flutter_application_1/pages/dashboard.dart';
 import 'package:flutter_application_1/pages/gmao_asset2_list_page.dart';
+import 'package:flutter_application_1/pages/gmao_operations_edit.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list.dart';
 import 'package:flutter_application_1/pages/gmao_specials_orders_list.dart';
 import 'package:flutter_application_1/pages/login_page.dart';
@@ -64,6 +65,19 @@ final router = GoRouter(
                         path: 'list',
                         builder: (context, state) => pageBuilder(
                             context, state, const GmaoOperationsPage()),
+                      ),
+                      GoRoute(
+                        path: 'edit/:id',
+                        builder: (context, state) {
+                          final int id =
+                              int.parse(state.pathParameters['id'] ?? '0');
+                          return pageBuilder(
+                              context,
+                              state,
+                              GmaoOperationsEditPage(
+                                id: id,
+                              ));
+                        },
                       ),
                     ]),
                 GoRoute(

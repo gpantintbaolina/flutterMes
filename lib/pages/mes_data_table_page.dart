@@ -13,8 +13,10 @@ class MesDataTablePage extends StatefulWidget {
   final String codeTitle;
   final String urlGet;
   final Function format;
+  final Function? onClick;
   const MesDataTablePage(
       {super.key,
+      this.onClick,
       required this.codeTitle,
       required this.urlGet,
       required this.format});
@@ -55,7 +57,6 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
     try {
       // ignore: use_build_context_synchronously
       final response = await GetHttpClientCustom().getUrl(
-        loader: scrolling == true ? false : true,
         context: context,
         urlPath:
             '${widget.urlGet}/list?isList=true&search=${searchController.text}&paginate=10&page=$currentPage',
@@ -66,8 +67,8 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
       final List<Map> format = [];
 
       if (listRaw.isEmpty) {
-        final Map mapFormat = widget.format({});
-        format.add(mapFormat);
+        // final Map mapFormat = widget.format({});
+        // format.add(mapFormat);
       } else {
         for (var element in listRaw) {
           final Map mapFormat = widget.format(element);
@@ -164,17 +165,21 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                         TextSingleComponent(
                           fontStyle: FontStyle.italic,
                           textContent: reduceString(values[i].toString(),
-                              longitudMaxima: 12),
+                              longitudMaxima: 16),
                           colorString: Theme.of(context).colorScheme.background,
                         ),
                       ],
                     ));
                   }
                   return TextButton(
-                    onPressed: () {},
+                    onPressed: () {
+                      if (widget.onClick != null) {
+                        widget.onClick!(element);
+                      }
+                    },
                     child: Container(
                       width: MediaQuery.of(context).size.width,
-                      margin: const EdgeInsets.symmetric(vertical: 8),
+                      // margin: const EdgeInsets.symmetric(vertical: 0),
                       padding: const EdgeInsets.all(32),
                       decoration: BoxDecoration(
                           color: Theme.of(context).colorScheme.primary,

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
-import 'package:flutter_application_1/components/text_single_component.dart';
+import 'package:flutter_application_1/components/button_large_component.dart';
 import 'package:flutter_application_1/config/modules_actives.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/interfaces_frontend/menu_interface.dart';
@@ -106,11 +106,20 @@ class _DashboardPageState extends State<DashboardPage> {
                 itemCount: currentModules.length,
                 itemBuilder: (context, index) {
                   final Module module = currentModules.elementAt(index);
-                  return TextButton(
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4.0),
+                    child: ButttonLargeGradientComponent(
+                      labelText: module.name,
                       onPressed: () {
                         context.go('/auth/module/${module.key}/list');
                       },
-                      child: TextSingleComponent(textContent: module.name));
+                    ),
+                  );
+                  // return TextButton(
+                  //     onPressed: () {
+                  //       context.go('/auth/module/${module.key}/list');
+                  //     },
+                  //     child: TextSingleComponent(textContent: module.name));
                 },
               ),
             )

@@ -1,0 +1,57 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_application_1/config/traslate.dart';
+
+class SelectComponent extends StatelessWidget {
+  final List<DropdownMenuItem> items;
+  final dynamic value;
+  final String label;
+  final void Function(dynamic)? onChanged;
+  final void Function()? onTap;
+
+  const SelectComponent(
+      {super.key,
+      this.onTap,
+      this.onChanged,
+      required this.label,
+      required this.items,
+      required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DropdownButtonFormField(
+          decoration: InputDecoration(
+              label: Text(traslate(context: context, code: label)),
+              enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(
+                    color: onChanged == null
+                        ? Colors.grey
+                        : Theme.of(context).colorScheme.primary,
+                  )),
+              disabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Colors.grey)),
+              errorBorder: OutlineInputBorder(
+                  borderSide:
+                      BorderSide(color: Theme.of(context).colorScheme.error),
+                  borderRadius: BorderRadius.circular(12)),
+              fillColor: Theme.of(context).colorScheme.background),
+          isExpanded: true,
+          value: value,
+          items: items,
+          onChanged: onChanged,
+          onTap: onTap,
+        )
+
+        // Wrap(
+        //   direction: Axis.horizontal,
+        //   children:createChip() ,
+        // )
+      ],
+    );
+  }
+}
