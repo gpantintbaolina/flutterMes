@@ -165,7 +165,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                         TextSingleComponent(
                           fontStyle: FontStyle.italic,
                           textContent: reduceString(values[i].toString(),
-                              longitudMaxima: 16),
+                              longitudMaxima: 12),
                           colorString: Theme.of(context).colorScheme.background,
                         ),
                       ],

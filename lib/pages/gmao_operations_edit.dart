@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/components/select_multiple_component.dart';
@@ -29,7 +30,6 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   List<DropdownMenuItem> state = [];
   int? valueReplacement;
   List<Map> replacement = [];
-
   TextEditingController assetIndividual = TextEditingController();
   TextEditingController location = TextEditingController();
   TextEditingController typeAsset = TextEditingController();
@@ -38,6 +38,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   TextEditingController dateRequest = TextEditingController();
   // TextEditingController replacement = TextEditingController();
   TextEditingController notes = TextEditingController();
+  DateTime? pauseTime;
+  String? hs;
 
   @override
   void initState() {
@@ -129,6 +131,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         level.text = register?['severity']?['name'] ?? '';
         dateRequest.text = register?['start_date'] ?? '';
         notes.text = register?['observations'] ?? '';
+        pauseTime = DateTime.tryParse(register['date_pause_time']);
+        hs = register['hs'];
         // valueReplacement?.addAll(listRaw);
         // status = register?['status_id']?['name'] ?? '';
         // assetIndividual.text = register['individual']['asset']['name_asset'];
@@ -237,103 +241,386 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     }
   }
 
+  FloatingActionButtonLocation? handleDirectionFloat() {
+    if (valueState == null) {
+      return null;
+    } else {
+      switch (valueState) {
+        // Por iniciar
+        case 4:
+          return null;
+        case 10:
+          return FloatingActionButtonLocation.centerFloat;
+        default:
+          return FloatingActionButtonLocation.endFloat;
+      }
+    }
+  }
+
+  Widget? handleFixedBtnWidget() {
+    if (valueState == null) {
+      return null;
+    } else {
+      final isPause = valueState == 6;
+      final isExecutting = valueState == 7;
+      switch (valueState) {
+        // Por iniciar
+        case 4:
+          return null;
+        case 10:
+          return Container(
+              padding: const EdgeInsets.all(16),
+              width: MediaQuery.of(context).size.width,
+              decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.onSecondary),
+              child: ElevatedButton(
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (context) {
+                        return AlertDialog(
+                          content: SizedBox(
+                            width: 300,
+                            height: 180,
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.sd_card_alert_rounded,
+                                  size: 80,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                                const TextSingleComponent(
+                                  fontWeight: FontWeight.bold,
+                                  textContent:
+                                      '¿Informacion del puesto de trabajo y EPIS necesarias para el trabajo?',
+                                  textAlign: TextAlign.center,
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8.0),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    // mainAxisAlignment:
+                                    //     MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      ElevatedButton(
+                                          onPressed: () {
+                                            closeDialog(context);
+                                          },
+                                          child: Text('Cancelar')),
+                                      Padding(
+                                        padding:
+                                            const EdgeInsets.only(left: 8.0),
+                                        child: ElevatedButton(
+                                            onPressed: () async {
+                                              final DateTime currentTime =
+                                                  DateTime.timestamp();
+                                              try {
+                                                // ignore: use_build_context_synchronously
+                                                GetHttpClientCustom().postUrl(
+                                                    loader: false,
+                                                    context: context,
+                                                    urlPath:
+                                                        'api/v1/gmao/order2/epis',
+                                                    jsonData: {
+                                                      'epis_approved': 1,
+                                                      'id': widget.id,
+                                                    });
+                                                await GetHttpClientCustom().putUrl(
+                                                    context: context,
+                                                    urlPath:
+                                                        'api/v1/gmao/order2/${widget.id}',
+                                                    jsonData: {
+                                                      'date_start_time':
+                                                          currentTime
+                                                              .toString(),
+                                                      'date_pause_time':
+                                                          currentTime
+                                                              .toString(),
+                                                      'status_id': 7,
+                                                      'hs': '0',
+                                                    });
+                                                if (mounted) {
+                                                  closeDialog(context);
+                                                  handleRegister();
+                                                }
+                                              } on String catch (e) {
+                                                if (mounted) {
+                                                  ScaffoldMessenger.of(context)
+                                                      .showSnackBar(
+                                                          snackBarFinalError(
+                                                              e));
+                                                }
+                                              }
+                                            },
+                                            child: Text('Enviar')),
+                                      )
+                                    ],
+                                  ),
+                                )
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                  child: const Text('Iniciar')));
+        default:
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              isPause
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                      child: FloatingActionButton(
+                        heroTag: "playbtn",
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        onPressed: () async {
+                          final DateTime currentTime = DateTime.timestamp();
+                          try {
+                            // ignore: use_build_context_synchronously
+                            await GetHttpClientCustom().putUrl(
+                                context: context,
+                                urlPath: 'api/v1/gmao/order2/${widget.id}',
+                                jsonData: {
+                                  'date_pause_time': currentTime.toString(),
+                                  'status_id': 7,
+                                  'hs': hs,
+                                });
+                            handleRegister();
+                          } on String catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context)
+                                  .showSnackBar(snackBarFinalError(e));
+                            }
+                          }
+                        },
+                        child: Icon(Icons.play_arrow,
+                            color: Theme.of(context).colorScheme.background),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+              isExecutting
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                      child: FloatingActionButton(
+                        heroTag: "pausebtn",
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        onPressed: () async {
+                          final DateTime currentTime = DateTime.timestamp();
+                          final difference =
+                              currentTime.difference(pauseTime!).inSeconds;
+                          try {
+                            // ignore: use_build_context_synchronously
+                            await GetHttpClientCustom().putUrl(
+                                context: context,
+                                // loader: false,
+                                urlPath: 'api/v1/gmao/order2/${widget.id}',
+                                jsonData: {
+                                  'date_pause_time': currentTime.toString(),
+                                  'status_id': 6,
+                                  'hs': difference.toString()
+                                });
+                            await handleRegister();
+                          } on String catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context)
+                                  .showSnackBar(snackBarFinalError(e));
+                            }
+                          }
+                        },
+                        child: Icon(Icons.pause,
+                            color: Theme.of(context).colorScheme.background),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+              FloatingActionButton(
+                heroTag: "releasebtn",
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                onPressed: () async {
+                  handleSend() async {
+                    final DateTime currentTime = DateTime.timestamp();
+                    final difference =
+                        currentTime.difference(pauseTime!).inSeconds;
+                    try {
+                      // ignore: use_build_context_synchronously
+                      await GetHttpClientCustom().putUrl(
+                          context: context,
+                          // loader: false,
+                          urlPath: 'api/v1/gmao/order2/${widget.id}',
+                          jsonData: {
+                            'date_pause_time': currentTime.toString(),
+                            'date_end_time': currentTime.toString(),
+                            'status_id': 4,
+                            'comments': notes.text,
+                            'hs': difference.toString()
+                          });
+                      if (mounted) {
+                        closeDialog(context);
+                      }
+                      await handleRegister();
+                    } on String catch (e) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(snackBarFinalError(e));
+                      }
+                    }
+                  }
+
+                  showDialog(
+                      context: context,
+                      builder: (context) {
+                        return AlertDialog(
+                          content: SizedBox(
+                            width: 300,
+                            height: 115,
+                            child: Column(
+                              children: [
+                                TextFieldComponent(
+                                  label: 'Notas',
+                                  controller: notes,
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8.0),
+                                  child: Row(
+                                    // mainAxisAlignment:
+                                    //     MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      ElevatedButton(
+                                          onPressed: () {
+                                            closeDialog(context);
+                                          },
+                                          child: Text('Cancelar')),
+                                      Padding(
+                                        padding:
+                                            const EdgeInsets.only(left: 8.0),
+                                        child: ElevatedButton(
+                                            onPressed: handleSend,
+                                            child: Text('Enviar')),
+                                      )
+                                    ],
+                                  ),
+                                )
+                              ],
+                            ),
+                          ),
+                        );
+                      });
+                },
+                child: Icon(Icons.check,
+                    color: Theme.of(context).colorScheme.background),
+              ),
+            ],
+          );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ScaffoldGetAssetsComponent(
-      widgetList: [
-        SelectMultipleComponent(allItems: replacement, label: 'Recambios'),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: TextFieldComponent(
-              enabled: false,
-              controller: assetIndividual,
-              label: traslate(context: context, code: 'MSGNRL09')),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: TextFieldComponent(
-              enabled: false,
-              controller: location,
-              label: traslate(context: context, code: 'gp_location')),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: TextFieldComponent(
-              enabled: false,
-              controller: typeAsset,
-              label: traslate(context: context, code: 'MSDRLS12')),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Flex(
-            direction: Axis.horizontal,
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: TextFieldComponent(
-                      enabled: false,
-                      controller: requestPerson,
-                      label: traslate(context: context, code: 'Solicitante')),
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 6),
-                  child: SelectComponent(
-                      label: 'gp_priority',
-                      value: valuePriority,
-                      items: priority,
-                      onChanged: null),
-                ),
-              ),
-            ],
+        widgetList: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: TextFieldComponent(
+                enabled: false,
+                controller: assetIndividual,
+                label: traslate(context: context, code: 'MSGNRL09')),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Flex(
-            direction: Axis.horizontal,
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: SelectComponent(
-                      label: 'gp_state',
-                      value: valueState,
-                      items: state,
-                      onChanged: null),
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 6),
-                  child: TextFieldComponent(
-                      enabled: false,
-                      controller: level,
-                      label: traslate(context: context, code: 'gp_level')),
-                ),
-              ),
-            ],
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: TextFieldComponent(
+                enabled: false,
+                controller: location,
+                label: traslate(context: context, code: 'gp_location')),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: TextFieldComponent(
-              enabled: false,
-              controller: dateRequest,
-              label: traslate(context: context, code: 'gp_request_date')),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: TextFieldComponent(
-              enabled: false,
-              controller: notes,
-              label: traslate(context: context, code: 'gp_notes')),
-        ),
-      ],
-      goBack: true,
-      codeTitle: 'Operaciones',
-    );
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: TextFieldComponent(
+                enabled: false,
+                controller: typeAsset,
+                label: traslate(context: context, code: 'MSDRLS12')),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Flex(
+              direction: Axis.horizontal,
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: TextFieldComponent(
+                        enabled: false,
+                        controller: requestPerson,
+                        label: traslate(context: context, code: 'Solicitante')),
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: SelectComponent(
+                        label: 'gp_priority',
+                        value: valuePriority,
+                        items: priority,
+                        onChanged: null),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Flex(
+              direction: Axis.horizontal,
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: SelectComponent(
+                        label: 'gp_state',
+                        value: valueState,
+                        items: state,
+                        onChanged: null),
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: TextFieldComponent(
+                        enabled: false,
+                        controller: level,
+                        label: traslate(context: context, code: 'gp_level')),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: TextFieldComponent(
+                enabled: false,
+                controller: dateRequest,
+                label: traslate(context: context, code: 'gp_request_date')),
+          ),
+          SelectMultipleComponent(allItems: replacement, label: 'Recambios'),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: TextFieldComponent(
+                enabled: false,
+                controller: notes,
+                label: traslate(context: context, code: 'gp_notes')),
+          ),
+        ],
+        goBack: true,
+        codeTitle: 'Operaciones',
+        // widgetBottom: Padding(
+        //   padding: const EdgeInsets.all(8.0),
+        //   child: ButttonLargeGradientComponent(
+        //     onPressed: () {},
+        //     labelText: 'Iniciar',
+        //   ),
+        // ),
+        floatingActionButtonLocation: handleDirectionFloat(),
+        floatingActionButton: handleFixedBtnWidget());
   }
 }

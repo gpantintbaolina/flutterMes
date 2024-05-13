@@ -18,14 +18,14 @@ class TextSingleComponent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color primary = Theme.of(context).colorScheme.primary;
+    Color onBackground = Theme.of(context).colorScheme.onBackground;
     return Text(textContent,
         textAlign: textAlign,
         style: TextStyle(
           fontSize: size ?? 14,
           fontWeight: fontWeight,
           fontStyle: fontStyle,
-          color: colorString ?? primary,
+          color: colorString ?? onBackground,
         ));
   }
 }

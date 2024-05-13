@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
-import 'package:flutter_application_1/components/button_large_component.dart';
+import 'package:flutter_application_1/components/text_single_component.dart';
+import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/config/modules_actives.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
+import 'package:flutter_application_1/hooks/reduce_string.dart';
 import 'package:flutter_application_1/interfaces_frontend/menu_interface.dart';
 import 'package:flutter_application_1/lang/global.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
@@ -82,50 +84,74 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   Widget build(BuildContext context) {
     Color background = Theme.of(context).colorScheme.background;
-    return Scaffold(
-      appBar: const BaseAppBar(
-        titleCode: 'MSDRL01',
-      ),
-      body: Container(
-        height: MediaQuery.of(context).size.height,
-        width: MediaQuery.of(context).size.width,
-        padding: const EdgeInsets.all(40),
-        decoration: BoxDecoration(color: background),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.start,
-          children: [
-            // Padding(
-            //   padding: const EdgeInsets.only(top: 16.0),
-            //   child: ButttonLargeGradientComponent(
-            //       labelText: traslate(context: context, code: 'MSAUTH02'),
-            //       onPressed: logOut),
-            // ),
-            Expanded(
-              child: ListView.builder(
-                itemCount: currentModules.length,
-                itemBuilder: (context, index) {
-                  final Module module = currentModules.elementAt(index);
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4.0),
-                    child: ButttonLargeGradientComponent(
-                      labelText: module.name,
+    return Consumer<SharedPreferencesProvider>(
+        builder: (context2, user, child) {
+      print(user.user.username);
+      return Scaffold(
+        appBar: const BaseAppBar(
+          titleCode: 'MSDRL01',
+        ),
+        body: Container(
+          height: MediaQuery.of(context).size.height,
+          width: MediaQuery.of(context).size.width,
+          padding: const EdgeInsets.all(40),
+          decoration: BoxDecoration(color: background),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.start,
+            children: [
+              // Padding(
+              //   padding: const EdgeInsets.only(top: 16.0),
+              //   child: ButttonLargeGradientComponent(
+              //       labelText: traslate(context: context, code: 'MSAUTH02'),
+              //       onPressed: logOut),
+              // ),
+              const Center(
+                  child: Icon(
+                Icons.person,
+                size: 100,
+              )),
+
+              Center(
+                  child: TitleComponent(
+                textContent:
+                    reduceString(user.user.username, longitudMaxima: 16),
+                size: 20,
+              )),
+
+              const Padding(
+                padding: EdgeInsets.only(top: 16.0),
+                child: TextSingleComponent(
+                  textContent: 'Menu:',
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: currentModules.length,
+                  itemBuilder: (context, index) {
+                    final Module module = currentModules.elementAt(index);
+                    return ElevatedButton(
+                      child: TextSingleComponent(
+                        textContent: module.name,
+                        colorString: Theme.of(context).colorScheme.background,
+                      ),
                       onPressed: () {
                         context.go('/auth/module/${module.key}/list');
                       },
-                    ),
-                  );
-                  // return TextButton(
-                  //     onPressed: () {
-                  //       context.go('/auth/module/${module.key}/list');
-                  //     },
-                  //     child: TextSingleComponent(textContent: module.name));
-                },
-              ),
-            )
-          ],
+                    );
+                    // return TextButton(
+                    //     onPressed: () {
+                    //       context.go('/auth/module/${module.key}/list');
+                    //     },
+                    //     child: TextSingleComponent(textContent: module.name));
+                  },
+                ),
+              )
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 }

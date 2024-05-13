@@ -29,9 +29,16 @@ class _SelectMultipleComponentState extends State<SelectMultipleComponent> {
                 return AlertDialog(
                   title: Row(
                     children: [
-                      TitleComponent(
-                        textContent: widget.label,
-                        size: 16,
+                      Icon(
+                        Icons.list_alt,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8.0),
+                        child: TitleComponent(
+                          textContent: widget.label,
+                          size: 16,
+                        ),
                       ),
                       // TextFieldComponent(label: 'Buscar',onChanged: (a){
 
@@ -60,19 +67,28 @@ class _SelectMultipleComponentState extends State<SelectMultipleComponent> {
                 );
               });
         },
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.remove_red_eye,
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.primary,
-            ),
-            Padding(
-              padding: const EdgeInsets.only(left: 8.0),
-              child: TextSingleComponent(textContent: widget.label),
-            )
-          ],
+              borderRadius: BorderRadius.circular(8)),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.list_alt,
+                color: Theme.of(context).colorScheme.background,
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 8.0),
+                child: TextSingleComponent(
+                  textContent: widget.label,
+                  colorString: Theme.of(context).colorScheme.background,
+                ),
+              )
+            ],
+          ),
         ));
   }
 }
