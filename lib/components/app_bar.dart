@@ -25,9 +25,6 @@ class BaseAppBar extends StatelessWidget implements PreferredSizeWidget {
           onPressed: () {
             value2.removeOve();
             context.go(value2.lastPush);
-            // returnPage(context);
-            // returnPage(context);
-            // final String route = getCurrentHistory(context);
           },
           child: Icon(
             Icons.arrow_back,

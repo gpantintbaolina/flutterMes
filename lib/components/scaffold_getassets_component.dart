@@ -8,8 +8,10 @@ class ScaffoldGetAssetsComponent extends StatelessWidget {
   final Widget? widgetBottom;
   final Widget? floatingActionButton;
   final FloatingActionButtonLocation? floatingActionButtonLocation;
+  final List<Widget>? listWidgetBaseAppBar;
   const ScaffoldGetAssetsComponent(
       {super.key,
+      this.listWidgetBaseAppBar,
       required this.widgetList,
       this.floatingActionButtonLocation,
       this.goBack,
@@ -20,7 +22,10 @@ class ScaffoldGetAssetsComponent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: BaseAppBar(goBackBool: goBack, titleCode: codeTitle),
+      appBar: BaseAppBar(
+          goBackBool: goBack,
+          titleCode: codeTitle,
+          widgets: listWidgetBaseAppBar),
       resizeToAvoidBottomInset: true,
       body: Padding(
         padding: const EdgeInsets.all(24),

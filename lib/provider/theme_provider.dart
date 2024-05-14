@@ -12,6 +12,7 @@ const ColorScheme colorsDefaults = ColorScheme(
   onSurface: Color(0xFFFFFFFF),
   primary: Color.fromARGB(255, 12, 106, 182),
   onPrimary: Color(0xFFFFFFFF),
+  outline: Colors.grey,
 );
 
 class ThemeProvider with ChangeNotifier {

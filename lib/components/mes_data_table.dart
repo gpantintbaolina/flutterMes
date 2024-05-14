@@ -30,9 +30,7 @@ class MesDataTableComponent extends StatelessWidget {
     final List<DataRow> registers = [];
     for (var element in info) {
       registers.add(DataRow(
-        onLongPress: () {
-          print(element);
-        },
+        onLongPress: () {},
         cells: cells(element.values.toList()),
       ));
     }

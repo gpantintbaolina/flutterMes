@@ -108,8 +108,7 @@ class GetHttpClientCustom {
     }
     final reply = await response.transform(utf8.decoder).join();
     final Map map = jsonDecode(reply);
-
-    if (response.statusCode == 200) {
+    if (response.statusCode == 200 || response.statusCode == 201) {
       return map;
     } else {
       throw map['errors'] ?? 'Error Desconocido';

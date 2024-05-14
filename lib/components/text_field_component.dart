@@ -56,7 +56,7 @@ class TextFieldComponent extends StatelessWidget {
         labelStyle: TextStyle(
             color: enabled == true
                 ? Theme.of(context).colorScheme.primary
-                : Colors.grey),
+                : Theme.of(context).colorScheme.outline),
         enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide(
@@ -64,7 +64,8 @@ class TextFieldComponent extends StatelessWidget {
             )),
         disabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Colors.grey)),
+            borderSide:
+                BorderSide(color: Theme.of(context).colorScheme.outline)),
         errorBorder: OutlineInputBorder(
             borderSide: BorderSide(color: Theme.of(context).colorScheme.error),
             borderRadius: BorderRadius.circular(12)),

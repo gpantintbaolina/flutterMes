@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/components/comments_component.dart';
 
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
@@ -30,6 +31,9 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   List<DropdownMenuItem> state = [];
   int? valueReplacement;
   List<Map> replacement = [];
+
+  List<Map> comments = [];
+
   TextEditingController assetIndividual = TextEditingController();
   TextEditingController location = TextEditingController();
   TextEditingController typeAsset = TextEditingController();
@@ -54,6 +58,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     dialogLoader(context);
     handleGetPriority();
     handleGetStatus();
+    handleGetComments();
     await handleGetReplacement();
     await handleRegister();
     if (mounted) {
@@ -70,21 +75,50 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         loader: false,
         urlPath: 'api/v1/gmao/status/list',
       );
-      // print('res ${response['data']}');
       final register = response['data'];
       final List<DropdownMenuItem> listRaw = [];
       for (var element in register) {
-        // print('element $element');
         listRaw.add(DropdownMenuItem(
           value: element['id'],
           child: TextSingleComponent(
             textContent: element['name_status'],
-            colorString: Colors.grey,
+            // ignore: use_build_context_synchronously
+            colorString: Theme.of(context).colorScheme.outline,
           ),
         ));
       }
       setState(() {
         state = listRaw;
+      });
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  handleGetComments() async {
+    try {
+      // ignore: use_build_context_synchronously
+      final response = await GetHttpClientCustom().getUrl(
+        context: context,
+        loader: false,
+        urlPath: 'api/v1/gmao/message/order/${widget.id}',
+      );
+      final register = response['data'];
+      final List<Map> listRaw = [];
+      for (var element in register) {
+        listRaw.add({
+          'id': element['id'],
+          'message': element['message'],
+          'username': element['user']['name'] +
+              ' ' +
+              element['user']['first_last_name'],
+          'create_at': element['date_time']
+        });
+      }
+      setState(() {
+        comments = listRaw;
       });
     } on String catch (e) {
       if (mounted) {
@@ -101,16 +135,12 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         loader: false,
         urlPath: 'api/v1/gmao/order2/${widget.id}',
       );
-      // print('res ${response['data']}');
       final register = response['data'];
 
       final List replacementRaw = register['order_spare_parts'] ?? [];
-      final ab = replacement;
-      print('register $register $ab');
       for (var element in replacementRaw) {
         final int replacem = replacement.indexWhere(
             (elementx) => elementx['id'] == element["spare_part"]['id']);
-        print(replacem);
         if (replacem > 0) {
           setState(() {
             replacement[replacem]['status'] = true;
@@ -126,7 +156,6 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         assetIndividual.text = register['individual']['asset']['name_asset'];
         requestPerson.text = register?['staff']?['fullname'] ?? '';
         valuePriority = register?['priority_id'];
-        // print(register['severity']);
         valueState = register?['status_id'];
         level.text = register?['severity']?['name'] ?? '';
         dateRequest.text = register?['start_date'] ?? '';
@@ -154,11 +183,26 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         loader: false,
         urlPath: 'api/v1/gmao/asset2/individual/$idAssetInidivual',
       );
-      // print('res ${response['data']}');
       final register = response['data'];
       setState(() {
         typeAsset.text = register;
       });
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  handleSendComment(String message) async {
+    try {
+      // ignore: use_build_context_synchronously
+      await GetHttpClientCustom().postUrl(
+          context: context,
+          // loader: false,
+          urlPath: 'api/v1/gmao/message/create',
+          jsonData: {'order_id': widget.id, 'message': message});
+      await handleGetComments();
     } on String catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
@@ -174,7 +218,6 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         loader: false,
         urlPath: 'api/v1/gmao/individual/location/$idAssetInidivual',
       );
-      // print('res ${response['data']}');
       final register = response['data'];
       setState(() {
         location.text = register;
@@ -194,7 +237,6 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         loader: false,
         urlPath: 'api/v1/gmao/priority/list',
       );
-      // print('res ${response['data']}');
       final register = response['data'];
       final List<DropdownMenuItem> listPriorityRaw = [];
       for (var element in register) {
@@ -202,7 +244,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           value: element['id'],
           child: TextSingleComponent(
             textContent: element['name_priority'],
-            colorString: Colors.grey,
+            // ignore: use_build_context_synchronously
+            colorString: Theme.of(context).colorScheme.outline,
           ),
         ));
       }
@@ -224,7 +267,6 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         loader: false,
         urlPath: 'api/v1/gmao/spareparts',
       );
-      // print('res ${response['data']}');
       final register = response['data'];
       final List<Map> listRaw = [];
       for (var element in register) {
@@ -602,13 +644,31 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                 controller: dateRequest,
                 label: traslate(context: context, code: 'gp_request_date')),
           ),
-          SelectMultipleComponent(allItems: replacement, label: 'Recambios'),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: TextFieldComponent(
                 enabled: false,
                 controller: notes,
                 label: traslate(context: context, code: 'gp_notes')),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 100),
+            child: Wrap(
+              children: [
+                SizedBox(
+                    width: 150,
+                    child: SelectMultipleComponent(
+                        allItems: replacement, label: 'Recambios')),
+                SizedBox(
+                    width: 150,
+                    child: CommentsComponent(
+                      allItems: comments,
+                      sendComment: handleSendComment,
+                      label: 'Comentarios',
+                      onChanged: (a) {},
+                    )),
+              ],
+            ),
           ),
         ],
         goBack: true,
@@ -620,6 +680,14 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         //     labelText: 'Iniciar',
         //   ),
         // ),
+        listWidgetBaseAppBar: [
+          TextButton(
+              onPressed: () {},
+              child: Icon(
+                Icons.photo_camera_back_sharp,
+                color: Theme.of(context).colorScheme.background,
+              ))
+        ],
         floatingActionButtonLocation: handleDirectionFloat(),
         floatingActionButton: handleFixedBtnWidget());
   }

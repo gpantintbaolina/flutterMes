@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
+import 'package:flutter_application_1/components/button_elevator_component.dart';
+
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/config/modules_actives.dart';
@@ -81,12 +83,27 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
+  handleLogOut(SharedPreferencesProvider user) async {
+    try {
+      await GetHttpClientCustom().getUrl(
+        context: context,
+        urlPath: 'api/v1/logout',
+        // loader: false,
+      );
+      user.close();
+      if (mounted) context.go('/');
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     Color background = Theme.of(context).colorScheme.background;
     return Consumer<SharedPreferencesProvider>(
         builder: (context2, user, child) {
-      print(user.user.username);
       return Scaffold(
         appBar: const BaseAppBar(
           titleCode: 'MSDRL01',
@@ -106,19 +123,23 @@ class _DashboardPageState extends State<DashboardPage> {
               //       labelText: traslate(context: context, code: 'MSAUTH02'),
               //       onPressed: logOut),
               // ),
-              const Center(
-                  child: Icon(
-                Icons.person,
-                size: 100,
-              )),
-
+              // const Center(
+              //     child: Icon(
+              //   Icons.person,
+              //   size: 100,
+              // )),
+              Center(
+                child: Image.network(
+                  'https://api.admin.preprod-dynamic.getassets-e.com/api/v1/company/${user.justTenant}/logo.png',
+                  scale: 5,
+                ),
+              ),
               Center(
                   child: TitleComponent(
                 textContent:
                     reduceString(user.user.username, longitudMaxima: 16),
                 size: 20,
               )),
-
               const Padding(
                 padding: EdgeInsets.only(top: 16.0),
                 child: TextSingleComponent(
@@ -131,11 +152,9 @@ class _DashboardPageState extends State<DashboardPage> {
                   itemCount: currentModules.length,
                   itemBuilder: (context, index) {
                     final Module module = currentModules.elementAt(index);
-                    return ElevatedButton(
-                      child: TextSingleComponent(
-                        textContent: module.name,
-                        colorString: Theme.of(context).colorScheme.background,
-                      ),
+                    return ButtonElevatorComponent(
+                      child: module.name,
+                      colorString: Theme.of(context).colorScheme.background,
                       onPressed: () {
                         context.go('/auth/module/${module.key}/list');
                       },
@@ -147,7 +166,15 @@ class _DashboardPageState extends State<DashboardPage> {
                     //     child: TextSingleComponent(textContent: module.name));
                   },
                 ),
-              )
+              ),
+              ButtonElevatorComponent(
+                colorBg: Theme.of(context).colorScheme.onBackground,
+                colorString: Theme.of(context).colorScheme.background,
+                onPressed: () {
+                  handleLogOut(user);
+                },
+                child: 'Cerrar sesión',
+              ),
             ],
           ),
         ),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/hooks/reduce_string.dart';
@@ -70,21 +69,27 @@ class _SelectMultipleComponentState extends State<SelectMultipleComponent> {
         child: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary,
-              borderRadius: BorderRadius.circular(8)),
+              // color: Theme.of(context).colorScheme.primary,
+              border: Border.all(
+                  color: widget.onChanged == null
+                      ? Theme.of(context).colorScheme.outline
+                      : Theme.of(context).colorScheme.primary),
+              borderRadius: BorderRadius.circular(100)),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Icon(
-                Icons.list_alt,
-                color: Theme.of(context).colorScheme.background,
-              ),
+              Icon(Icons.list_alt,
+                  color: widget.onChanged == null
+                      ? Theme.of(context).colorScheme.outline
+                      : Theme.of(context).colorScheme.primary),
               Padding(
                 padding: const EdgeInsets.only(left: 8.0),
                 child: TextSingleComponent(
                   textContent: widget.label,
-                  colorString: Theme.of(context).colorScheme.background,
+                  colorString: widget.onChanged == null
+                      ? Theme.of(context).colorScheme.outline
+                      : Theme.of(context).colorScheme.primary,
                 ),
               )
             ],

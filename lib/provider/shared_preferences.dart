@@ -13,6 +13,7 @@ class SharedPreferencesProvider extends ChangeNotifier {
 
   get tokenUser => tokenNew;
   get currentTenant => tenant;
+  get justTenant => tenant != '' ? tenant.split('.')[0].split('//')[1] : '';
   get currentLang => lang;
 
   updateTenant(String tenancy) async {

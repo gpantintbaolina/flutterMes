@@ -24,17 +24,24 @@ class SelectComponent extends StatelessWidget {
       children: [
         DropdownButtonFormField(
           decoration: InputDecoration(
-              label: Text(traslate(context: context, code: label)),
+              label: Text(
+                traslate(context: context, code: label),
+                style: TextStyle(
+                    color: onChanged == null
+                        ? Theme.of(context).colorScheme.outline
+                        : Theme.of(context).colorScheme.primary),
+              ),
               enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(
                     color: onChanged == null
-                        ? Colors.grey
+                        ? Theme.of(context).colorScheme.outline
                         : Theme.of(context).colorScheme.primary,
                   )),
               disabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Colors.grey)),
+                  borderSide:
+                      BorderSide(color: Theme.of(context).colorScheme.outline)),
               errorBorder: OutlineInputBorder(
                   borderSide:
                       BorderSide(color: Theme.of(context).colorScheme.error),

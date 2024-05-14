@@ -62,7 +62,6 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
             '${widget.urlGet}/list?isList=true&search=${searchController.text}&paginate=10&page=$currentPage',
         // loader: false,
       );
-      // print('res ${response['data']}');
       final listRaw = response['data']['data'];
       final List<Map> format = [];
 

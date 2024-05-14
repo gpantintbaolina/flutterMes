@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 
 class HistoryLogProvider extends ChangeNotifier {
-  List<String> _history = [];
+  List<String> _history = ['/'];
 
   get lastPush => _history.last;
+  get listHistory => _history;
 
   pushHistory(String notification) {
-    print('notify $notification');
-    _history = [
-      ..._history,
-      ...[notification]
-    ];
+    if (lastPush != notification) {
+      _history = [
+        ..._history,
+        ...[notification]
+      ];
+    }
+
     // notifyListeners();
   }
 

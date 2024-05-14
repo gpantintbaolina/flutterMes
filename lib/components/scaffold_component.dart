@@ -71,7 +71,7 @@ class _ScaffoldComponentState extends State<ScaffoldComponent> {
                 label: '',
               ),
             ],
-            unselectedItemColor: Colors.grey,
+            unselectedItemColor: Theme.of(context).colorScheme.outline,
             currentIndex: _selectedIndex,
             onTap: (id) {
               _onItemTapped(id, value2, context2);

@@ -142,16 +142,6 @@ class _UpPdfsPageState extends State<UpPdfsPage> {
         await MultipartFile.fromFile(file.path, filename: fileName),
       ));
     }
-
-    // try {
-    //   if (mounted) {
-    //     final Response response =
-    //         await PdfDio(context: context).amount(formData);
-    //     print('Respuesta del servidor: ${response.data}');
-    //   }
-    // } catch (error) {
-    //   print('Error al cargar archivos: $error');
-    // }
   }
 
   @override
