@@ -3,6 +3,7 @@ import 'package:flutter_application_1/pages/dashboard.dart';
 import 'package:flutter_application_1/pages/gmao_asset2_list_page.dart';
 import 'package:flutter_application_1/pages/gmao_operations_edit.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list.dart';
+import 'package:flutter_application_1/pages/gmao_replament_for_operation_list.dart';
 import 'package:flutter_application_1/pages/gmao_specials_orders_list.dart';
 import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/pages/intro_app.dart';
@@ -78,6 +79,17 @@ final router = GoRouter(
                                 id: id,
                               ));
                         },
+                      ),
+                      GoRoute(
+                        path: 'list/replacements/:id/order/:idOrder',
+                        builder: (context, state) => pageBuilder(
+                            context,
+                            state,
+                            GmaoRemplamentForOperationPage(
+                                id: int.parse(
+                                    state.pathParameters['id'] ?? '0'),
+                                idOrder: int.parse(
+                                    state.pathParameters['idOrder'] ?? '0'))),
                       ),
                     ]),
                 GoRoute(

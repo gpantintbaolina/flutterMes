@@ -1,15 +1,21 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/comments_component.dart';
+import 'package:flutter_application_1/components/files_list_component.dart';
+import 'package:flutter_application_1/components/replacement_list_component_gmao_operation.dart';
 
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/components/select_multiple_component.dart';
+import 'package:flutter_application_1/components/text_button_with_icon.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/config/traslate.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/dialog_loader.dart';
+import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 
 class GmaoOperationsEditPage extends StatefulWidget {
@@ -33,6 +39,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   List<Map> replacement = [];
 
   List<Map> comments = [];
+  List<Map> files = [];
 
   TextEditingController assetIndividual = TextEditingController();
   TextEditingController location = TextEditingController();
@@ -44,6 +51,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   TextEditingController notes = TextEditingController();
   DateTime? pauseTime;
   String? hs;
+  Map formRaw = {};
+  int? idAssetGeneral;
 
   @override
   void initState() {
@@ -136,11 +145,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         urlPath: 'api/v1/gmao/order2/${widget.id}',
       );
       final register = response['data'];
-
       final List replacementRaw = register['order_spare_parts'] ?? [];
       for (var element in replacementRaw) {
         final int replacem = replacement.indexWhere(
-            (elementx) => elementx['id'] == element["spare_part"]['id']);
+            (elementx) => elementx['id'] == element?["spare_part"]?['id']);
         if (replacem > 0) {
           setState(() {
             replacement[replacem]['status'] = true;
@@ -151,7 +159,22 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         //       {'id': element['id'], 'name': element['spare_part']['name']});
         // });
       }
+
+      final List filesRaw = register['file'] != null && register['file'] != ''
+          ? jsonDecode(register['file'])
+          : [];
+
+      for (var element in filesRaw) {
+        setState(() {
+          files.add(element);
+        });
+        // setState(() {
+        //   chipsReplacement.add(
+        //       {'id': element['id'], 'name': element['spare_part']['name']});
+        // });
+      }
       setState(() {
+        formRaw = response;
         idAssetInidivual = register['individual']['id'];
         assetIndividual.text = register['individual']['asset']['name_asset'];
         requestPerson.text = register?['staff']?['fullname'] ?? '';
@@ -162,6 +185,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         notes.text = register?['observations'] ?? '';
         pauseTime = DateTime.tryParse(register['date_pause_time']);
         hs = register['hs'];
+        idAssetGeneral = register['individual']['asset']['id'];
         // valueReplacement?.addAll(listRaw);
         // status = register?['status_id']?['name'] ?? '';
         // assetIndividual.text = register['individual']['asset']['name_asset'];
@@ -294,7 +318,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         case 10:
           return FloatingActionButtonLocation.centerFloat;
         default:
-          return FloatingActionButtonLocation.endFloat;
+          return FloatingActionButtonLocation.centerDocked;
       }
     }
   }
@@ -307,14 +331,14 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
       final isExecutting = valueState == 7;
       switch (valueState) {
         // Por iniciar
+        // case 11:
         case 4:
+        case 11:
           return null;
         case 10:
-          return Container(
-              padding: const EdgeInsets.all(16),
+          return SizedBox(
+              // padding: const EdgeInsets.all(16),
               width: MediaQuery.of(context).size.width,
-              decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.onSecondary),
               child: ElevatedButton(
                   onPressed: () {
                     showDialog(
@@ -539,7 +563,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                         child: ElevatedButton(
                                             onPressed: handleSend,
                                             child: Text('Enviar')),
-                                      )
+                                      ),
                                     ],
                                   ),
                                 )
@@ -561,6 +585,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   @override
   Widget build(BuildContext context) {
     return ScaffoldGetAssetsComponent(
+        crossAxisAlignment: CrossAxisAlignment.center,
         widgetList: [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -652,43 +677,170 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                 label: traslate(context: context, code: 'gp_notes')),
           ),
           Padding(
-            padding: const EdgeInsets.only(bottom: 100),
+            padding: const EdgeInsets.only(bottom: 200),
             child: Wrap(
               children: [
-                SizedBox(
-                    width: 150,
-                    child: SelectMultipleComponent(
-                        allItems: replacement, label: 'Recambios')),
-                SizedBox(
-                    width: 150,
-                    child: CommentsComponent(
-                      allItems: comments,
-                      sendComment: handleSendComment,
-                      label: 'Comentarios',
-                      onChanged: (a) {},
-                    )),
+                SelectMultipleComponent(
+                    allItems: replacement, label: 'Recambios'),
+                CommentsComponent(
+                  allItems: comments,
+                  sendComment: handleSendComment,
+                  label: 'Comentarios',
+                  onChanged: (a) {},
+                ),
+                FilesListDocuments(
+                  allItems: files,
+                  sendComment: handleSendComment,
+                  label: 'Documentos',
+                  onChanged: (a) {},
+                ),
+                ReplacementListComponentGmaoOperations(
+                  allItems: files,
+                  id: idAssetGeneral ?? 0,
+                  idOrder: widget.id,
+                  sendComment: handleSendComment,
+                  label: 'Solicitar Recambios',
+                  onChanged: (a) {},
+                ),
+                TextButtonWithIcon(
+                  label: 'Solicitudes de recambio',
+                  icon: Icons.request_page,
+                  onClick: () {
+                    showDialog(
+                        context: context,
+                        builder: (context) {
+                          return AlertDialog(
+                            content: SizedBox(
+                              width: 300,
+                              child: MesDataTablePage(
+                                  codeTitle: 'Solicitudes de recambio',
+                                  listAll: true,
+                                  baseApp: false,
+                                  padding: 0,
+                                  urlGet:
+                                      'api/v1/gmao/spDemand/order/${widget.id}',
+                                  format: (a) {
+                                    return {
+                                      'Recambio': a['spare_part']['name'],
+                                      'Cantidad': a['quantity'],
+                                      'Estado': a['status'],
+                                      'Retiro de la orden':
+                                          a['retirement_date'] == 0
+                                              ? 'Pendiente'
+                                              : 'Entregado'
+                                    };
+                                  }),
+                            ),
+                          );
+                        });
+                  },
+                )
               ],
             ),
           ),
         ],
         goBack: true,
         codeTitle: 'Operaciones',
-        // widgetBottom: Padding(
-        //   padding: const EdgeInsets.all(8.0),
-        //   child: ButttonLargeGradientComponent(
-        //     onPressed: () {},
-        //     labelText: 'Iniciar',
-        //   ),
-        // ),
-        listWidgetBaseAppBar: [
-          TextButton(
-              onPressed: () {},
-              child: Icon(
-                Icons.photo_camera_back_sharp,
-                color: Theme.of(context).colorScheme.background,
-              ))
-        ],
-        floatingActionButtonLocation: handleDirectionFloat(),
-        floatingActionButton: handleFixedBtnWidget());
+        // listWidgetBaseAppBar: [
+        //   TextButton(
+        //       onPressed: () {},
+        //       child: Icon(
+        //         Icons.photo_camera_back_sharp,
+        //         color: Theme.of(context).colorScheme.background,
+        //       ))
+        // ],
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+        floatingActionButton: valueState == 4
+            ? const SizedBox.shrink()
+            : Container(
+                padding: const EdgeInsets.all(16),
+                width: MediaQuery.of(context).size.width,
+                height: valueState == 11 ? 80 : 150,
+                decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.onSecondary),
+                child: SingleChildScrollView(
+                  child: Column(
+                    // mainAxisAlignment: MainAxisAlignment.end,
+                    // crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      handleFixedBtnWidget() ?? const SizedBox.shrink(),
+                      valueState != 11
+                          ? Container(
+                              margin: const EdgeInsets.only(top: 16),
+                              width: MediaQuery.of(context).size.width,
+                              child: ElevatedButton(
+                                  onPressed: () async {
+                                    final DateTime currentTime =
+                                        DateTime.timestamp();
+                                    try {
+                                      // ignore: use_build_context_synchronously
+                                      await GetHttpClientCustom().putUrl(
+                                          context: context,
+                                          urlPath:
+                                              'api/v1/gmao/order2/${widget.id}',
+                                          jsonData: {
+                                            'date_pause_time':
+                                                currentTime.toString(),
+                                            'status_id': 11,
+                                            'hs': hs ?? '0',
+                                          });
+                                      if (mounted) {
+                                        handleRegister();
+                                      }
+                                    } on String catch (e) {
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                                snackBarFinalError(e));
+                                      }
+                                    }
+                                  },
+                                  child: TextSingleComponent(
+                                    textContent: 'Fin de jornada',
+                                    colorString: Theme.of(context)
+                                        .colorScheme
+                                        .background,
+                                  )),
+                            )
+                          : SizedBox(
+                              width: MediaQuery.of(context).size.width,
+                              child: ElevatedButton(
+                                  onPressed: () async {
+                                    final DateTime currentTime =
+                                        DateTime.timestamp();
+                                    try {
+                                      // ignore: use_build_context_synchronously
+                                      await GetHttpClientCustom().putUrl(
+                                          context: context,
+                                          urlPath:
+                                              'api/v1/gmao/order2/${widget.id}',
+                                          jsonData: {
+                                            'date_pause_time':
+                                                currentTime.toString(),
+                                            'status_id': 7,
+                                            'hs': hs ?? '0',
+                                          });
+                                      if (mounted) {
+                                        handleRegister();
+                                      }
+                                    } on String catch (e) {
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                                snackBarFinalError(e));
+                                      }
+                                    }
+                                  },
+                                  child: TextSingleComponent(
+                                    textContent: 'Continuar',
+                                    colorString: Theme.of(context)
+                                        .colorScheme
+                                        .background,
+                                  )),
+                            )
+                    ],
+                  ),
+                ),
+              ));
   }
 }

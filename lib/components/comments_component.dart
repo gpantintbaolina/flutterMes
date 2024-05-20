@@ -56,26 +56,6 @@ class _CommentsComponentState extends State<CommentsComponent> {
                       mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SizedBox(
-                            height: 100,
-                            child: Row(
-                              children: [
-                                Expanded(
-                                    flex: 6,
-                                    child: TextFieldComponent(
-                                        controller: comment,
-                                        label: 'Añadir Comentario')),
-                                Expanded(
-                                    child: TextButton(
-                                  child: const Icon(Icons.send),
-                                  onPressed: () {
-                                    widget.sendComment!(comment.text);
-                                    comment.text = '';
-                                    closeDialog(context);
-                                  },
-                                ))
-                              ],
-                            )),
                         Expanded(
                           flex: 6,
                           child: ListView.builder(
@@ -103,6 +83,26 @@ class _CommentsComponentState extends State<CommentsComponent> {
                             },
                           ),
                         ),
+                        SizedBox(
+                            height: 100,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                    flex: 6,
+                                    child: TextFieldComponent(
+                                        controller: comment,
+                                        label: 'Añadir Comentario')),
+                                Expanded(
+                                    child: TextButton(
+                                  child: const Icon(Icons.send),
+                                  onPressed: () {
+                                    widget.sendComment!(comment.text);
+                                    comment.text = '';
+                                    closeDialog(context);
+                                  },
+                                ))
+                              ],
+                            )),
                       ],
                     ),
                   ),
@@ -118,16 +118,16 @@ class _CommentsComponentState extends State<CommentsComponent> {
                       ? Theme.of(context).colorScheme.outline
                       : Theme.of(context).colorScheme.primary),
               borderRadius: BorderRadius.circular(100)),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.start,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            direction: Axis.horizontal,
             children: [
               Icon(Icons.add_comment,
                   color: widget.onChanged == null
                       ? Theme.of(context).colorScheme.outline
                       : Theme.of(context).colorScheme.primary),
               Padding(
-                padding: const EdgeInsets.only(left: 8.0),
+                padding: const EdgeInsets.symmetric(horizontal: 8.0),
                 child: TextSingleComponent(
                   textContent: widget.label,
                   colorString: widget.onChanged == null

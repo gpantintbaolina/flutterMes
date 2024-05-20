@@ -75,16 +75,16 @@ class _SelectMultipleComponentState extends State<SelectMultipleComponent> {
                       ? Theme.of(context).colorScheme.outline
                       : Theme.of(context).colorScheme.primary),
               borderRadius: BorderRadius.circular(100)),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.start,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            direction: Axis.horizontal,
             children: [
               Icon(Icons.list_alt,
                   color: widget.onChanged == null
                       ? Theme.of(context).colorScheme.outline
                       : Theme.of(context).colorScheme.primary),
               Padding(
-                padding: const EdgeInsets.only(left: 8.0),
+                padding: const EdgeInsets.symmetric(horizontal: 8.0),
                 child: TextSingleComponent(
                   textContent: widget.label,
                   colorString: widget.onChanged == null

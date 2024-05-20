@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
+import 'package:flutter_application_1/components/checkbox_component.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
@@ -14,9 +15,25 @@ class MesDataTablePage extends StatefulWidget {
   final String urlGet;
   final Function format;
   final Function? onClick;
+  final Function? countHandler;
+  final bool? select;
+  final bool? listAll;
+  final bool? countItem;
+  final bool? baseApp;
+  final double? padding;
+  final Function? selectHandler;
+  final List<Widget>? listHeadersWidgets;
   const MesDataTablePage(
       {super.key,
       this.onClick,
+      this.listHeadersWidgets,
+      this.listAll,
+      this.select,
+      this.selectHandler,
+      this.countItem,
+      this.countHandler,
+      this.padding,
+      this.baseApp,
       required this.codeTitle,
       required this.urlGet,
       required this.format});
@@ -56,13 +73,16 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
   getList({scrolling = false}) async {
     try {
       // ignore: use_build_context_synchronously
+      final String filters = widget.listAll == null
+          ? '${widget.urlGet}/list?isList=true&search=${searchController.text}&paginate=10&page=$currentPage'
+          : widget.urlGet;
       final response = await GetHttpClientCustom().getUrl(
         context: context,
-        urlPath:
-            '${widget.urlGet}/list?isList=true&search=${searchController.text}&paginate=10&page=$currentPage',
+        urlPath: filters,
         // loader: false,
       );
-      final listRaw = response['data']['data'];
+      final listRaw =
+          widget.listAll == null ? response['data']['data'] : response['data'];
       final List<Map> format = [];
 
       if (listRaw.isEmpty) {
@@ -76,8 +96,9 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
       }
       setState(() {
         listCard = scrolling == true ? [...listCard, ...format] : format;
-        currentPage = response['data']['current_page'];
-        lastPage = response['data']['last_page'];
+        currentPage =
+            widget.listAll == null ? response['data']['current_page'] : 1;
+        lastPage = widget.listAll == null ? response['data']['last_page'] : 1;
       });
     } on String catch (e) {
       if (mounted) {
@@ -89,109 +110,285 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        appBar: BaseAppBar(
-            goBackBool: true,
-            widgets: [
-              TextButton(
-                  onPressed: () {
-                    showDialog(
-                        context: context,
-                        builder: (context) {
-                          return AlertDialog(
-                              content: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Flexible(
-                                  flex: 4,
-                                  child: TextFieldComponent(
-                                      controller: searchController,
-                                      label: traslate(
-                                          context: context, code: 'MSGNRL13'))),
-                              Flexible(
-                                child: Padding(
-                                  padding: const EdgeInsets.only(left: 8.0),
-                                  child: TextButton(
-                                      onPressed: () {
-                                        closeDialog(context);
-                                        getList();
-                                      },
-                                      child: Icon(
-                                        Icons.search_outlined,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                      )),
-                                ),
-                              )
-                            ],
-                          ));
-                        });
-                  },
-                  child: Icon(
-                    Icons.search_outlined,
-                    color: Theme.of(context).colorScheme.background,
-                  ))
-            ],
-            titleCode: widget.codeTitle),
+        appBar: widget.baseApp == null
+            ? BaseAppBar(
+                goBackBool: true,
+                widgets: [
+                  TextButton(
+                      onPressed: () {
+                        showDialog(
+                            context: context,
+                            builder: (context) {
+                              return AlertDialog(
+                                  content: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Flexible(
+                                      flex: 4,
+                                      child: TextFieldComponent(
+                                          controller: searchController,
+                                          label: traslate(
+                                              context: context,
+                                              code: 'MSGNRL13'))),
+                                  Flexible(
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(left: 8.0),
+                                      child: TextButton(
+                                          onPressed: () {
+                                            closeDialog(context);
+                                            getList();
+                                          },
+                                          child: Icon(
+                                            Icons.search_outlined,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
+                                          )),
+                                    ),
+                                  )
+                                ],
+                              ));
+                            });
+                      },
+                      child: Icon(
+                        Icons.search_outlined,
+                        color: Theme.of(context).colorScheme.background,
+                      ))
+                ],
+                titleCode: widget.codeTitle)
+            : null,
         resizeToAvoidBottomInset: true,
-        body: Padding(
-            padding: const EdgeInsets.all(32),
-            child: RefreshIndicator(
-              onRefresh: () async {
-                await getList();
-              },
-              child: ListView.builder(
-                itemCount: listCard.length,
-                controller: scrollingController,
-                // physics: AlwaysScrollableScrollPhysics(),
-                itemBuilder: (context, index) {
-                  final Map element = listCard.elementAt(index);
-                  final values = element.values.toList();
-                  final keys = element.keys.toList();
-                  final List<Flex> rowRaw = [];
-                  for (var i = 0; i < keys.length; i++) {
-                    rowRaw.add(Flex(
-                      direction: Axis.vertical,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        TitleComponent(
-                          size: 16,
-                          textContent:
-                              '${traslate(context: context, code: keys[i])}:',
-                          colorString: Theme.of(context).colorScheme.background,
-                        ),
-                        TextSingleComponent(
-                          fontStyle: FontStyle.italic,
-                          textContent: reduceString(values[i].toString(),
-                              longitudMaxima: 12),
-                          colorString: Theme.of(context).colorScheme.background,
-                        ),
-                      ],
-                    ));
-                  }
-                  return TextButton(
-                    onPressed: () {
-                      if (widget.onClick != null) {
-                        widget.onClick!(element);
-                      }
+        body: Column(
+          children: [
+            ...widget.listHeadersWidgets ?? [],
+            Expanded(
+              child: Padding(
+                  padding: EdgeInsets.all(widget.padding ?? 32),
+                  child: RefreshIndicator(
+                    onRefresh: () async {
+                      await getList();
                     },
-                    child: Container(
-                      width: MediaQuery.of(context).size.width,
-                      // margin: const EdgeInsets.symmetric(vertical: 0),
-                      padding: const EdgeInsets.all(32),
-                      decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary,
-                          borderRadius: BorderRadius.circular(16)),
-                      child: Wrap(
-                          // runAlignment: WrapAlignment.end,
-                          spacing: 16,
-                          runSpacing: 16,
-                          children: [...rowRaw]),
+                    child: ListView.builder(
+                      itemCount: listCard.length,
+                      controller: scrollingController,
+                      // physics: AlwaysScrollableScrollPhysics(),
+                      itemBuilder: (context, index) {
+                        final Map element = listCard.elementAt(index);
+                        final values = element.values.toList();
+                        final keys = element.keys.toList();
+                        final List<Flex> rowRaw = [];
+                        for (var i = 0; i < keys.length; i++) {
+                          if (keys[i].toString().contains('#')) {
+                          } else {
+                            rowRaw.add(Flex(
+                              direction: Axis.vertical,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                TitleComponent(
+                                  size: 16,
+                                  textContent:
+                                      '${traslate(context: context, code: keys[i])}:',
+                                  colorString:
+                                      Theme.of(context).colorScheme.background,
+                                ),
+                                TextSingleComponent(
+                                  fontStyle: FontStyle.italic,
+                                  textContent: reduceString(
+                                      values[i].toString(),
+                                      longitudMaxima: 12),
+                                  colorString:
+                                      Theme.of(context).colorScheme.background,
+                                ),
+                              ],
+                            ));
+                          }
+                        }
+                        return Column(
+                          children: [
+                            TextButton(
+                              onLongPress: () {},
+                              onPressed: () {
+                                if (widget.onClick != null) {
+                                  widget.onClick!(element);
+                                }
+                              },
+                              child: Container(
+                                width: MediaQuery.of(context).size.width,
+                                // margin: const EdgeInsets.symmetric(vertical: 0),
+                                padding: const EdgeInsets.all(32),
+                                decoration: BoxDecoration(
+                                    color: widget.select == null
+                                        ? Theme.of(context).colorScheme.primary
+                                        : element['#select'] == false
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                            : Theme.of(context)
+                                                .colorScheme
+                                                .onBackground,
+                                    borderRadius: BorderRadius.circular(16)),
+                                child: Stack(children: [
+                                  widget.select == null
+                                      ? const SizedBox.shrink()
+                                      : Positioned(
+                                          bottom: 0,
+                                          right: 0,
+                                          child: Flex(
+                                              direction: Axis.vertical,
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.center,
+                                              children: [
+                                                CheckboxComponent(
+                                                    value: element['#select'],
+                                                    onChanged: (a) {
+                                                      final finder =
+                                                          listCard.indexWhere(
+                                                              (elementx) =>
+                                                                  elementx[
+                                                                      'gp_id'] ==
+                                                                  element[
+                                                                      'gp_id']);
+                                                      setState(() {
+                                                        listCard[finder]
+                                                                ['#select'] =
+                                                            !listCard[finder]
+                                                                ['#select'];
+                                                      });
+                                                      widget.selectHandler!(
+                                                          listCard);
+                                                    }),
+                                                // TextSingleComponent(
+                                                //   fontWeight: FontWeight.bold,
+
+                                                //   textContent: 'Seleccionable',
+                                                //   // colorString: Colors.red,
+                                                //   colorString: Theme.of(context)
+                                                //       .colorScheme
+                                                //       .background,
+                                                // ),
+                                              ]),
+                                        ),
+                                  Wrap(
+                                      // runAlignment: WrapAlignment.end,
+
+                                      spacing: 16,
+                                      runSpacing: 16,
+                                      children: [
+                                        ...rowRaw,
+                                        widget.countItem == null
+                                            ? const SizedBox.shrink()
+                                            : Flex(
+                                                direction: Axis.vertical,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.center,
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.start,
+                                                children: [
+                                                  TextSingleComponent(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      size: 16,
+                                                      colorString:
+                                                          Theme.of(context)
+                                                              .colorScheme
+                                                              .background,
+                                                      textContent: 'Contador:'),
+                                                  Row(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .center,
+                                                    children: [
+                                                      TextButton(
+                                                        onPressed: () {
+                                                          final finder = listCard
+                                                              .indexWhere((elementx) =>
+                                                                  elementx[
+                                                                      'gp_id'] ==
+                                                                  element[
+                                                                      'gp_id']);
+                                                          setState(() {
+                                                            listCard[finder][
+                                                                    '#amount'] =
+                                                                listCard[finder]
+                                                                        [
+                                                                        '#amount'] +
+                                                                    1;
+                                                          });
+                                                          widget.countHandler!(
+                                                              listCard);
+                                                        },
+                                                        child: Icon(
+                                                          Icons.add_circle,
+                                                          size: 20,
+                                                          color:
+                                                              Theme.of(context)
+                                                                  .colorScheme
+                                                                  .onSecondary,
+                                                        ),
+                                                      ),
+                                                      TextSingleComponent(
+                                                        fontWeight:
+                                                            FontWeight.bold,
+
+                                                        textContent:
+                                                            element['#amount']
+                                                                .toString(),
+                                                        // colorString: Colors.red,
+                                                        colorString:
+                                                            Theme.of(context)
+                                                                .colorScheme
+                                                                .background,
+                                                      ),
+                                                      TextButton(
+                                                        onPressed: () {
+                                                          final finder = listCard
+                                                              .indexWhere((elementx) =>
+                                                                  elementx[
+                                                                      'gp_id'] ==
+                                                                  element[
+                                                                      'gp_id']);
+                                                          setState(() {
+                                                            listCard[finder][
+                                                                '#amount'] = listCard[
+                                                                            finder]
+                                                                        [
+                                                                        '#amount'] ==
+                                                                    0
+                                                                ? 0
+                                                                : listCard[finder]
+                                                                        [
+                                                                        '#amount'] -
+                                                                    1;
+                                                          });
+                                                        },
+                                                        child: Icon(
+                                                          Icons.remove_circle,
+                                                          size: 20,
+                                                          color:
+                                                              Theme.of(context)
+                                                                  .colorScheme
+                                                                  .background,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ),
+                                      ]),
+                                ]),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
-            )));
+                  )),
+            ),
+          ],
+        ));
   }
 }

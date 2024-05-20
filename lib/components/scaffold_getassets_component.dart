@@ -7,12 +7,14 @@ class ScaffoldGetAssetsComponent extends StatelessWidget {
   final bool? goBack;
   final Widget? widgetBottom;
   final Widget? floatingActionButton;
+  final CrossAxisAlignment? crossAxisAlignment;
   final FloatingActionButtonLocation? floatingActionButtonLocation;
   final List<Widget>? listWidgetBaseAppBar;
   const ScaffoldGetAssetsComponent(
       {super.key,
-      this.listWidgetBaseAppBar,
       required this.widgetList,
+      this.listWidgetBaseAppBar,
+      this.crossAxisAlignment,
       this.floatingActionButtonLocation,
       this.goBack,
       this.floatingActionButton,
@@ -32,7 +34,8 @@ class ScaffoldGetAssetsComponent extends StatelessWidget {
         child: SingleChildScrollView(
           child: Column(
               // mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.center,
+              crossAxisAlignment:
+                  crossAxisAlignment ?? CrossAxisAlignment.center,
               children: widgetList),
         ),
       ),

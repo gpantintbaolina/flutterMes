@@ -135,10 +135,13 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
               ),
               Center(
-                  child: TitleComponent(
-                textContent:
-                    reduceString(user.user.username, longitudMaxima: 16),
-                size: 20,
+                  child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16.0),
+                child: TitleComponent(
+                  textContent:
+                      reduceString(user.user.username, longitudMaxima: 16),
+                  size: 20,
+                ),
               )),
               const Padding(
                 padding: EdgeInsets.only(top: 16.0),

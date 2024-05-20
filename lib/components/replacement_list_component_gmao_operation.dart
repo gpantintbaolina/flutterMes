@@ -1,0 +1,97 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_application_1/components/text_single_component.dart';
+import 'package:flutter_application_1/final/snack_bar.dart';
+import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:go_router/go_router.dart';
+
+class ReplacementListComponentGmaoOperations extends StatefulWidget {
+  final List<Map> allItems;
+  final String label;
+  final int id;
+  final int idOrder;
+  final void Function(String)? sendComment;
+  final void Function(bool?)? onChanged;
+  const ReplacementListComponentGmaoOperations(
+      {super.key,
+      this.onChanged,
+      this.sendComment,
+      required this.idOrder,
+      required this.id,
+      required this.allItems,
+      required this.label});
+
+  @override
+  State<ReplacementListComponentGmaoOperations> createState() =>
+      _ReplacementListComponentGmaoOperationsState();
+}
+
+class _ReplacementListComponentGmaoOperationsState
+    extends State<ReplacementListComponentGmaoOperations> {
+  List<Map<dynamic, dynamic>> list = [];
+
+  updateList(a) {
+    // final finder = list.indexWhere((element) => element['id'] == a['ID']);
+    // // finder['select'] = 1;
+    // // list[finder]['select'] = 0;
+    setState(() {
+      list = [];
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+        onPressed: () async {
+          try {
+            // ignore: use_build_context_synchronously
+            final response = await GetHttpClientCustom().getUrl(
+                context: context, urlPath: 'api/v1/gmao/spasset/${widget.id}');
+
+            final List response01 = response['data'] ?? [];
+            if (response01.isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                  snackBarFinalError('Dicho activo no cuenta con recambios'));
+            } else {
+              // ignore: use_build_context_synchronously
+              if (mounted) {
+                context.go(
+                    '/auth/module/gmao_view_technical/list/replacements/${widget.id}/order/${widget.idOrder}');
+              }
+            }
+          } on String catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+            }
+          }
+        },
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+              // color: Theme.of(context).colorScheme.primary,
+              border: Border.all(
+                  color: widget.onChanged == null
+                      ? Theme.of(context).colorScheme.outline
+                      : Theme.of(context).colorScheme.primary),
+              borderRadius: BorderRadius.circular(100)),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            direction: Axis.horizontal,
+            children: [
+              Icon(Icons.precision_manufacturing,
+                  color: widget.onChanged == null
+                      ? Theme.of(context).colorScheme.outline
+                      : Theme.of(context).colorScheme.primary),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                child: TextSingleComponent(
+                  textContent: widget.label,
+                  colorString: widget.onChanged == null
+                      ? Theme.of(context).colorScheme.outline
+                      : Theme.of(context).colorScheme.primary,
+                ),
+              )
+            ],
+          ),
+        ));
+  }
+}
