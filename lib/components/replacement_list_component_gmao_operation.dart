@@ -5,7 +5,6 @@ import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:go_router/go_router.dart';
 
 class ReplacementListComponentGmaoOperations extends StatefulWidget {
-  final List<Map> allItems;
   final String label;
   final int id;
   final int idOrder;
@@ -17,7 +16,6 @@ class ReplacementListComponentGmaoOperations extends StatefulWidget {
       this.sendComment,
       required this.idOrder,
       required this.id,
-      required this.allItems,
       required this.label});
 
   @override

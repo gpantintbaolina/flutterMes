@@ -1,19 +1,16 @@
 import 'dart:io';
-
-import 'package:flowder_ex/flowder_ex.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
-import 'package:flutter_application_1/components/loader_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
-import 'package:flutter_application_1/config/directoryDownload.dart';
 import 'package:flutter_application_1/config/domain.dart';
+import 'package:flutter_application_1/final/snack_bar.dart';
+import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/reduce_string.dart';
 // import 'package:flutter_application_1/hooks/reduce_string.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
-import 'package:flutter_downloader/flutter_downloader.dart';
 import 'package:flutter_file_downloader/flutter_file_downloader.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 class FilesListDocuments extends StatefulWidget {
@@ -21,10 +18,12 @@ class FilesListDocuments extends StatefulWidget {
   final String label;
   final void Function(String)? sendComment;
   final void Function(bool?)? onChanged;
+  final void Function(File?)? upImageFromCamera;
   const FilesListDocuments(
       {super.key,
       this.onChanged,
       this.sendComment,
+      required this.upImageFromCamera,
       required this.allItems,
       required this.label});
 
@@ -34,6 +33,23 @@ class FilesListDocuments extends StatefulWidget {
 
 class _FilesListDocumentsState extends State<FilesListDocuments> {
   final TextEditingController comment = TextEditingController();
+  List<File> images = [];
+
+  Future<File?> imageCamera() async {
+    try {
+      final image = await ImagePicker().pickImage(source: ImageSource.camera);
+      if (image == null) return null;
+      final File imageTemporary = File(image.path);
+      return imageTemporary;
+      // userProv.updatePhoto(imageTemporary);
+
+      // final List<MultipartFile> imageFiles = images.map((file) {
+      //   return MultipartFile.fromFileSync(file.path);
+      // }).toList();
+      // ignore: empty_catches
+    } on String {}
+    return null;
+  }
 
   List<Widget> wrappingWidget(
     SharedPreferencesProvider user,
@@ -42,46 +58,28 @@ class _FilesListDocumentsState extends State<FilesListDocuments> {
     for (var element in widget.allItems) {
       list.add(SizedBox(
         width: 140,
-        // height: 100,
         child: Column(
-          // mainAxisAlignment: MainAxisAlignment.center,
-          // crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 ElevatedButton(
                     onPressed: () async {
-                      final pathing = await directorySave(user.justTenant);
-                      //                 final   options = DownloaderUtils(
-                      //     // progressCallback: (current, total) {
-                      //     //     final progress = (current / total) * 100;
-                      //     //     print('Downloading: $progress');
-                      //     // },
-                      //     // file: File('$path/loremipsum.pdf'),
-                      //     progress: ProgressImplementation(),
-                      //     onDone: () {
-                      //         OpenFil.open('$path/loremipsum.pdf');
-                      //     },
-                      //     deleteOnCancel: true,
-                      // );
                       FileDownloader.downloadFile(
-                          url:
-                              'https://demogmao.tenant.preprod-dynamic.getassets-e.com/tenantdemogmao/app/public/attachments/private/maintenance-order/images/assetseversionoriginalfondotransparente.png');
-
-                      // Flowder.download('https://demogmao.tenant.preprod-dynamic.getassets-e.com/tenantdemogmao/app/public/attachments/private/maintenance-order/images/assetseversionoriginalfondotransparente.png', options);
-                      // await FlutterDownloader.enqueue(
-                      //   url:
-                      //       '',
-                      //   savedDir: pathing,
-                      // );
+                        url:
+                            'https://${user.justTenant}.tenant.$domainDefine${element['url']}',
+                        onDownloadCompleted: (path) {
+                          closeDialog(context);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                              snackBarFinalSuccessful('Descarga realizada'));
+                        },
+                        onDownloadError: (path) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                              snackBarFinalError('Error al descargar'));
+                        },
+                      );
                     },
-                    child: Icon(Icons.download)),
-                // Padding(
-                //   padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                //   child: ElevatedButton(
-                //       onPressed: () {}, child: Icon(Icons.delete)),
-                // ),
+                    child: const Icon(Icons.download)),
               ],
             ),
             Padding(
@@ -89,10 +87,9 @@ class _FilesListDocumentsState extends State<FilesListDocuments> {
               child: TextSingleComponent(
                 textAlign: TextAlign.center,
                 fontStyle: FontStyle.italic,
-                textContent: reduceString(element['name']),
+                textContent: reduceString(element['name'], longitudMaxima: 50),
               ),
             ),
-            Divider()
           ],
         ),
       ));
@@ -131,11 +128,21 @@ class _FilesListDocumentsState extends State<FilesListDocuments> {
                     content: Wrap(
                       children: [
                         ...wrappingWidget(user),
-                        ButtonElevatorComponent(
-                          child: 'Añadir documentos',
-                          colorString: Theme.of(context).colorScheme.background,
-                          onPressed: () {},
-                        ),
+                        // ButtonElevatorComponent(
+                        //   child: 'Añadir documentos',
+                        //   colorString: Theme.of(context).colorScheme.background,
+                        //   onPressed: () {},
+                        // ),
+                        // ButtonElevatorComponent(
+                        //   child: 'Tomar una foto',
+                        //   colorString: Theme.of(context).colorScheme.background,
+                        //   onPressed: () async {
+                        //     final File? imageFromCamera = await imageCamera();
+                        //     if (imageFromCamera != null) {
+                        //       widget.upImageFromCamera!(imageFromCamera);
+                        //     }
+                        //   },
+                        // ),
                       ],
                     ),
                   );

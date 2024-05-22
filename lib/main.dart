@@ -4,12 +4,10 @@ import 'package:flutter_application_1/provider/history_provider.dart';
 import 'package:flutter_application_1/provider/select_servider.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_application_1/provider/theme_provider.dart';
-import 'package:flutter_downloader/flutter_downloader.dart';
 import 'package:provider/provider.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  FlutterDownloader.initialize();
   runApp(const MyApp());
 }
 

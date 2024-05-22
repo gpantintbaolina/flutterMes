@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/comments_component.dart';
 import 'package:flutter_application_1/components/files_list_component.dart';
@@ -136,6 +138,22 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     }
   }
 
+  handleFiles(Map register) {
+    setState(() {
+      files = [];
+    });
+
+    final List filesRaw = register['file'] != null && register['file'] != ''
+        ? jsonDecode(register['file'])
+        : [];
+
+    for (var element in filesRaw) {
+      setState(() {
+        files.add(element);
+      });
+    }
+  }
+
   handleRegister() async {
     try {
       // ignore: use_build_context_synchronously
@@ -159,20 +177,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         //       {'id': element['id'], 'name': element['spare_part']['name']});
         // });
       }
+      handleFiles(register);
 
-      final List filesRaw = register['file'] != null && register['file'] != ''
-          ? jsonDecode(register['file'])
-          : [];
-
-      for (var element in filesRaw) {
-        setState(() {
-          files.add(element);
-        });
-        // setState(() {
-        //   chipsReplacement.add(
-        //       {'id': element['id'], 'name': element['spare_part']['name']});
-        // });
-      }
       setState(() {
         formRaw = response;
         idAssetInidivual = register['individual']['id'];
@@ -246,6 +252,45 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
       setState(() {
         location.text = register;
       });
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  handleUpDoc(File? file) async {
+    try {
+      // await GetHttpClientCustom().upImage(
+      //     context: context,
+      //     loader: false,
+      //     // isFormData: true,
+      //     imageFile: file ?? File(''),
+      //     method: 'PUT',
+      //     key: 'file',
+      //     urlPath: 'api/v1/gmao/order2/${widget.id}',
+      //     jsonData: {
+      //       ...formRaw['data'],
+      //       ...{
+      //         'status_order': 7,
+      //       }
+      //     });
+
+      await GetHttpClientCustom().putUrl(
+          context: context,
+          urlPath: 'api/v1/gmao/order2/${widget.id}',
+          jsonData: {'file': file!.openRead()});
+
+      // await GetHttpClientCustom().postImage(
+      //     context: context,
+      //     urlPath: 'api/v1/gmao/order2/${widget.id}',
+      //     formData: FormData.fromMap({
+      //       ...formRaw,
+      //       ...{'file[]': await MultipartFile.fromFile(file!.path)}
+      //     }));
+
+      print('sended ${file?.path}');
+      handleRegister();
     } on String catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
@@ -689,13 +734,12 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                   onChanged: (a) {},
                 ),
                 FilesListDocuments(
-                  allItems: files,
-                  sendComment: handleSendComment,
-                  label: 'Documentos',
-                  onChanged: (a) {},
-                ),
+                    allItems: files,
+                    sendComment: handleSendComment,
+                    label: 'Documentos',
+                    onChanged: (a) {},
+                    upImageFromCamera: handleUpDoc),
                 ReplacementListComponentGmaoOperations(
-                  allItems: files,
                   id: idAssetGeneral ?? 0,
                   idOrder: widget.id,
                   sendComment: handleSendComment,
