@@ -4,7 +4,7 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE" /> 
     <application
         android:requestLegacyExternalStorage="true"
-        android:label="flutter_application_1"
+        android:label="GetAssets"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

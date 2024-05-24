@@ -128,12 +128,16 @@ class _DashboardPageState extends State<DashboardPage> {
               //   Icons.person,
               //   size: 100,
               // )),
-              Center(
-                child: Image.network(
-                  'https://api.admin.preprod-dynamic.getassets-e.com/api/v1/company/${user.justTenant}/logo.png',
-                  scale: 5,
-                ),
-              ),
+              user.justTenant == ''
+                  ? const SizedBox.shrink()
+                  : Center(
+                      child: Image.network(
+                        'https://api.admin.preprod-dynamic.getassets-e.com/api/v1/company/${user.justTenant}/logo.png',
+                        scale: 5,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const SizedBox.shrink(),
+                      ),
+                    ),
               Center(
                   child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16.0),

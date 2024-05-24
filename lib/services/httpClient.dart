@@ -14,119 +14,119 @@ class GetHttpClientCustom {
   final Dio dio = Dio();
   final httpCustom = http.MultipartRequest;
 
-  postImage(
-      {required BuildContext context,
-      required urlPath,
-      required formData}) async {
-    final tokenUser =
-        Provider.of<SharedPreferencesProvider>(context, listen: false)
-            .tokenUser;
-    final tenant =
-        Provider.of<SharedPreferencesProvider>(context, listen: false).tenant;
+  // postImage(
+  //     {required BuildContext context,
+  //     required urlPath,
+  //     required formData}) async {
+  //   final tokenUser =
+  //       Provider.of<SharedPreferencesProvider>(context, listen: false)
+  //           .tokenUser;
+  //   final tenant =
+  //       Provider.of<SharedPreferencesProvider>(context, listen: false).tenant;
 
-    // dio.options.baseUrl = tenant;
-    dio.options.headers = {
-      'authorization': 'Bearer $tokenUser',
-    };
+  //   // dio.options.baseUrl = tenant;
+  //   dio.options.headers = {
+  //     'authorization': 'Bearer $tokenUser',
+  //   };
 
-    // return DioClient
-    dio.interceptors.add(
-      InterceptorsWrapper(
-        // onResponse: (options, handler) {
-        //   return handler.resolve(
-        //     Response(
-        //         requestOptions: options.requestOptions,
-        //         data: options.data['data']),
-        //   );
-        // },
-        onError: (options, handler) {
-          return handler.reject(
-            DioException(
-                requestOptions: options.requestOptions,
-                message:
-                    'Error desconocido. Si el problema persiste, pongase en contacto con nuestro equipo de soporte.'),
-          );
-        },
-      ),
-    );
+  //   // return DioClient
+  //   dio.interceptors.add(
+  //     InterceptorsWrapper(
+  //       // onResponse: (options, handler) {
+  //       //   return handler.resolve(
+  //       //     Response(
+  //       //         requestOptions: options.requestOptions,
+  //       //         data: options.data['data']),
+  //       //   );
+  //       // },
+  //       onError: (options, handler) {
+  //         return handler.reject(
+  //           DioException(
+  //               requestOptions: options.requestOptions,
+  //               message:
+  //                   'Error desconocido. Si el problema persiste, pongase en contacto con nuestro equipo de soporte.'),
+  //         );
+  //       },
+  //     ),
+  //   );
 
-    final Response a =
-        await dio.postUri(Uri.parse(tenant + urlPath), data: formData);
-    // final ab = a.statusCode;
-    // print(ab);
-  }
+  //   final Response a =
+  //       await dio.postUri(Uri.parse(tenant + urlPath), data: formData);
+  //   // final ab = a.statusCode;
+  //   // print(ab);
+  // }
 
-  Future upImage(
-      {required File imageFile,
-      required BuildContext context,
-      required urlPath,
-      required method,
-      required key,
-      Map<String, dynamic>? jsonData,
-      loader = true}) async {
-    final tokenUser =
-        Provider.of<SharedPreferencesProvider>(context, listen: false).tokenNew;
-    final tenant =
-        Provider.of<SharedPreferencesProvider>(context, listen: false).tenant;
-    if (loader == true) {
-      showDialog(
-        // barrierDismissible: false,
-        context: context,
-        builder: (context) {
-          return const AlertDialog(
-            backgroundColor: Colors.transparent,
-            shadowColor: Colors.transparent,
-            content: SizedBox(
-                height: 50,
-                width: 50,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    LoaderComponent(),
-                  ],
-                )),
-          );
-        },
-      );
-    }
-    // Obtiene la longitvar rchivo
-    var length = await imageFile.length();
-    // URL del servidor
-    var uri = Uri.parse(tenant + urlPath);
-    print(uri);
-    // Crea una solicitud multipartes
-    var request = http.MultipartRequest(method, uri);
-    // Agrega el archivo al formulario multipartes
-    var multipartFile = http.MultipartFile(key, imageFile.openRead(), length,
-        filename: imageFile.path);
-    request.files.add(multipartFile);
-    // Agrega encabezados (por ejemplo, token de autorización)
-    // request.headers['content-type'] = 'multipart/form-data';
-    request.fields['abcd'] = 'qlq';
-    request.headers['authorization'] = 'Bearer $tokenUser';
-    if (jsonData != null) {
-      final keys = jsonData.keys;
-      for (var element in keys) {
-        request.fields[element] = jsonEncode(jsonData[element]);
-      }
-    }
+  // Future upImage(
+  //     {required File imageFile,
+  //     required BuildContext context,
+  //     required urlPath,
+  //     required method,
+  //     required key,
+  //     Map<String, dynamic>? jsonData,
+  //     loader = true}) async {
+  //   final tokenUser =
+  //       Provider.of<SharedPreferencesProvider>(context, listen: false).tokenNew;
+  //   final tenant =
+  //       Provider.of<SharedPreferencesProvider>(context, listen: false).tenant;
+  //   if (loader == true) {
+  //     showDialog(
+  //       barrierDismissible: false,
+  //       context: context,
+  //       builder: (context) {
+  //         return const AlertDialog(
+  //           backgroundColor: Colors.transparent,
+  //           shadowColor: Colors.transparent,
+  //           content: SizedBox(
+  //               height: 50,
+  //               width: 50,
+  //               child: Column(
+  //                 mainAxisAlignment: MainAxisAlignment.center,
+  //                 children: [
+  //                   LoaderComponent(),
+  //                 ],
+  //               )),
+  //         );
+  //       },
+  //     );
+  //   }
+  //   // Obtiene la longitvar rchivo
+  //   var length = await imageFile.length();
+  //   // URL del servidor
+  //   var uri = Uri.parse(tenant + urlPath);
+  //   print(uri);
+  //   // Crea una solicitud multipartes
+  //   var request = http.MultipartRequest(method, uri);
+  //   // Agrega el archivo al formulario multipartes
+  //   var multipartFile = http.MultipartFile(key, imageFile.openRead(), length,
+  //       filename: imageFile.path);
+  //   request.files.add(multipartFile);
+  //   // Agrega encabezados (por ejemplo, token de autorización)
+  //   // request.headers['content-type'] = 'multipart/form-data';
+  //   request.fields['abcd'] = 'qlq';
+  //   request.headers['authorization'] = 'Bearer $tokenUser';
+  //   if (jsonData != null) {
+  //     final keys = jsonData.keys;
+  //     for (var element in keys) {
+  //       request.fields[element] = jsonEncode(jsonData[element]);
+  //     }
+  //   }
 
-    // Envía la solicitud
-    final http.StreamedResponse response = await request.send();
-    final String st = await response.stream.bytesToString();
-    // Maneja la respuesta (por ejemplo, verifica el estado)
-    print('RES ${request.fields}');
-    print('RESPOMSE ${st}');
-    if (response.statusCode == 200) {
-      // Éxito
-      return response;
-      // print('Imagen enviada correctamente');
-    } else {
-      // Error
-      // print('Error al enviar la imagen: ${response.reasonPhrase}');
-      throw response.reasonPhrase ?? 'Error Desconocido';
-    }
-  }
+  //   // Envía la solicitud
+  //   final http.StreamedResponse response = await request.send();
+  //   final String st = await response.stream.bytesToString();
+  //   // Maneja la respuesta (por ejemplo, verifica el estado)
+  //   print('RES ${request.fields}');
+  //   print('RESPOMSE ${st}');
+  //   if (response.statusCode == 200) {
+  //     // Éxito
+  //     return response;
+  //     // print('Imagen enviada correctamente');
+  //   } else {
+  //     // Error
+  //     // print('Error al enviar la imagen: ${response.reasonPhrase}');
+  //     throw response.reasonPhrase ?? 'Error Desconocido';
+  //   }
+  // }
 
   getUrl(
       {required BuildContext context, required urlPath, loader = true}) async {
@@ -135,11 +135,12 @@ class GetHttpClientCustom {
     final tenant =
         Provider.of<SharedPreferencesProvider>(context, listen: false).tenant;
     final Uri choiceTenant = tenant == ''
-        ? Uri.parse('http://$domainDefine$urlPath')
+        ? Uri.parse('https://api.admin.$domainDefine$urlPath')
         : Uri.parse(tenant + urlPath);
+    print(choiceTenant);
     if (loader == true) {
       showDialog(
-        // barrierDismissible: false,
+        barrierDismissible: false,
         context: context,
         builder: (context) {
           return const AlertDialog(
@@ -190,11 +191,11 @@ class GetHttpClientCustom {
     final tenant =
         Provider.of<SharedPreferencesProvider>(context, listen: false).tenant;
     final Uri choiceTenant = tenant == ''
-        ? Uri.parse('http://$domainDefine$urlPath')
+        ? Uri.parse('https://api.admin.$domainDefine$urlPath')
         : Uri.parse(tenant + urlPath);
     if (loader == true) {
       showDialog(
-        // barrierDismissible: false,
+        barrierDismissible: false,
         context: context,
         builder: (context) {
           return const AlertDialog(
@@ -226,7 +227,6 @@ class GetHttpClientCustom {
     }
     final reply = await response.transform(utf8.decoder).join();
     final Map map = jsonDecode(reply);
-    // print('mapmapmapmap $map');
     if (response.statusCode == 200 || response.statusCode == 201) {
       return map;
     } else {
@@ -248,11 +248,11 @@ class GetHttpClientCustom {
     final tenant =
         Provider.of<SharedPreferencesProvider>(context, listen: false).tenant;
     final Uri choiceTenant = tenant == ''
-        ? Uri.parse('http://$domainDefine$urlPath')
+        ? Uri.parse('https://api.admin.$domainDefine$urlPath')
         : Uri.parse(tenant + urlPath);
     if (loader == true) {
       showDialog(
-        // barrierDismissible: false,
+        barrierDismissible: false,
         context: context,
         builder: (context) {
           return const AlertDialog(

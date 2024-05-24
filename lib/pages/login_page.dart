@@ -29,7 +29,7 @@ class _LoginPageState extends State<LoginPage> {
 
   handleInit() async {
     showDialog(
-      // barrierDismissible: false,
+      barrierDismissible: false,
       context: context,
       builder: (context) {
         return const AlertDialog(
@@ -48,9 +48,13 @@ class _LoginPageState extends State<LoginPage> {
       },
     );
     try {
+      final config =
+          Provider.of<SharedPreferencesProvider>(context, listen: false);
+      await config.updateTenant('');
+      // ignore: use_build_context_synchronously
       final response = await GetHttpClientCustom().postUrl(
           context: context,
-          urlPath: 'tenant/user2',
+          urlPath: 'api/v1/tenant/user2',
           loader: false,
           jsonData: {'email': email.text});
       // api/v1/login
@@ -58,8 +62,6 @@ class _LoginPageState extends State<LoginPage> {
         throw 'Usuario no encontrado';
       } else {
         if (mounted) {
-          final config =
-              Provider.of<SharedPreferencesProvider>(context, listen: false);
           await config.updateTenant(
               'https://${response['data']['tenancy']}.tenant.$domainDefine');
           // ignore: use_build_context_synchronously

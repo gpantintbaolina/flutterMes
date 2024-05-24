@@ -44,6 +44,7 @@ dependencies:
   cross_scroll: ^0.1.1
   flutter_file_downloader: ^1.2.1
   image_picker: ^1.0.8
+  flutter_launcher_icons: ^0.13.1
 
 dev_dependencies:
   flutter_test:
@@ -55,7 +56,10 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^2.0.0
-
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/download.png"
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 

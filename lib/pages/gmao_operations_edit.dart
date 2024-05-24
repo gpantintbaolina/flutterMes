@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/comments_component.dart';
 import 'package:flutter_application_1/components/files_list_component.dart';
 import 'package:flutter_application_1/components/replacement_list_component_gmao_operation.dart';
@@ -17,6 +18,7 @@ import 'package:flutter_application_1/config/traslate.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/dialog_loader.dart';
+import 'package:flutter_application_1/hooks/return_page.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 
@@ -188,7 +190,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         valueState = register?['status_id'];
         level.text = register?['severity']?['name'] ?? '';
         dateRequest.text = register?['start_date'] ?? '';
-        notes.text = register?['observations'] ?? '';
+        notes.text = register?['description_order'] ?? '';
         pauseTime = DateTime.tryParse(register['date_pause_time']);
         hs = register['hs'];
         idAssetGeneral = register['individual']['asset']['id'];
@@ -383,8 +385,9 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         case 10:
           return SizedBox(
               // padding: const EdgeInsets.all(16),
+
               width: MediaQuery.of(context).size.width,
-              child: ElevatedButton(
+              child: ButtonElevatorComponent(
                   onPressed: () {
                     showDialog(
                       context: context,
@@ -475,79 +478,69 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                       },
                     );
                   },
-                  child: const Text('Iniciar')));
+                  colorString: Theme.of(context).colorScheme.background,
+                  child: 'Iniciar'));
         default:
-          return Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          return Column(
+            // mainAxisAlignment: MainAxisAlignment.center,
+            // direction: Axis.horizontal,
             children: [
               isPause
-                  ? Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                      child: FloatingActionButton(
-                        heroTag: "playbtn",
-                        backgroundColor: Theme.of(context).colorScheme.primary,
-                        onPressed: () async {
-                          final DateTime currentTime = DateTime.timestamp();
-                          try {
-                            // ignore: use_build_context_synchronously
-                            await GetHttpClientCustom().putUrl(
-                                context: context,
-                                urlPath: 'api/v1/gmao/order2/${widget.id}',
-                                jsonData: {
-                                  'date_pause_time': currentTime.toString(),
-                                  'status_id': 7,
-                                  'hs': hs,
-                                });
-                            handleRegister();
-                          } on String catch (e) {
-                            if (mounted) {
-                              ScaffoldMessenger.of(context)
-                                  .showSnackBar(snackBarFinalError(e));
-                            }
+                  ? ButtonElevatorComponent(
+                      onPressed: () async {
+                        final DateTime currentTime = DateTime.timestamp();
+                        try {
+                          // ignore: use_build_context_synchronously
+                          await GetHttpClientCustom().putUrl(
+                              context: context,
+                              urlPath: 'api/v1/gmao/order2/${widget.id}',
+                              jsonData: {
+                                'date_pause_time': currentTime.toString(),
+                                'status_id': 7,
+                                'hs': hs,
+                              });
+                          handleRegister();
+                        } on String catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context)
+                                .showSnackBar(snackBarFinalError(e));
                           }
-                        },
-                        child: Icon(Icons.play_arrow,
-                            color: Theme.of(context).colorScheme.background),
-                      ),
+                        }
+                      },
+                      child: 'Reanudar',
+                      colorString: Theme.of(context).colorScheme.background,
                     )
                   : const SizedBox.shrink(),
               isExecutting
-                  ? Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                      child: FloatingActionButton(
-                        heroTag: "pausebtn",
-                        backgroundColor: Theme.of(context).colorScheme.primary,
-                        onPressed: () async {
-                          final DateTime currentTime = DateTime.timestamp();
-                          final difference =
-                              currentTime.difference(pauseTime!).inSeconds;
-                          try {
-                            // ignore: use_build_context_synchronously
-                            await GetHttpClientCustom().putUrl(
-                                context: context,
-                                // loader: false,
-                                urlPath: 'api/v1/gmao/order2/${widget.id}',
-                                jsonData: {
-                                  'date_pause_time': currentTime.toString(),
-                                  'status_id': 6,
-                                  'hs': difference.toString()
-                                });
-                            await handleRegister();
-                          } on String catch (e) {
-                            if (mounted) {
-                              ScaffoldMessenger.of(context)
-                                  .showSnackBar(snackBarFinalError(e));
-                            }
+                  ? ButtonElevatorComponent(
+                      onPressed: () async {
+                        final DateTime currentTime = DateTime.timestamp();
+                        final difference =
+                            currentTime.difference(pauseTime!).inSeconds;
+                        try {
+                          // ignore: use_build_context_synchronously
+                          await GetHttpClientCustom().putUrl(
+                              context: context,
+                              // loader: false,
+                              urlPath: 'api/v1/gmao/order2/${widget.id}',
+                              jsonData: {
+                                'date_pause_time': currentTime.toString(),
+                                'status_id': 6,
+                                'hs': difference.toString()
+                              });
+                          await handleRegister();
+                        } on String catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context)
+                                .showSnackBar(snackBarFinalError(e));
                           }
-                        },
-                        child: Icon(Icons.pause,
-                            color: Theme.of(context).colorScheme.background),
-                      ),
+                        }
+                      },
+                      child: 'Pausar',
+                      colorString: Theme.of(context).colorScheme.background,
                     )
                   : const SizedBox.shrink(),
-              FloatingActionButton(
-                heroTag: "releasebtn",
-                backgroundColor: Theme.of(context).colorScheme.primary,
+              ButtonElevatorComponent(
                 onPressed: () async {
                   handleSend() async {
                     final DateTime currentTime = DateTime.timestamp();
@@ -618,8 +611,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         );
                       });
                 },
-                child: Icon(Icons.check,
-                    color: Theme.of(context).colorScheme.background),
+                colorString: Theme.of(context).colorScheme.background,
+                child: 'Finalizado',
               ),
             ],
           );
@@ -719,7 +712,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
             child: TextFieldComponent(
                 enabled: false,
                 controller: notes,
-                label: traslate(context: context, code: 'gp_notes')),
+                label: traslate(context: context, code: 'MSINPUT05')),
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: 200),
@@ -767,11 +760,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                     return {
                                       'Recambio': a['spare_part']['name'],
                                       'Cantidad': a['quantity'],
-                                      'Estado': a['status'],
-                                      'Retiro de la orden':
-                                          a['retirement_date'] == 0
-                                              ? 'Pendiente'
-                                              : 'Entregado'
+                                      'Estado': a['status'] == 0
+                                          ? 'Pendiente'
+                                          : 'Entregado',
+                                      'Retiro de la orden': a['retirement_date']
                                     };
                                   }),
                             ),
@@ -799,7 +791,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
             : Container(
                 padding: const EdgeInsets.all(16),
                 width: MediaQuery.of(context).size.width,
-                height: valueState == 11 ? 80 : 150,
+                height: valueState == 11 ? 80 : 200,
                 decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.onSecondary),
                 child: SingleChildScrollView(
@@ -829,7 +821,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                             'hs': hs ?? '0',
                                           });
                                       if (mounted) {
-                                        handleRegister();
+                                        returnBack(context);
                                       }
                                     } on String catch (e) {
                                       if (mounted) {

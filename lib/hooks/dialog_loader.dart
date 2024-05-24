@@ -3,7 +3,7 @@ import 'package:flutter_application_1/components/loader_component.dart';
 
 dialogLoader(BuildContext context) {
   showDialog(
-    // barrierDismissible: false,
+    barrierDismissible: false,
     context: context,
     builder: (context) {
       return const AlertDialog(
