@@ -108,6 +108,7 @@ class _GmaoRemplamentForOperationPageState
       urlGet: 'api/v1/gmao/spasset/${widget.id}',
       codeTitle: 'Solicitar Recambios',
       countItem: true,
+      showSearch: false,
       countHandler: (a) {
         setState(() {
           listing = a;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
+import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
@@ -104,88 +105,79 @@ class _DashboardPageState extends State<DashboardPage> {
     Color background = Theme.of(context).colorScheme.background;
     return Consumer<SharedPreferencesProvider>(
         builder: (context2, user, child) {
-      return Scaffold(
-        appBar: const BaseAppBar(
-          titleCode: 'MSDRL01',
-        ),
-        body: Container(
-          height: MediaQuery.of(context).size.height,
-          width: MediaQuery.of(context).size.width,
-          padding: const EdgeInsets.all(40),
-          decoration: BoxDecoration(color: background),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.start,
-            children: [
-              // Padding(
-              //   padding: const EdgeInsets.only(top: 16.0),
-              //   child: ButttonLargeGradientComponent(
-              //       labelText: traslate(context: context, code: 'MSAUTH02'),
-              //       onPressed: logOut),
-              // ),
-              // const Center(
-              //     child: Icon(
-              //   Icons.person,
-              //   size: 100,
-              // )),
-              user.justTenant == ''
-                  ? const SizedBox.shrink()
-                  : Center(
-                      child: Image.network(
-                        'https://api.admin.preprod-dynamic.getassets-e.com/api/v1/company/${user.justTenant}/logo.png',
-                        scale: 5,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const SizedBox.shrink(),
-                      ),
+      return ScaffoldGetAssetsComponent(
+          codeTitle: 'MSDRL01',
+          goBack: false,
+          padding: 0,
+          widgetList: [
+            Container(
+              height: MediaQuery.of(context).size.height - 48,
+              width: MediaQuery.of(context).size.width,
+              padding: const EdgeInsets.all(40),
+              decoration: BoxDecoration(color: background),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.start,
+                children: [
+                  user.justTenant == ''
+                      ? const SizedBox.shrink()
+                      : Center(
+                          child: Image.network(
+                            'https://api.admin.preprod-dynamic.getassets-e.com/api/v1/company/${user.justTenant}/logo.png',
+                            scale: 5,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const SizedBox.shrink(),
+                          ),
+                        ),
+                  Center(
+                      child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16.0),
+                    child: TitleComponent(
+                      textContent:
+                          reduceString(user.user.username, longitudMaxima: 16),
+                      size: 20,
                     ),
-              Center(
-                  child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16.0),
-                child: TitleComponent(
-                  textContent:
-                      reduceString(user.user.username, longitudMaxima: 16),
-                  size: 20,
-                ),
-              )),
-              const Padding(
-                padding: EdgeInsets.only(top: 16.0),
-                child: TextSingleComponent(
-                  textContent: 'Menu:',
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: currentModules.length,
-                  itemBuilder: (context, index) {
-                    final Module module = currentModules.elementAt(index);
-                    return ButtonElevatorComponent(
-                      child: module.name,
-                      colorString: Theme.of(context).colorScheme.background,
-                      onPressed: () {
-                        context.go('/auth/module/${module.key}/list');
+                  )),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 16.0),
+                    child: TextSingleComponent(
+                      textContent: 'Menu:',
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView.builder(
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: currentModules.length,
+                      itemBuilder: (context, index) {
+                        final Module module = currentModules.elementAt(index);
+                        return ButtonElevatorComponent(
+                          child: module.name,
+                          colorString: Theme.of(context).colorScheme.background,
+                          onPressed: () {
+                            context.go('/auth/module/${module.key}/list');
+                          },
+                        );
+                        // return TextButton(
+                        //     onPressed: () {
+                        //       context.go('/auth/module/${module.key}/list');
+                        //     },
+                        //     child: TextSingleComponent(textContent: module.name));
                       },
-                    );
-                    // return TextButton(
-                    //     onPressed: () {
-                    //       context.go('/auth/module/${module.key}/list');
-                    //     },
-                    //     child: TextSingleComponent(textContent: module.name));
-                  },
-                ),
+                    ),
+                  ),
+                  ButtonElevatorComponent(
+                    colorBg: Theme.of(context).colorScheme.onBackground,
+                    colorString: Theme.of(context).colorScheme.background,
+                    onPressed: () {
+                      handleLogOut(user);
+                    },
+                    child: 'Cerrar sesión',
+                  ),
+                ],
               ),
-              ButtonElevatorComponent(
-                colorBg: Theme.of(context).colorScheme.onBackground,
-                colorString: Theme.of(context).colorScheme.background,
-                onPressed: () {
-                  handleLogOut(user);
-                },
-                child: 'Cerrar sesión',
-              ),
-            ],
-          ),
-        ),
-      );
+            ),
+          ]);
     });
   }
 }

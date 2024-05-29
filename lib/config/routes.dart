@@ -3,6 +3,7 @@ import 'package:flutter_application_1/pages/dashboard.dart';
 import 'package:flutter_application_1/pages/gmao_asset2_list_page.dart';
 import 'package:flutter_application_1/pages/gmao_operations_edit.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list.dart';
+import 'package:flutter_application_1/pages/gmao_operations_list_request_replament.dart';
 import 'package:flutter_application_1/pages/gmao_replament_for_operation_list.dart';
 import 'package:flutter_application_1/pages/gmao_specials_orders_list.dart';
 import 'package:flutter_application_1/pages/login_page.dart';
@@ -44,18 +45,18 @@ final router = GoRouter(
                 return state.uri.path;
               },
               routes: [
-                GoRoute(
-                    path: 'gmao_assets2',
-                    redirect: (context, state) {
-                      return state.uri.path;
-                    },
-                    routes: [
-                      GoRoute(
-                        path: 'list',
-                        builder: (context, state) => pageBuilder(
-                            context, state, const GmaoAsset2ListPage()),
-                      ),
-                    ]),
+                // GoRoute(
+                //     path: 'gmao_assets2',
+                //     redirect: (context, state) {
+                //       return state.uri.path;
+                //     },
+                //     routes: [
+                //       GoRoute(
+                //         path: 'list',
+                //         builder: (context, state) => pageBuilder(
+                //             context, state, const GmaoAsset2ListPage()),
+                //       ),
+                //     ]),
                 GoRoute(
                     path: 'gmao_view_technical',
                     redirect: (context, state) {
@@ -90,6 +91,15 @@ final router = GoRouter(
                                     state.pathParameters['id'] ?? '0'),
                                 idOrder: int.parse(
                                     state.pathParameters['idOrder'] ?? '0'))),
+                      ),
+                      GoRoute(
+                        path: 'list/request/replacements/:id',
+                        builder: (context, state) => pageBuilder(
+                            context,
+                            state,
+                            GmaoOperationListRequestReplamentPage(
+                                id: int.parse(
+                                    state.pathParameters['id'] ?? '0'))),
                       ),
                     ]),
                 GoRoute(

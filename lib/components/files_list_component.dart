@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter_application_1/components/button_elevator_component.dart';
+import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/config/domain.dart';
@@ -103,50 +103,47 @@ class _FilesListDocumentsState extends State<FilesListDocuments> {
         builder: (context2, user, child) {
       return TextButton(
           onPressed: () {
-            showDialog(
-                context: context,
-                builder: (context) {
-                  return AlertDialog(
-                    title: Row(
-                      children: [
-                        Icon(
-                          Icons.file_copy,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(left: 8.0),
-                          child: TitleComponent(
-                            textContent: widget.label,
-                            size: 16,
-                          ),
-                        ),
-                        // TextFieldComponent(label: 'Buscar',onChanged: (a){
+            showDialogComponent(
+              context,
+              title: Row(
+                children: [
+                  Icon(
+                    Icons.file_copy,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8.0),
+                    child: TitleComponent(
+                      textContent: widget.label,
+                      size: 16,
+                    ),
+                  ),
+                  // TextFieldComponent(label: 'Buscar',onChanged: (a){
 
-                        // },controller: searchController,)
-                      ],
-                    ),
-                    content: Wrap(
-                      children: [
-                        ...wrappingWidget(user),
-                        // ButtonElevatorComponent(
-                        //   child: 'Añadir documentos',
-                        //   colorString: Theme.of(context).colorScheme.background,
-                        //   onPressed: () {},
-                        // ),
-                        // ButtonElevatorComponent(
-                        //   child: 'Tomar una foto',
-                        //   colorString: Theme.of(context).colorScheme.background,
-                        //   onPressed: () async {
-                        //     final File? imageFromCamera = await imageCamera();
-                        //     if (imageFromCamera != null) {
-                        //       widget.upImageFromCamera!(imageFromCamera);
-                        //     }
-                        //   },
-                        // ),
-                      ],
-                    ),
-                  );
-                });
+                  // },controller: searchController,)
+                ],
+              ),
+              content: Wrap(
+                children: [
+                  ...wrappingWidget(user),
+                  // ButtonElevatorComponent(
+                  //   child: 'Añadir documentos',
+                  //   colorString: Theme.of(context).colorScheme.background,
+                  //   onPressed: () {},
+                  // ),
+                  // ButtonElevatorComponent(
+                  //   child: 'Tomar una foto',
+                  //   colorString: Theme.of(context).colorScheme.background,
+                  //   onPressed: () async {
+                  //     final File? imageFromCamera = await imageCamera();
+                  //     if (imageFromCamera != null) {
+                  //       widget.upImageFromCamera!(imageFromCamera);
+                  //     }
+                  //   },
+                  // ),
+                ],
+              ),
+            );
           },
           child: Container(
             padding: const EdgeInsets.all(8),

@@ -47,6 +47,7 @@ class _ReplacementListComponentGmaoOperationsState
 
             final List response01 = response['data'] ?? [];
             if (response01.isEmpty) {
+              // ignore: use_build_context_synchronously
               ScaffoldMessenger.of(context).showSnackBar(
                   snackBarFinalError('Dicho activo no cuenta con recambios'));
             } else {

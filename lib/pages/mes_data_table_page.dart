@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
 import 'package:flutter_application_1/components/checkbox_component.dart';
+import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
@@ -20,6 +21,7 @@ class MesDataTablePage extends StatefulWidget {
   final bool? listAll;
   final bool? countItem;
   final bool? baseApp;
+  final bool? showSearch;
   final double? padding;
   final Function? selectHandler;
   final List<Widget>? listHeadersWidgets;
@@ -30,6 +32,7 @@ class MesDataTablePage extends StatefulWidget {
       this.listAll,
       this.select,
       this.selectHandler,
+      this.showSearch,
       this.countItem,
       this.countHandler,
       this.padding,
@@ -48,6 +51,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
   ScrollController scrollingController = ScrollController();
   int currentPage = 1;
   int lastPage = 1;
+  bool empty = false;
   @override
   void initState() {
     super.initState();
@@ -100,6 +104,9 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
             widget.listAll == null ? response['data']['current_page'] : 1;
         lastPage = widget.listAll == null ? response['data']['last_page'] : 1;
       });
+      setState(() {
+        empty = listCard.isEmpty ? true : false;
+      });
     } on String catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
@@ -114,47 +121,48 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
             ? BaseAppBar(
                 goBackBool: true,
                 widgets: [
-                  TextButton(
-                      onPressed: () {
-                        showDialog(
-                            context: context,
-                            builder: (context) {
-                              return AlertDialog(
-                                  content: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Flexible(
-                                      flex: 4,
-                                      child: TextFieldComponent(
-                                          controller: searchController,
-                                          label: traslate(
-                                              context: context,
-                                              code: 'MSGNRL13'))),
-                                  Flexible(
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(left: 8.0),
-                                      child: TextButton(
-                                          onPressed: () {
-                                            closeDialog(context);
-                                            getList();
-                                          },
-                                          child: Icon(
-                                            Icons.search_outlined,
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .primary,
-                                          )),
-                                    ),
-                                  )
-                                ],
-                              ));
-                            });
-                      },
-                      child: Icon(
-                        Icons.search_outlined,
-                        color: Theme.of(context).colorScheme.background,
-                      ))
+                  widget.showSearch == null
+                      ? TextButton(
+                          onPressed: () {
+                            showDialogComponent(context,
+                                title:
+                                    TextSingleComponent(textContent: 'Buscar'),
+                                content: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Flexible(
+                                        flex: 4,
+                                        child: TextFieldComponent(
+                                            controller: searchController,
+                                            label: traslate(
+                                                context: context,
+                                                code: 'MSGNRL13'))),
+                                    Flexible(
+                                      child: Padding(
+                                        padding:
+                                            const EdgeInsets.only(left: 8.0),
+                                        child: TextButton(
+                                            onPressed: () {
+                                              closeDialog(context);
+                                              getList();
+                                            },
+                                            child: Icon(
+                                              Icons.search_outlined,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
+                                            )),
+                                      ),
+                                    )
+                                  ],
+                                ));
+                          },
+                          child: Icon(
+                            Icons.search_outlined,
+                            color: Theme.of(context).colorScheme.background,
+                          ))
+                      : SizedBox.shrink()
                 ],
                 titleCode: widget.codeTitle)
             : null,
@@ -162,6 +170,18 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
         body: Column(
           children: [
             ...widget.listHeadersWidgets ?? [],
+            empty == true
+                ? Expanded(
+                    child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8.0),
+                    child: TitleComponent(
+                      size: 12,
+                      colorString: Theme.of(context).colorScheme.primary,
+                      textContent:
+                          'Este listado no cuenta con ${traslate(context: context, code: widget.codeTitle)}',
+                    ),
+                  ))
+                : const SizedBox.shrink(),
             Expanded(
               child: Padding(
                   padding: EdgeInsets.all(widget.padding ?? 32),

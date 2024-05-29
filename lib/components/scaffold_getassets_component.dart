@@ -7,6 +7,7 @@ class ScaffoldGetAssetsComponent extends StatelessWidget {
   final bool? goBack;
   final Widget? widgetBottom;
   final Widget? floatingActionButton;
+  final double? padding;
   final CrossAxisAlignment? crossAxisAlignment;
   final FloatingActionButtonLocation? floatingActionButtonLocation;
   final List<Widget>? listWidgetBaseAppBar;
@@ -19,18 +20,20 @@ class ScaffoldGetAssetsComponent extends StatelessWidget {
       this.goBack,
       this.floatingActionButton,
       this.codeTitle,
+      this.padding,
       this.widgetBottom});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.background,
       appBar: BaseAppBar(
           goBackBool: goBack,
           titleCode: codeTitle,
           widgets: listWidgetBaseAppBar),
       resizeToAvoidBottomInset: true,
       body: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(padding ?? 24),
         child: SingleChildScrollView(
           child: Column(
               // mainAxisAlignment: MainAxisAlignment.start,

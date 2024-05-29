@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 const ColorScheme colorsDefaults = ColorScheme(
-  background: Color(0xFFEFEFEF),
+  background: Color(0xFFFFFFFF),
   onBackground: Color(0xFF333333),
   brightness: Brightness.light,
   secondary: Color(0xFF009688),

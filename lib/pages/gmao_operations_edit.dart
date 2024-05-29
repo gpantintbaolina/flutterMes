@@ -1,7 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/comments_component.dart';
@@ -19,8 +17,8 @@ import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/dialog_loader.dart';
 import 'package:flutter_application_1/hooks/return_page.dart';
-import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:go_router/go_router.dart';
 
 class GmaoOperationsEditPage extends StatefulWidget {
   final int id;
@@ -234,6 +232,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           // loader: false,
           urlPath: 'api/v1/gmao/message/create',
           jsonData: {'order_id': widget.id, 'message': message});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            snackBarFinalSuccessful('Comentario añadido correctamente'));
+      }
       await handleGetComments();
     } on String catch (e) {
       if (mounted) {
@@ -291,7 +293,6 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
       //       ...{'file[]': await MultipartFile.fromFile(file!.path)}
       //     }));
 
-      print('sended ${file?.path}');
       handleRegister();
     } on String catch (e) {
       if (mounted) {
@@ -718,20 +719,33 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
             padding: const EdgeInsets.only(bottom: 200),
             child: Wrap(
               children: [
-                SelectMultipleComponent(
-                    allItems: replacement, label: 'Recambios'),
+                // TextButtonWithIcon(label: 'Recambios', icon: Icons.list_alt, onClick: () {
+                //   showDialogComponent(context, content: ,)
+                // },),
+                replacement
+                        .where((element) => element['status'] == true)
+                        .toList()
+                        .isEmpty
+                    ? const SizedBox.shrink()
+                    : SelectMultipleComponent(
+                        allItems: replacement
+                            .where((element) => element['status'] == true)
+                            .toList(),
+                        label: 'Recambios'),
                 CommentsComponent(
                   allItems: comments,
                   sendComment: handleSendComment,
                   label: 'Comentarios',
                   onChanged: (a) {},
                 ),
-                FilesListDocuments(
-                    allItems: files,
-                    sendComment: handleSendComment,
-                    label: 'Documentos',
-                    onChanged: (a) {},
-                    upImageFromCamera: handleUpDoc),
+                files.isEmpty
+                    ? const SizedBox.shrink()
+                    : FilesListDocuments(
+                        allItems: files,
+                        sendComment: handleSendComment,
+                        label: 'Documentos',
+                        onChanged: (a) {},
+                        upImageFromCamera: handleUpDoc),
                 ReplacementListComponentGmaoOperations(
                   id: idAssetGeneral ?? 0,
                   idOrder: widget.id,
@@ -742,33 +756,35 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                 TextButtonWithIcon(
                   label: 'Solicitudes de recambio',
                   icon: Icons.request_page,
-                  onClick: () {
-                    showDialog(
+                  onClick: () async {
+                    try {
+                      // ignore: use_build_context_synchronously
+                      final response = await GetHttpClientCustom().getUrl(
                         context: context,
-                        builder: (context) {
-                          return AlertDialog(
-                            content: SizedBox(
-                              width: 300,
-                              child: MesDataTablePage(
-                                  codeTitle: 'Solicitudes de recambio',
-                                  listAll: true,
-                                  baseApp: false,
-                                  padding: 0,
-                                  urlGet:
-                                      'api/v1/gmao/spDemand/order/${widget.id}',
-                                  format: (a) {
-                                    return {
-                                      'Recambio': a['spare_part']['name'],
-                                      'Cantidad': a['quantity'],
-                                      'Estado': a['status'] == 0
-                                          ? 'Pendiente'
-                                          : 'Entregado',
-                                      'Retiro de la orden': a['retirement_date']
-                                    };
-                                  }),
-                            ),
-                          );
-                        });
+                        urlPath: 'api/v1/gmao/spDemand/order/${widget.id}',
+                      );
+                      final register = response['data'];
+                      // setState(() {
+                      //   location.text = register;
+                      // });
+                      if (register.isEmpty) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                              snackBarFinalError(
+                                  'Esta operación no cuenta con solicitudes de recambio'));
+                        }
+                      } else {
+                        if (mounted) {
+                          context.go(
+                              '/auth/module/gmao_view_technical/list/request/replacements/${widget.id}');
+                        }
+                      }
+                    } on String catch (e) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(snackBarFinalError(e));
+                      }
+                    }
                   },
                 )
               ],
@@ -777,16 +793,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         ],
         goBack: true,
         codeTitle: 'Operaciones',
-        // listWidgetBaseAppBar: [
-        //   TextButton(
-        //       onPressed: () {},
-        //       child: Icon(
-        //         Icons.photo_camera_back_sharp,
-        //         color: Theme.of(context).colorScheme.background,
-        //       ))
-        // ],
         floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-        floatingActionButton: valueState == 4
+        floatingActionButton: valueState == 4 || valueState == null
             ? const SizedBox.shrink()
             : Container(
                 padding: const EdgeInsets.all(16),
@@ -796,8 +804,6 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                     color: Theme.of(context).colorScheme.onSecondary),
                 child: SingleChildScrollView(
                   child: Column(
-                    // mainAxisAlignment: MainAxisAlignment.end,
-                    // crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       handleFixedBtnWidget() ?? const SizedBox.shrink(),
                       valueState != 11
