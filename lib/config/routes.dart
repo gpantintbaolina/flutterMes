@@ -1,6 +1,5 @@
 import 'package:flutter_application_1/final/page_builder.dart';
 import 'package:flutter_application_1/pages/dashboard.dart';
-import 'package:flutter_application_1/pages/gmao_asset2_list_page.dart';
 import 'package:flutter_application_1/pages/gmao_operations_edit.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list_request_replament.dart';

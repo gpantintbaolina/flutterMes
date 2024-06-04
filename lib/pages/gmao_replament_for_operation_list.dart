@@ -6,6 +6,7 @@ import 'package:flutter_application_1/components/text_button_with_icon.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/date_picker.dart';
+import 'package:flutter_application_1/hooks/return_page.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 // import 'package:go_router/go_router.dart';
@@ -82,6 +83,7 @@ class _GmaoRemplamentForOperationPageState
                           if (mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                                 snackBarFinalSuccessful('Recambio solicitado'));
+                            returnBack(context);
                           }
                         } on String catch (e) {
                           if (mounted) {

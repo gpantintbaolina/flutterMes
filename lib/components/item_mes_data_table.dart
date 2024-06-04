@@ -1,0 +1,144 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_application_1/components/checkbox_component.dart';
+import 'package:flutter_application_1/components/text_single_component.dart';
+
+class ItemMesDataTable extends StatelessWidget {
+  final bool? select;
+  final Map element;
+  final List<Map<dynamic, dynamic>> listCard;
+  final List<Flex> rowRaw;
+  final bool? countItem;
+  final Function? countHandler;
+  final Function? selectHandler;
+  final Function setState;
+  const ItemMesDataTable(
+      {super.key,
+      this.select,
+      this.countItem,
+      this.countHandler,
+      this.selectHandler,
+      required this.setState,
+      required this.element,
+      required this.listCard,
+      required this.rowRaw});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: MediaQuery.of(context).size.width,
+      // margin: const EdgeInsets.symmetric(vertical: 0),
+      padding: const EdgeInsets.all(32),
+      decoration: BoxDecoration(
+          color: select == null
+              ? Theme.of(context).colorScheme.primary
+              : element['#select'] == false
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.onBackground,
+          borderRadius: BorderRadius.circular(16)),
+      child: Stack(children: [
+        select == null
+            ? const SizedBox.shrink()
+            : Positioned(
+                bottom: 0,
+                right: 0,
+                child: Flex(
+                    direction: Axis.vertical,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      CheckboxComponent(
+                          value: element['#select'],
+                          onChanged: (a) {
+                            final finder = listCard.indexWhere((elementx) =>
+                                elementx['gp_id'] == element['gp_id']);
+                            setState(() {
+                              listCard[finder]['#select'] =
+                                  !listCard[finder]['#select'];
+                            });
+                            selectHandler!(listCard);
+                          }),
+                      // TextSingleComponent(
+                      //   fontWeight: FontWeight.bold,
+
+                      //   textContent: 'Seleccionable',
+                      //   // colorString: Colors.red,
+                      //   colorString: Theme.of(context)
+                      //       .colorScheme
+                      //       .background,
+                      // ),
+                    ]),
+              ),
+        Wrap(
+            // runAlignment: WrapAlignment.end,
+
+            spacing: 16,
+            runSpacing: 16,
+            children: [
+              ...rowRaw,
+              countItem == null
+                  ? const SizedBox.shrink()
+                  : Flex(
+                      direction: Axis.vertical,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      children: [
+                        TextSingleComponent(
+                            fontWeight: FontWeight.bold,
+                            size: 16,
+                            colorString:
+                                Theme.of(context).colorScheme.background,
+                            textContent: 'Contador:'),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            TextButton(
+                              onPressed: () {
+                                final finder = listCard.indexWhere((elementx) =>
+                                    elementx['gp_id'] == element['gp_id']);
+                                setState(() {
+                                  listCard[finder]['#amount'] =
+                                      listCard[finder]['#amount'] + 1;
+                                });
+                                countHandler!(listCard);
+                              },
+                              child: Icon(
+                                Icons.add_circle,
+                                size: 20,
+                                color:
+                                    Theme.of(context).colorScheme.onSecondary,
+                              ),
+                            ),
+                            TextSingleComponent(
+                              fontWeight: FontWeight.bold,
+
+                              textContent: element['#amount'].toString(),
+                              // colorString: Colors.red,
+                              colorString:
+                                  Theme.of(context).colorScheme.background,
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                final finder = listCard.indexWhere((elementx) =>
+                                    elementx['gp_id'] == element['gp_id']);
+                                setState(() {
+                                  listCard[finder]['#amount'] =
+                                      listCard[finder]['#amount'] == 0
+                                          ? 0
+                                          : listCard[finder]['#amount'] - 1;
+                                });
+                              },
+                              child: Icon(
+                                Icons.remove_circle,
+                                size: 20,
+                                color: Theme.of(context).colorScheme.background,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+            ]),
+      ]),
+    );
+  }
+}

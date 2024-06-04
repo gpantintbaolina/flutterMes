@@ -3,19 +3,23 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/comments_component.dart';
+import 'package:flutter_application_1/components/expansion_tile_component.dart';
 import 'package:flutter_application_1/components/files_list_component.dart';
+import 'package:flutter_application_1/components/item_mes_data_table.dart';
 import 'package:flutter_application_1/components/replacement_list_component_gmao_operation.dart';
 
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/components/select_multiple_component.dart';
 import 'package:flutter_application_1/components/text_button_with_icon.dart';
+import 'package:flutter_application_1/components/text_button_with_icon_children.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/config/traslate.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/dialog_loader.dart';
+import 'package:flutter_application_1/hooks/list_flex.dart';
 import 'package:flutter_application_1/hooks/return_page.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:go_router/go_router.dart';
@@ -42,6 +46,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
 
   List<Map> comments = [];
   List<Map> files = [];
+  List<Map> taskss = [];
 
   TextEditingController assetIndividual = TextEditingController();
   TextEditingController location = TextEditingController();
@@ -353,6 +358,47 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
       }
     }
+  }
+
+  List<Widget> tasks() {
+    List<Widget> tasksToDo = [];
+    if (formRaw['data']?['tasks'] != null) {
+      List<Map> normalize = [];
+      for (var element in formRaw['data']['tasks']) {
+        normalize.add({
+          'Tarea': element['description_task'],
+          'Tipo': element['maintenance_task_type']['name'],
+          '#select': false,
+        });
+      }
+      setState(() {
+        taskss = normalize;
+      });
+      for (var element in taskss) {
+        tasksToDo.add(Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: ItemMesDataTable(
+              setState: setState,
+              element: element,
+              listCard: taskss,
+              select: true,
+              selectHandler: (a) {
+                print(a);
+                // setState(() {
+                //   taskss = a;
+                // });
+              },
+              rowRaw: listFlex(
+                  keys: element.keys.toList(),
+                  values: element.values.toList(),
+                  longString: 25,
+                  context: context)),
+        ));
+      }
+    }
+
+    // ItemMesDataTable(setState: setState, element: element, listCard: listCard, rowRaw: rowRaw)
+    return tasksToDo;
   }
 
   FloatingActionButtonLocation? handleDirectionFloat() {
@@ -722,6 +768,18 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                 // TextButtonWithIcon(label: 'Recambios', icon: Icons.list_alt, onClick: () {
                 //   showDialogComponent(context, content: ,)
                 // },),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8.0),
+                  child: ExpansionTileComponent(
+                      childTitle: const TextButtonWithIconChildren(
+                        label: 'Tareas',
+                        icon: Icons.list_alt,
+                        offBorder: true,
+                        // width: 300,
+                        // onClick: () {},
+                      ),
+                      children: tasks()),
+                ),
                 replacement
                         .where((element) => element['status'] == true)
                         .toList()

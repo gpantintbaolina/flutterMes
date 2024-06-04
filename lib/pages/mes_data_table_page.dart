@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
-import 'package:flutter_application_1/components/checkbox_component.dart';
 import 'package:flutter_application_1/components/dialog_component.dart';
+import 'package:flutter_application_1/components/item_mes_data_table.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/config/traslate.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
-import 'package:flutter_application_1/hooks/reduce_string.dart';
+import 'package:flutter_application_1/hooks/list_flex.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 
 class MesDataTablePage extends StatefulWidget {
@@ -125,8 +125,8 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                       ? TextButton(
                           onPressed: () {
                             showDialogComponent(context,
-                                title:
-                                    TextSingleComponent(textContent: 'Buscar'),
+                                title: const TextSingleComponent(
+                                    textContent: 'Buscar'),
                                 content: Row(
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
@@ -162,7 +162,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                             Icons.search_outlined,
                             color: Theme.of(context).colorScheme.background,
                           ))
-                      : SizedBox.shrink()
+                      : const SizedBox.shrink()
                 ],
                 titleCode: widget.codeTitle)
             : null,
@@ -197,211 +197,29 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                         final Map element = listCard.elementAt(index);
                         final values = element.values.toList();
                         final keys = element.keys.toList();
-                        final List<Flex> rowRaw = [];
-                        for (var i = 0; i < keys.length; i++) {
-                          if (keys[i].toString().contains('#')) {
-                          } else {
-                            rowRaw.add(Flex(
-                              direction: Axis.vertical,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                TitleComponent(
-                                  size: 16,
-                                  textContent:
-                                      '${traslate(context: context, code: keys[i])}:',
-                                  colorString:
-                                      Theme.of(context).colorScheme.background,
-                                ),
-                                TextSingleComponent(
-                                  fontStyle: FontStyle.italic,
-                                  textContent: reduceString(
-                                      values[i].toString(),
-                                      longitudMaxima: 12),
-                                  colorString:
-                                      Theme.of(context).colorScheme.background,
-                                ),
-                              ],
-                            ));
-                          }
-                        }
+                        final List<Flex> rowRaw = listFlex(
+                          keys: keys,
+                          values: values,
+                          context: context,
+                        );
                         return Column(
                           children: [
                             TextButton(
-                              onLongPress: () {},
-                              onPressed: () {
-                                if (widget.onClick != null) {
-                                  widget.onClick!(element);
-                                }
-                              },
-                              child: Container(
-                                width: MediaQuery.of(context).size.width,
-                                // margin: const EdgeInsets.symmetric(vertical: 0),
-                                padding: const EdgeInsets.all(32),
-                                decoration: BoxDecoration(
-                                    color: widget.select == null
-                                        ? Theme.of(context).colorScheme.primary
-                                        : element['#select'] == false
-                                            ? Theme.of(context)
-                                                .colorScheme
-                                                .primary
-                                            : Theme.of(context)
-                                                .colorScheme
-                                                .onBackground,
-                                    borderRadius: BorderRadius.circular(16)),
-                                child: Stack(children: [
-                                  widget.select == null
-                                      ? const SizedBox.shrink()
-                                      : Positioned(
-                                          bottom: 0,
-                                          right: 0,
-                                          child: Flex(
-                                              direction: Axis.vertical,
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.center,
-                                              children: [
-                                                CheckboxComponent(
-                                                    value: element['#select'],
-                                                    onChanged: (a) {
-                                                      final finder =
-                                                          listCard.indexWhere(
-                                                              (elementx) =>
-                                                                  elementx[
-                                                                      'gp_id'] ==
-                                                                  element[
-                                                                      'gp_id']);
-                                                      setState(() {
-                                                        listCard[finder]
-                                                                ['#select'] =
-                                                            !listCard[finder]
-                                                                ['#select'];
-                                                      });
-                                                      widget.selectHandler!(
-                                                          listCard);
-                                                    }),
-                                                // TextSingleComponent(
-                                                //   fontWeight: FontWeight.bold,
-
-                                                //   textContent: 'Seleccionable',
-                                                //   // colorString: Colors.red,
-                                                //   colorString: Theme.of(context)
-                                                //       .colorScheme
-                                                //       .background,
-                                                // ),
-                                              ]),
-                                        ),
-                                  Wrap(
-                                      // runAlignment: WrapAlignment.end,
-
-                                      spacing: 16,
-                                      runSpacing: 16,
-                                      children: [
-                                        ...rowRaw,
-                                        widget.countItem == null
-                                            ? const SizedBox.shrink()
-                                            : Flex(
-                                                direction: Axis.vertical,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.center,
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.start,
-                                                children: [
-                                                  TextSingleComponent(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      size: 16,
-                                                      colorString:
-                                                          Theme.of(context)
-                                                              .colorScheme
-                                                              .background,
-                                                      textContent: 'Contador:'),
-                                                  Row(
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment
-                                                            .center,
-                                                    children: [
-                                                      TextButton(
-                                                        onPressed: () {
-                                                          final finder = listCard
-                                                              .indexWhere((elementx) =>
-                                                                  elementx[
-                                                                      'gp_id'] ==
-                                                                  element[
-                                                                      'gp_id']);
-                                                          setState(() {
-                                                            listCard[finder][
-                                                                    '#amount'] =
-                                                                listCard[finder]
-                                                                        [
-                                                                        '#amount'] +
-                                                                    1;
-                                                          });
-                                                          widget.countHandler!(
-                                                              listCard);
-                                                        },
-                                                        child: Icon(
-                                                          Icons.add_circle,
-                                                          size: 20,
-                                                          color:
-                                                              Theme.of(context)
-                                                                  .colorScheme
-                                                                  .onSecondary,
-                                                        ),
-                                                      ),
-                                                      TextSingleComponent(
-                                                        fontWeight:
-                                                            FontWeight.bold,
-
-                                                        textContent:
-                                                            element['#amount']
-                                                                .toString(),
-                                                        // colorString: Colors.red,
-                                                        colorString:
-                                                            Theme.of(context)
-                                                                .colorScheme
-                                                                .background,
-                                                      ),
-                                                      TextButton(
-                                                        onPressed: () {
-                                                          final finder = listCard
-                                                              .indexWhere((elementx) =>
-                                                                  elementx[
-                                                                      'gp_id'] ==
-                                                                  element[
-                                                                      'gp_id']);
-                                                          setState(() {
-                                                            listCard[finder][
-                                                                '#amount'] = listCard[
-                                                                            finder]
-                                                                        [
-                                                                        '#amount'] ==
-                                                                    0
-                                                                ? 0
-                                                                : listCard[finder]
-                                                                        [
-                                                                        '#amount'] -
-                                                                    1;
-                                                          });
-                                                        },
-                                                        child: Icon(
-                                                          Icons.remove_circle,
-                                                          size: 20,
-                                                          color:
-                                                              Theme.of(context)
-                                                                  .colorScheme
-                                                                  .background,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ],
-                                              ),
-                                      ]),
-                                ]),
-                              ),
-                            ),
+                                onLongPress: () {},
+                                onPressed: () {
+                                  if (widget.onClick != null) {
+                                    widget.onClick!(element);
+                                  }
+                                },
+                                child: ItemMesDataTable(
+                                    countHandler: widget.countHandler,
+                                    countItem: widget.countItem,
+                                    select: widget.select,
+                                    selectHandler: widget.selectHandler,
+                                    setState: setState,
+                                    element: element,
+                                    listCard: listCard,
+                                    rowRaw: rowRaw)),
                           ],
                         );
                       },
