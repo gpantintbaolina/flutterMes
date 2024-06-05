@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_application_1/config/traslate.dart';
 
 class TextFieldComponent extends StatelessWidget {
   final String label;
@@ -49,19 +50,26 @@ class TextFieldComponent extends StatelessWidget {
         suffixIcon: suffixIcon,
         prefixIcon: prefixIcon,
         filled: true,
-        fillColor: bgColor,
-        floatingLabelStyle:
-            const TextStyle(inherit: true, fontWeight: FontWeight.bold),
-        labelText: label,
+        fillColor: bgColor ?? Theme.of(context).colorScheme.background,
+        floatingLabelStyle: TextStyle(
+            inherit: true,
+            // fontWeight: FontWeight.bold,
+            color: enabled == false
+                ? Theme.of(context).colorScheme.outline
+                : Theme.of(context).colorScheme.primary),
+        labelText: validator == null
+            ? traslate(context: context, code: label)
+            : '${traslate(context: context, code: label)} *',
         labelStyle: TextStyle(
-            color: enabled == true
-                ? Theme.of(context).colorScheme.primary
-                : Theme.of(context).colorScheme.outline),
+            color: enabled == false
+                ? Theme.of(context).colorScheme.outline
+                : Theme.of(context).colorScheme.primary),
         enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide(
               color: Theme.of(context).colorScheme.primary,
             )),
+
         disabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide:
@@ -69,11 +77,19 @@ class TextFieldComponent extends StatelessWidget {
         errorBorder: OutlineInputBorder(
             borderSide: BorderSide(color: Theme.of(context).colorScheme.error),
             borderRadius: BorderRadius.circular(12)),
-        // focusedErrorBorder: OutlineInputBorder(
-        //   borderSide:
-        //       BorderSide(color: Theme.of(context).colorScheme.error),
-        //   borderRadius: BorderRadius.circular(12),
-        // ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderSide: BorderSide(color: Theme.of(context).colorScheme.error),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        // floatingLabelBehavior: FloatingLabelBehavior.always,
+        // border: OutlineInputBorder(
+        //     borderRadius: BorderRadius.circular(12),
+        //     borderSide:
+        //         BorderSide(color: Theme.of(context).colorScheme.primary)),
+        // focusedBorder: OutlineInputBorder(
+        //     borderRadius: BorderRadius.circular(12),
+        //     borderSide:
+        //         BorderSide(color: Theme.of(context).colorScheme.primary)),
         errorMaxLines: 1,
         // errorStyle:
         //     const TextStyle(fontSize: 12, overflow: TextOverflow.visible),

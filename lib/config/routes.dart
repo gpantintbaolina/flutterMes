@@ -4,6 +4,7 @@ import 'package:flutter_application_1/pages/gmao_operations_edit.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list_request_replament.dart';
 import 'package:flutter_application_1/pages/gmao_replament_for_operation_list.dart';
+import 'package:flutter_application_1/pages/gmao_specials_orders_create.dart';
 import 'package:flutter_application_1/pages/gmao_specials_orders_list.dart';
 import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/pages/intro_app.dart';
@@ -111,6 +112,11 @@ final router = GoRouter(
                         path: 'list',
                         builder: (context, state) => pageBuilder(
                             context, state, const GmaoSpecialOrdersPage()),
+                      ),
+                      GoRoute(
+                        path: 'create',
+                        builder: (context, state) => pageBuilder(
+                            context, state, const GmaoSpecialsOrderCrudPage()),
                       ),
                     ]),
               ])

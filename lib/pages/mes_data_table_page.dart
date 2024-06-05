@@ -135,9 +135,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                                         flex: 4,
                                         child: TextFieldComponent(
                                             controller: searchController,
-                                            label: traslate(
-                                                context: context,
-                                                code: 'MSGNRL13'))),
+                                            label: 'MSGNRL13')),
                                     Flexible(
                                       child: Padding(
                                         padding:

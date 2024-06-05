@@ -7,10 +7,11 @@ class SelectComponent extends StatelessWidget {
   final String label;
   final void Function(dynamic)? onChanged;
   final void Function()? onTap;
-
+  final String? Function(dynamic)? validator;
   const SelectComponent(
       {super.key,
       this.onTap,
+      this.validator,
       this.onChanged,
       required this.label,
       required this.items,
@@ -23,14 +24,19 @@ class SelectComponent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DropdownButtonFormField(
+          validator: validator,
           decoration: InputDecoration(
               label: Text(
-                traslate(context: context, code: label),
+                validator == null
+                    ? traslate(context: context, code: label)
+                    : '${traslate(context: context, code: label)} *',
                 style: TextStyle(
+                    // fontWeight: FontWeight.bold,
                     color: onChanged == null
                         ? Theme.of(context).colorScheme.outline
                         : Theme.of(context).colorScheme.primary),
               ),
+              // floatingLabelBehavior: FloatingLabelBehavior.always,
               enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(

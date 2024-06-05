@@ -70,7 +70,7 @@ class _DashboardPageState extends State<DashboardPage> {
       }
 
       final List<Module> listModulesActives = modules
-          .where((element) => modulesActives.contains(element.key))
+          .where((element) => modulesActives.keys.contains(element.key))
           .toList();
 
       setState(() {
@@ -154,7 +154,9 @@ class _DashboardPageState extends State<DashboardPage> {
                           child: module.name,
                           colorString: Theme.of(context).colorScheme.background,
                           onPressed: () {
-                            context.go('/auth/module/${module.key}/list');
+                            final String tpye =
+                                modulesActives[module.key] ?? 'list';
+                            context.go('/auth/module/${module.key}/$tpye');
                           },
                         );
                         // return TextButton(

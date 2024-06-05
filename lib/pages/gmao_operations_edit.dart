@@ -15,7 +15,6 @@ import 'package:flutter_application_1/components/text_button_with_icon.dart';
 import 'package:flutter_application_1/components/text_button_with_icon_children.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
-import 'package:flutter_application_1/config/traslate.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/dialog_loader.dart';
@@ -675,23 +674,17 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: TextFieldComponent(
-                enabled: false,
-                controller: assetIndividual,
-                label: traslate(context: context, code: 'MSGNRL09')),
+                enabled: false, controller: assetIndividual, label: 'MSGNRL09'),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: TextFieldComponent(
-                enabled: false,
-                controller: location,
-                label: traslate(context: context, code: 'gp_location')),
+                enabled: false, controller: location, label: 'gp_location'),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: TextFieldComponent(
-                enabled: false,
-                controller: typeAsset,
-                label: traslate(context: context, code: 'MSDRLS12')),
+                enabled: false, controller: typeAsset, label: 'MSDRLS12'),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -704,7 +697,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                     child: TextFieldComponent(
                         enabled: false,
                         controller: requestPerson,
-                        label: traslate(context: context, code: 'Solicitante')),
+                        label: 'Solicitante'),
                   ),
                 ),
                 Expanded(
@@ -739,9 +732,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                   child: Padding(
                     padding: const EdgeInsets.only(left: 6),
                     child: TextFieldComponent(
-                        enabled: false,
-                        controller: level,
-                        label: traslate(context: context, code: 'gp_level')),
+                        enabled: false, controller: level, label: 'gp_level'),
                   ),
                 ),
               ],
@@ -752,14 +743,12 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
             child: TextFieldComponent(
                 enabled: false,
                 controller: dateRequest,
-                label: traslate(context: context, code: 'gp_request_date')),
+                label: 'gp_request_date'),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: TextFieldComponent(
-                enabled: false,
-                controller: notes,
-                label: traslate(context: context, code: 'MSINPUT05')),
+                enabled: false, controller: notes, label: 'MSINPUT05'),
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: 200),

@@ -1,5 +1,11 @@
-final List<String> modulesActives = [
-  "gmao_view_technical",
-  // 'gmao_special_orders'
-];
+// final List<String> modulesActives = [
+//   "gmao_view_technical",
+//   'gmao_special_orders'
+// ];
+
+// Modulos desarrollados con su enlace por defecto
+final Map<String, String> modulesActives = {
+  'gmao_view_technical': 'list',
+  'gmao_special_orders': 'create'
+};
 // "gmao_assets2"

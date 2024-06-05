@@ -1,0 +1,820 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_application_1/components/button_elevator_component.dart';
+import 'package:flutter_application_1/components/item_mes_data_table.dart';
+import 'package:flutter_application_1/components/radio_button.dart';
+import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
+import 'package:flutter_application_1/components/select_component.dart';
+import 'package:flutter_application_1/components/select_multiple_component.dart';
+import 'package:flutter_application_1/components/text_field_component.dart';
+import 'package:flutter_application_1/components/text_single_component.dart';
+import 'package:flutter_application_1/final/job_time.dart';
+import 'package:flutter_application_1/final/snack_bar.dart';
+import 'package:flutter_application_1/hooks/close_dialog.dart';
+import 'package:flutter_application_1/hooks/date_picker.dart';
+import 'package:flutter_application_1/hooks/dialog_loader.dart';
+import 'package:flutter_application_1/hooks/list_flex.dart';
+import 'package:flutter_application_1/hooks/return_page.dart';
+import 'package:flutter_application_1/hooks/validators.dart';
+import 'package:flutter_application_1/services/httpClient.dart';
+
+class GmaoSpecialsOrderCrudPage extends StatefulWidget {
+  final int id = 187;
+  const GmaoSpecialsOrderCrudPage({
+    super.key,
+  });
+
+  @override
+  State<GmaoSpecialsOrderCrudPage> createState() =>
+      _GmaoSpecialsOrderCrudPageState();
+}
+
+List<String> assigment = ['Asignar a mi', 'Especialidad'];
+
+class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
+  // // /api/v1/gmao/order2/213
+  late int idAssetInidivual;
+
+  int? valuePriority;
+  List<DropdownMenuItem> priority = [];
+
+  String? valueJobTime;
+  List<DropdownMenuItem> jobTimeList = [];
+
+  int? valueState;
+  List<DropdownMenuItem> state = [];
+  int? valueReplacement;
+  List<Map> replacement = [];
+
+  List<Map> comments = [];
+  List<Map> files = [];
+  List<Map> taskss = [];
+
+  int? valueAssets;
+  List<DropdownMenuItem> assets = [];
+
+  int? valueType;
+  List<DropdownMenuItem> type = [];
+
+  int? valueSpecials;
+  List<DropdownMenuItem> specials = [];
+
+  int? serveryValue;
+  List<DropdownMenuItem> severity = [];
+
+  TextEditingController assetIndividual = TextEditingController();
+  TextEditingController location = TextEditingController();
+  TextEditingController typeAsset = TextEditingController();
+  TextEditingController requestPerson = TextEditingController();
+  TextEditingController level = TextEditingController();
+  TextEditingController dateRequest = TextEditingController();
+  // TextEditingController replacement = TextEditingController();
+  TextEditingController notes = TextEditingController();
+  TextEditingController description = TextEditingController();
+  DateTime? pauseTime;
+
+  String assigmentCurrent = assigment[0];
+  String? hs;
+  Map formRaw = {};
+  int? idAssetGeneral;
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // getAssets();
+      config();
+    });
+  }
+
+  config() async {
+    dialogLoader(context);
+    handleGetJobTime();
+    handleGetPriority();
+    handleGetStatus();
+    handleGetype();
+    handleGetLevel();
+    handleGetSpecialtys();
+    handleGetAssets();
+    await handleGetReplacement();
+    if (mounted) {
+      closeDialog(context);
+    }
+  }
+
+  handleSendForm() async {
+    try {
+      // ignore: use_build_context_synchronously
+      await GetHttpClientCustom().postUrl(
+        jsonData: {
+          'priority_id': valuePriority,
+          'severity_level_id': serveryValue,
+          'individual_asset_id': valueAssets,
+          'speciality_id': valueSpecials,
+          'self_staff': 0,
+          'estimated_time': valueJobTime,
+          'start_date': dateRequest.text,
+          'maintenance_type_id': valueType,
+          'type_assigned': assigmentCurrent == assigment[0] ? 0 : 2,
+          'status_id': valueState,
+          'status_order': 0,
+          'description_order': description.text
+        },
+        context: context,
+        urlPath: 'api/v1/gmao/order2/ordTec?uid=gmao_special_orders',
+      );
+      if (mounted) {
+        returnBack(context);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalSuccessful('Orden Especial generada'));
+      }
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  // api/v1/gmao/status/list
+  handleGetStatus() async {
+    try {
+      // ignore: use_build_context_synchronously
+      final response = await GetHttpClientCustom().getUrl(
+        context: context,
+        loader: false,
+        urlPath: 'api/v1/gmao/status/list',
+      );
+      final register = response['data'];
+      final List<DropdownMenuItem> listRaw = [];
+      for (var element in register) {
+        listRaw.add(DropdownMenuItem(
+          value: element['id'],
+          child: TextSingleComponent(
+            textContent: element['name_status'],
+            // ignore: use_build_context_synchronously
+            colorString: Theme.of(context).colorScheme.onBackground,
+          ),
+        ));
+      }
+      setState(() {
+        state = listRaw;
+      });
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  handleGetLevel() async {
+    try {
+      // ignore: use_build_context_synchronously
+      final response = await GetHttpClientCustom().getUrl(
+        context: context,
+        loader: false,
+        urlPath: 'api/v1/gmao/severity',
+      );
+      final register = response['data'];
+      final List<DropdownMenuItem> listRaw = [];
+      for (var element in register) {
+        listRaw.add(DropdownMenuItem(
+          value: element['id'],
+          child: TextSingleComponent(
+            textContent: element['name'],
+            // ignore: use_build_context_synchronously
+            colorString: Theme.of(context).colorScheme.onBackground,
+          ),
+        ));
+      }
+      setState(() {
+        severity = listRaw;
+      });
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  handleGetype() async {
+    try {
+      // ignore: use_build_context_synchronously
+      final response = await GetHttpClientCustom().getUrl(
+        context: context,
+        loader: false,
+        urlPath: 'api/v1/gmao/maintenance/list2',
+      );
+      final register = response['data'];
+      final List<DropdownMenuItem> listRaw = [];
+      for (var element in register) {
+        listRaw.add(DropdownMenuItem(
+          value: element['id'],
+          child: TextSingleComponent(
+            textContent: element['name_maintenancetype'],
+            // ignore: use_build_context_synchronously
+            colorString: Theme.of(context).colorScheme.onBackground,
+          ),
+        ));
+      }
+      setState(() {
+        type = listRaw;
+      });
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  handleGetAssets() async {
+    try {
+      // ignore: use_build_context_synchronously
+      final response = await GetHttpClientCustom().getUrl(
+        context: context,
+        loader: false,
+        urlPath:
+            'api/v1/gmao/asset2/individualList?mode=asset&paginate=10000&uid=gmao_special_orders&down_at=true',
+      );
+      final register = response['data']['data'];
+      // print('element $register');
+      final List<DropdownMenuItem> listRaw = [];
+      for (var element in register) {
+        listRaw.add(DropdownMenuItem(
+          value: element['id'],
+          child: TextSingleComponent(
+            textContent:
+                element['codeCompany'] + '-' + element['asset']['name_asset'],
+            // ignore: use_build_context_synchronously
+            colorString: Theme.of(context).colorScheme.onBackground,
+          ),
+        ));
+      }
+      setState(() {
+        assets = listRaw;
+      });
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  handleGetComments() async {
+    try {
+      // ignore: use_build_context_synchronously
+      final response = await GetHttpClientCustom().getUrl(
+        context: context,
+        loader: false,
+        urlPath: 'api/v1/gmao/message/order/${widget.id}',
+      );
+      final register = response['data'];
+      final List<Map> listRaw = [];
+      for (var element in register) {
+        listRaw.add({
+          'id': element['id'],
+          'message': element['message'],
+          'username': element['user']['name'] +
+              ' ' +
+              element['user']['first_last_name'],
+          'create_at': element['date_time']
+        });
+      }
+      setState(() {
+        comments = listRaw;
+      });
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  handleFiles(Map register) {
+    setState(() {
+      files = [];
+    });
+
+    final List filesRaw = register['file'] != null && register['file'] != ''
+        ? jsonDecode(register['file'])
+        : [];
+
+    for (var element in filesRaw) {
+      setState(() {
+        files.add(element);
+      });
+    }
+  }
+
+  handleTypeAsset() async {
+    try {
+      // ignore: use_build_context_synchronously
+      final response = await GetHttpClientCustom().getUrl(
+        context: context,
+        loader: false,
+        urlPath: 'api/v1/gmao/asset2/individual/$valueAssets',
+      );
+      final register = response['data'];
+      setState(() {
+        typeAsset.text = register;
+      });
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  handleSendComment(String message) async {
+    try {
+      // ignore: use_build_context_synchronously
+      await GetHttpClientCustom().postUrl(
+          context: context,
+          // loader: false,
+          urlPath: 'api/v1/gmao/message/create',
+          jsonData: {'order_id': widget.id, 'message': message});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            snackBarFinalSuccessful('Comentario añadido correctamente'));
+      }
+      await handleGetComments();
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  handleLocation() async {
+    try {
+      // ignore: use_build_context_synchronously
+      final response = await GetHttpClientCustom().getUrl(
+        context: context,
+        loader: false,
+        urlPath: 'api/v1/gmao/individual/location/$valueAssets',
+      );
+      final register = response['data'];
+      setState(() {
+        location.text = register;
+      });
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  handleUpDoc(File? file) async {
+    try {
+      // await GetHttpClientCustom().upImage(
+      //     context: context,
+      //     loader: false,
+      //     // isFormData: true,
+      //     imageFile: file ?? File(''),
+      //     method: 'PUT',
+      //     key: 'file',
+      //     urlPath: 'api/v1/gmao/order2/${widget.id}',
+      //     jsonData: {
+      //       ...formRaw['data'],
+      //       ...{
+      //         'status_order': 7,
+      //       }
+      //     });
+
+      await GetHttpClientCustom().putUrl(
+          context: context,
+          urlPath: 'api/v1/gmao/order2/${widget.id}',
+          jsonData: {'file': file!.openRead()});
+
+      // await GetHttpClientCustom().postImage(
+      //     context: context,
+      //     urlPath: 'api/v1/gmao/order2/${widget.id}',
+      //     formData: FormData.fromMap({
+      //       ...formRaw,
+      //       ...{'file[]': await MultipartFile.fromFile(file!.path)}
+      //     }));
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  handleGetPriority() async {
+    try {
+      // ignore: use_build_context_synchronously
+      final response = await GetHttpClientCustom().getUrl(
+        context: context,
+        loader: false,
+        urlPath: 'api/v1/gmao/priority/list',
+      );
+      final register = response['data'];
+      final List<DropdownMenuItem> listPriorityRaw = [];
+      for (var element in register) {
+        listPriorityRaw.add(DropdownMenuItem(
+          value: element['id'],
+          child: TextSingleComponent(
+            textContent: element['name_priority'],
+            // ignore: use_build_context_synchronously
+            colorString: Theme.of(context).colorScheme.onBackground,
+          ),
+        ));
+      }
+      setState(() {
+        priority = listPriorityRaw;
+      });
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  handleGetSpecialtys() async {
+    try {
+      // ignore: use_build_context_synchronously
+      final response = await GetHttpClientCustom().getUrl(
+        context: context,
+        loader: false,
+        urlPath: 'api/v1/personal/speciality/list',
+      );
+      final register = response['data'];
+      final List<DropdownMenuItem> raw = [];
+      for (var element in register) {
+        raw.add(DropdownMenuItem(
+          value: element['id'],
+          child: TextSingleComponent(
+            textContent: element['name'],
+            // ignore: use_build_context_synchronously
+            colorString: Theme.of(context).colorScheme.onBackground,
+          ),
+        ));
+      }
+      setState(() {
+        specials = raw;
+      });
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  handleGetJobTime() async {
+    final List<DropdownMenuItem> raw = [];
+    for (var element in jobTime) {
+      raw.add(DropdownMenuItem(
+        value: element,
+        child: TextSingleComponent(
+          textContent: element,
+          // ignore: use_build_context_synchronously
+          colorString: Theme.of(context).colorScheme.onBackground,
+        ),
+      ));
+    }
+    setState(() {
+      jobTimeList = raw;
+    });
+  }
+
+  handleGetReplacement() async {
+    try {
+      // ignore: use_build_context_synchronously
+      final response = await GetHttpClientCustom().getUrl(
+        context: context,
+        loader: false,
+        urlPath: 'api/v1/gmao/spareparts',
+      );
+      final register = response['data'];
+      final List<Map> listRaw = [];
+      for (var element in register) {
+        listRaw.add(
+            {'id': element['id'], 'name': element['name'], 'status': false});
+      }
+      setState(() {
+        replacement = listRaw;
+      });
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  handleCheckJobTime() async {
+    try {
+      // ignore: use_build_context_synchronously
+
+      await GetHttpClientCustom().postUrl(
+        context: context,
+        jsonData: {
+          'estimated_time': valueJobTime,
+          'start_date': dateRequest.text
+        },
+        urlPath: 'api/v1/gmao/order2/time?uid=gmao_special_orders',
+      );
+    } on String catch (e) {
+      if (mounted) {
+        setState(() {
+          valueJobTime = null;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  List<Widget> tasks() {
+    List<Widget> tasksToDo = [];
+    if (formRaw['data']?['tasks'] != null) {
+      List<Map> normalize = [];
+      for (var element in formRaw['data']['tasks']) {
+        normalize.add({
+          'Tarea': element['description_task'],
+          'Tipo': element['maintenance_task_type']['name'],
+          '#select': false,
+        });
+      }
+      setState(() {
+        taskss = normalize;
+      });
+      for (var element in taskss) {
+        tasksToDo.add(Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: ItemMesDataTable(
+              setState: setState,
+              element: element,
+              listCard: taskss,
+              select: true,
+              selectHandler: (a) {
+                // print(a);
+                // setState(() {
+                //   taskss = a;
+                // });
+              },
+              rowRaw: listFlex(
+                  keys: element.keys.toList(),
+                  values: element.values.toList(),
+                  longString: 25,
+                  context: context)),
+        ));
+      }
+    }
+
+    // ItemMesDataTable(setState: setState, element: element, listCard: listCard, rowRaw: rowRaw)
+    return tasksToDo;
+  }
+
+  handleHoursEstimated(a) {
+    setState(() {
+      valueJobTime = a;
+    });
+    if (assigmentCurrent == assigment[0]) {
+      handleCheckJobTime();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaffoldGetAssetsComponent(
+      keyForm: _formKey,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      widgetList: [
+        Row(
+          children: [
+            Expanded(
+              child: RadioButtonComponent(
+                  textContent: assigment[0],
+                  value: assigment[0],
+                  groupValue: assigmentCurrent,
+                  onChanged: (a) {
+                    setState(() {
+                      assigmentCurrent = a.toString();
+                    });
+                  }),
+            ),
+            Expanded(
+              child: RadioButtonComponent(
+                  textContent: assigment[1],
+                  value: assigment[1],
+                  groupValue: assigmentCurrent,
+                  onChanged: (a) {
+                    setState(() {
+                      assigmentCurrent = a.toString();
+                    });
+                  }),
+            ),
+          ],
+        ),
+        assigmentCurrent == assigment[1]
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: SelectComponent(
+                  value: valueSpecials,
+                  validator: Validators().noNullField,
+                  items: specials,
+                  label: assigment[1],
+                  onChanged: (a) {
+                    setState(() {
+                      valueSpecials = a;
+                    });
+                  },
+                ),
+              )
+            : const SizedBox.shrink(),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: SelectComponent(
+              items: jobTimeList,
+              value: valueJobTime,
+              onChanged: assigmentCurrent == assigment[0]
+                  ? dateRequest.text == ''
+                      ? null
+                      : (a) {
+                          handleHoursEstimated(a);
+                        }
+                  : (a) {
+                      handleHoursEstimated(a);
+                    },
+              validator: Validators().noNullField,
+              label: 'Horas estimadas'),
+        ),
+        const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16), child: Divider()),
+        // Padding(
+        //   padding: const EdgeInsets.symmetric(vertical: 6),
+        //   child: SelectComponent(
+        //     value: valueAssets,
+        //     items: assets,
+        //     label: 'MSGNRL09',
+        //     onChanged: (a) {
+        //       setState(() {
+        //         valueAssets = a;
+        //       });
+        //       handleLocation();
+        //       handleTypeAsset();
+        //     },
+        //   ),
+        // ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: SelectComponent(
+            validator: Validators().noNullField,
+            value: valueAssets,
+            items: assets,
+            label: 'MSGNRL09',
+            onChanged: (a) {
+              setState(() {
+                valueAssets = a;
+              });
+              handleLocation();
+              handleTypeAsset();
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: TextFieldComponent(
+              enabled: false, controller: location, label: 'gp_location'),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: TextFieldComponent(
+              enabled: false, controller: typeAsset, label: 'MSDRLS12'),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: SelectComponent(
+              value: valueType,
+              onChanged: (a) {
+                setState(() {
+                  valueType = a;
+                });
+              },
+              items: type,
+              label: 'Tipo de mantenimiento'),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Flex(
+            direction: Axis.horizontal,
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: SelectComponent(
+                      label: 'gp_state',
+                      value: valueState,
+                      items: state,
+                      onChanged: (a) {
+                        setState(() {
+                          valueState = a;
+                        });
+                      }),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: SelectComponent(
+                    value: serveryValue,
+                    items: severity,
+                    label: 'gp_level',
+                    onChanged: (a) {
+                      setState(() {
+                        serveryValue = a;
+                      });
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Flex(
+            direction: Axis.horizontal,
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: TextFieldComponent(
+                      controller: dateRequest,
+                      enabled: true,
+                      validator: Validators().noNullField,
+                      onTap: () async {
+                        final DateTime? datePick =
+                            await datePickerCustom(context);
+                        if (datePick != null) {
+                          setState(() {
+                            dateRequest.text =
+                                datePick.toString().split(' ')[0];
+                          });
+                        }
+                      },
+                      label: 'Fecha de inicio estimado'),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: SelectComponent(
+                      label: 'gp_priority',
+                      value: valuePriority,
+                      items: priority,
+                      onChanged: (a) {
+                        setState(() {
+                          valuePriority = a;
+                        });
+                      }),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: TextFieldComponent(
+              validator: Validators().noNullField,
+              controller: description,
+              label: 'MSINPUT05'),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 200),
+          child: Wrap(
+            children: [
+              replacement
+                      .where((element) => element['status'] == true)
+                      .toList()
+                      .isEmpty
+                  ? const SizedBox.shrink()
+                  : SelectMultipleComponent(
+                      allItems: replacement
+                          .where((element) => element['status'] == true)
+                          .toList(),
+                      label: 'Recambios'),
+            ],
+          ),
+        ),
+      ],
+      goBack: true,
+      codeTitle: 'Operaciones Especiales',
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButton: Container(
+        padding: const EdgeInsets.all(16),
+        width: MediaQuery.of(context).size.width,
+        height: 80,
+        decoration: const BoxDecoration(color: Colors.transparent),
+        child: ButtonElevatorComponent(
+          child: 'Enviar',
+          onPressed: () async {
+            if (_formKey.currentState?.validate() == true) {
+              handleSendForm();
+            }
+          },
+          colorString: Theme.of(context).colorScheme.background,
+        ),
+      ),
+    );
+  }
+}
