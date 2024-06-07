@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
+import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/item_mes_data_table.dart';
 import 'package:flutter_application_1/components/radio_button.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
@@ -18,6 +19,7 @@ import 'package:flutter_application_1/hooks/list_flex.dart';
 import 'package:flutter_application_1/hooks/return_page.dart';
 import 'package:flutter_application_1/hooks/validators.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:qr_code_scanner/qr_code_scanner.dart';
 
 class GmaoSpecialsOrderCrudPage extends StatefulWidget {
   final int id = 187;
@@ -34,6 +36,7 @@ List<String> assigment = ['Asignar a mi', 'Especialidad'];
 
 class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
   // // /api/v1/gmao/order2/213
+  List assetsAll = [];
   late int idAssetInidivual;
 
   int? valuePriority;
@@ -79,6 +82,17 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
   Map formRaw = {};
   int? idAssetGeneral;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
+  final GlobalKey qrKey = GlobalKey(debugLabel: 'QR');
+  Barcode? result;
+  QRViewController? controller;
+
+  @override
+  void reassemble() {
+    super.reassemble();
+    pauseQR();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -86,6 +100,14 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
       // getAssets();
       config();
     });
+  }
+
+  pauseQR() {
+    if (Platform.isAndroid) {
+      controller!.pauseCamera();
+    } else if (Platform.isIOS) {
+      controller!.resumeCamera();
+    }
   }
 
   config() async {
@@ -237,7 +259,6 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
             'api/v1/gmao/asset2/individualList?mode=asset&paginate=10000&uid=gmao_special_orders&down_at=true',
       );
       final register = response['data']['data'];
-      // print('element $register');
       final List<DropdownMenuItem> listRaw = [];
       for (var element in register) {
         listRaw.add(DropdownMenuItem(
@@ -251,6 +272,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
         ));
       }
       setState(() {
+        assetsAll = register;
         assets = listRaw;
       });
     } on String catch (e) {
@@ -573,6 +595,31 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
     }
   }
 
+  void _onQRViewCreated(QRViewController qr, BuildContext context) {
+    controller = qr;
+    qr.scannedDataStream.listen((scanData) {
+      // qr.stopCamera();
+      final assetQr = assetsAll.firstWhere(
+        (element) => element['codeCompany'] == scanData.code,
+        orElse: () => null,
+      );
+      final findAsset = assetQr == null ? null : assetQr['id'];
+      setState(() {
+        result = scanData;
+        valueAssets = findAsset;
+      });
+      if (valueAssets == null) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(
+            'Este activo cuenta con un código QR Invalido, Revise o intente nuevamente.'));
+      } else {
+        handleLocation();
+        handleTypeAsset();
+      }
+      pauseQR();
+      closeDialog(context);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return ScaffoldGetAssetsComponent(
@@ -604,6 +651,48 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
                   }),
             ),
           ],
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Flex(
+            direction: Axis.horizontal,
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: TextFieldComponent(
+                      controller: dateRequest,
+                      enabled: true,
+                      validator: Validators().noNullField,
+                      onTap: () async {
+                        final DateTime? datePick =
+                            await datePickerCustom(context);
+                        if (datePick != null) {
+                          setState(() {
+                            dateRequest.text =
+                                datePick.toString().split(' ')[0];
+                          });
+                        }
+                      },
+                      label: 'Fecha de inicio estimado'),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: SelectComponent(
+                      label: 'gp_priority',
+                      value: valuePriority,
+                      items: priority,
+                      onChanged: (a) {
+                        setState(() {
+                          valuePriority = a;
+                        });
+                      }),
+                ),
+              ),
+            ],
+          ),
         ),
         assigmentCurrent == assigment[1]
             ? Padding(
@@ -657,19 +746,38 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
         // ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
-          child: SelectComponent(
-            validator: Validators().noNullField,
-            value: valueAssets,
-            items: assets,
-            label: 'MSGNRL09',
-            onChanged: (a) {
-              setState(() {
-                valueAssets = a;
-              });
-              handleLocation();
-              handleTypeAsset();
-            },
-          ),
+          child: Flex(direction: Axis.horizontal, children: [
+            Expanded(
+              child: SelectComponent(
+                validator: Validators().noNullField,
+                value: valueAssets,
+                items: assets,
+                label: 'MSGNRL09',
+                onChanged: (a) {
+                  setState(() {
+                    valueAssets = a;
+                  });
+                  handleLocation();
+                  handleTypeAsset();
+                },
+              ),
+            ),
+            TextButton(
+                child: const Icon(Icons.qr_code),
+                onPressed: () {
+                  showDialogComponent(context,
+                      content: SizedBox(
+                        width: 300,
+                        height: 300,
+                        child: QRView(
+                          key: qrKey,
+                          onQRViewCreated: (QRViewController qr) {
+                            _onQRViewCreated(qr, context);
+                          },
+                        ),
+                      ));
+                }),
+          ]),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
@@ -730,48 +838,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Flex(
-            direction: Axis.horizontal,
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: TextFieldComponent(
-                      controller: dateRequest,
-                      enabled: true,
-                      validator: Validators().noNullField,
-                      onTap: () async {
-                        final DateTime? datePick =
-                            await datePickerCustom(context);
-                        if (datePick != null) {
-                          setState(() {
-                            dateRequest.text =
-                                datePick.toString().split(' ')[0];
-                          });
-                        }
-                      },
-                      label: 'Fecha de inicio estimado'),
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 6),
-                  child: SelectComponent(
-                      label: 'gp_priority',
-                      value: valuePriority,
-                      items: priority,
-                      onChanged: (a) {
-                        setState(() {
-                          valuePriority = a;
-                        });
-                      }),
-                ),
-              ),
-            ],
-          ),
-        ),
+
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: TextFieldComponent(

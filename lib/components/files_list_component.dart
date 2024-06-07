@@ -18,12 +18,10 @@ class FilesListDocuments extends StatefulWidget {
   final String label;
   final void Function(String)? sendComment;
   final void Function(bool?)? onChanged;
-  final void Function(File?)? upImageFromCamera;
   const FilesListDocuments(
       {super.key,
       this.onChanged,
       this.sendComment,
-      required this.upImageFromCamera,
       required this.allItems,
       required this.label});
 

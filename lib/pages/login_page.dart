@@ -6,6 +6,7 @@ import 'package:flutter_application_1/components/button_large_component.dart';
 import 'package:flutter_application_1/components/loader_component.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/config/domain.dart';
+import 'package:flutter_application_1/config/traslate.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
@@ -128,7 +129,7 @@ class _LoginPageState extends State<LoginPage> {
                   Padding(
                     padding: const EdgeInsets.only(top: 16.0),
                     child: ButttonLargeGradientComponent(
-                        labelText: 'MSAUTH01',
+                        labelText: traslate(context: context, code: 'MSAUTH01'),
                         onPressed: () {
                           handleInit();
                         }),

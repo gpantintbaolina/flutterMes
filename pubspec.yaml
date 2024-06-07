@@ -45,6 +45,8 @@ dependencies:
   flutter_file_downloader: ^1.2.1
   image_picker: ^1.0.8
   flutter_launcher_icons: ^0.13.1
+  qr_code_scanner: ^1.0.1
+  curl_logger_dio_interceptor: ^1.0.0
 
 dev_dependencies:
   flutter_test:

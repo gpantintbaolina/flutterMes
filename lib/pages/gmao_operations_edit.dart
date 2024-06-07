@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/comments_component.dart';
@@ -19,6 +20,7 @@ import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/dialog_loader.dart';
 import 'package:flutter_application_1/hooks/list_flex.dart';
+import 'package:flutter_application_1/hooks/pickup_image.dart';
 import 'package:flutter_application_1/hooks/return_page.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:go_router/go_router.dart';
@@ -267,36 +269,22 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     }
   }
 
-  handleUpDoc(File? file) async {
+  handleUpDoc(File file) async {
     try {
-      // await GetHttpClientCustom().upImage(
-      //     context: context,
-      //     loader: false,
-      //     // isFormData: true,
-      //     imageFile: file ?? File(''),
-      //     method: 'PUT',
-      //     key: 'file',
-      //     urlPath: 'api/v1/gmao/order2/${widget.id}',
-      //     jsonData: {
-      //       ...formRaw['data'],
-      //       ...{
-      //         'status_order': 7,
-      //       }
-      //     });
-
-      await GetHttpClientCustom().putUrl(
-          context: context,
-          urlPath: 'api/v1/gmao/order2/${widget.id}',
-          jsonData: {'file': file!.openRead()});
-
-      // await GetHttpClientCustom().postImage(
-      //     context: context,
-      //     urlPath: 'api/v1/gmao/order2/${widget.id}',
-      //     formData: FormData.fromMap({
-      //       ...formRaw,
-      //       ...{'file[]': await MultipartFile.fromFile(file!.path)}
-      //     }));
-
+      final a = formRaw['data'];
+      final formData = FormData.fromMap(a);
+      // formData.('_method', 'put');
+      final FormData formDataFull =
+          await multipleFiles(images: [file], formData: formData);
+      if (mounted) {
+        await GetHttpClientCustom().postDio(
+            context: context,
+            urlPath: 'api/v1/gmao/order2test/${widget.id}',
+            jsonData: formDataFull);
+        // ignore: use_build_context_synchronously
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalSuccessful('Documento adjuntado'));
+      }
       handleRegister();
     } on String catch (e) {
       if (mounted) {
@@ -760,25 +748,41 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8.0),
                   child: ExpansionTileComponent(
-                      childTitle: const TextButtonWithIconChildren(
+                      childTitle: TextButtonWithIconChildren(
                         label: 'Tareas',
                         icon: Icons.list_alt,
                         offBorder: true,
                         // width: 300,
-                        // onClick: () {},
+                        onClick: tasks().isEmpty ? null : () {},
                       ),
                       children: tasks()),
                 ),
-                replacement
-                        .where((element) => element['status'] == true)
-                        .toList()
-                        .isEmpty
-                    ? const SizedBox.shrink()
-                    : SelectMultipleComponent(
-                        allItems: replacement
-                            .where((element) => element['status'] == true)
-                            .toList(),
-                        label: 'Recambios'),
+
+                TextButtonWithIcon(
+                  label: 'Tomar Foto',
+                  icon: Icons.camera_alt,
+                  onClick: () async {
+                    final File? imageFromCamera = await imageCamera();
+                    if (imageFromCamera != null) {
+                      handleUpDoc(imageFromCamera);
+                    }
+                  },
+                ),
+                // TextButtonWithIcon(
+                //   label: 'Subir Documento',
+                //   icon: Icons.upload_file,
+                //   onClick: () {},
+                // ),
+                // replacement
+                //         .where((element) => element['status'] == true)
+                //         .toList()
+                //         .isEmpty
+                //     ? const SizedBox.shrink()
+                //     : SelectMultipleComponent(
+                //         allItems: replacement
+                //             .where((element) => element['status'] == true)
+                //             .toList(),
+                //         label: 'Recambios'),
                 CommentsComponent(
                   allItems: comments,
                   sendComment: handleSendComment,
@@ -792,7 +796,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         sendComment: handleSendComment,
                         label: 'Documentos',
                         onChanged: (a) {},
-                        upImageFromCamera: handleUpDoc),
+                      ),
                 ReplacementListComponentGmaoOperations(
                   id: idAssetGeneral ?? 0,
                   idOrder: widget.id,
@@ -833,7 +837,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                       }
                     }
                   },
-                )
+                ),
               ],
             ),
           ),

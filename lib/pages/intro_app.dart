@@ -30,6 +30,8 @@ class _IntroAppState extends State<IntroApp> {
           urlPath: 'api/v1/auths2/config/modules?auth_user=true',
           // loader: false,
         );
+        // await GetHttpClientCustom()
+        //     .getDio(context: context, urlPath: 'api/v1/auths2/instance');
       }
       // ignore: use_build_context_synchronously
       context.go('/auth/dashboard/1');
