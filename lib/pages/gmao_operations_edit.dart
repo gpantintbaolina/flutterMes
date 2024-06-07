@@ -758,16 +758,16 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                       children: tasks()),
                 ),
 
-                TextButtonWithIcon(
-                  label: 'Tomar Foto',
-                  icon: Icons.camera_alt,
-                  onClick: () async {
-                    final File? imageFromCamera = await imageCamera();
-                    if (imageFromCamera != null) {
-                      handleUpDoc(imageFromCamera);
-                    }
-                  },
-                ),
+                // TextButtonWithIcon(
+                //   label: 'Tomar Foto',
+                //   icon: Icons.camera_alt,
+                //   onClick: () async {
+                //     final File? imageFromCamera = await imageCamera();
+                //     if (imageFromCamera != null) {
+                //       handleUpDoc(imageFromCamera);
+                //     }
+                //   },
+                // ),
                 // TextButtonWithIcon(
                 //   label: 'Subir Documento',
                 //   icon: Icons.upload_file,
