@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/checkbox_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
+import 'package:flutter_application_1/components/title_single_component.dart';
+import 'package:flutter_application_1/config/traslate.dart';
 
 class ItemMesDataTable extends StatelessWidget {
   final bool? select;
@@ -35,39 +37,43 @@ class ItemMesDataTable extends StatelessWidget {
                   ? Theme.of(context).colorScheme.primary
                   : Theme.of(context).colorScheme.onBackground,
           borderRadius: BorderRadius.circular(16)),
-      child: Stack(children: [
+      child: Column(children: [
+        select != null
+            ? TitleComponent(
+                size: 16,
+                textContent:
+                    '${traslate(context: context, code: 'Seleccionar')}:',
+                colorString: Theme.of(context).colorScheme.background,
+              )
+            : const SizedBox.shrink(),
         select == null
             ? const SizedBox.shrink()
-            : Positioned(
-                bottom: 0,
-                right: 0,
-                child: Flex(
-                    direction: Axis.vertical,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      CheckboxComponent(
-                          value: element['#select'],
-                          onChanged: (a) {
-                            final finder = listCard.indexWhere((elementx) =>
-                                elementx['gp_id'] == element['gp_id']);
-                            setState(() {
-                              listCard[finder]['#select'] =
-                                  !listCard[finder]['#select'];
-                            });
-                            selectHandler!(listCard);
-                          }),
-                      // TextSingleComponent(
-                      //   fontWeight: FontWeight.bold,
+            : Flex(
+                direction: Axis.vertical,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                    CheckboxComponent(
+                        value: element['#select'],
+                        onChanged: (a) {
+                          final finder = listCard.indexWhere((elementx) =>
+                              elementx['gp_id'] == element['gp_id']);
+                          setState(() {
+                            listCard[finder]['#select'] =
+                                !listCard[finder]['#select'];
+                          });
+                          selectHandler!(listCard);
+                        }),
+                    // TextSingleComponent(
+                    //   fontWeight: FontWeight.bold,
 
-                      //   textContent: 'Seleccionable',
-                      //   // colorString: Colors.red,
-                      //   colorString: Theme.of(context)
-                      //       .colorScheme
-                      //       .background,
-                      // ),
-                    ]),
-              ),
+                    //   textContent: 'Seleccionable',
+                    //   // colorString: Colors.red,
+                    //   colorString: Theme.of(context)
+                    //       .colorScheme
+                    //       .background,
+                    // ),
+                  ]),
         Wrap(
             // runAlignment: WrapAlignment.end,
 

@@ -184,6 +184,17 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         // });
       }
       handleFiles(register);
+      List<Map> normalize = [];
+      if (register?['tasks'] != null) {
+        for (var element in register?['tasks']) {
+          normalize.add({
+            'gp_id': element['id'],
+            'Tipo': element['maintenance_task_type']['name'],
+            'Tarea': element['description_task'],
+            '#select': element['#select'] ?? false,
+          });
+        }
+      }
 
       setState(() {
         formRaw = response;
@@ -198,6 +209,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         pauseTime = DateTime.tryParse(register['date_pause_time']);
         hs = register['hs'];
         idAssetGeneral = register['individual']['asset']['id'];
+        taskss = normalize;
+
         // valueReplacement?.addAll(listRaw);
         // status = register?['status_id']?['name'] ?? '';
         // assetIndividual.text = register['individual']['asset']['name_asset'];
@@ -271,15 +284,14 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
 
   handleUpDoc(File file) async {
     try {
-      final a = formRaw['data'];
-      final formData = FormData.fromMap(a);
+      final formData = FormData();
       // formData.('_method', 'put');
       final FormData formDataFull =
           await multipleFiles(images: [file], formData: formData);
       if (mounted) {
         await GetHttpClientCustom().postDio(
             context: context,
-            urlPath: 'api/v1/gmao/order2test/${widget.id}',
+            urlPath: 'api/v1/gmao/order2/docs/${widget.id}',
             jsonData: formDataFull);
         // ignore: use_build_context_synchronously
         ScaffoldMessenger.of(context)
@@ -347,20 +359,15 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     }
   }
 
+  updateTaskss(List<Map<dynamic, dynamic>> newtaskss) {
+    setState(() {
+      taskss = newtaskss;
+    });
+  }
+
   List<Widget> tasks() {
     List<Widget> tasksToDo = [];
-    if (formRaw['data']?['tasks'] != null) {
-      List<Map> normalize = [];
-      for (var element in formRaw['data']['tasks']) {
-        normalize.add({
-          'Tarea': element['description_task'],
-          'Tipo': element['maintenance_task_type']['name'],
-          '#select': false,
-        });
-      }
-      setState(() {
-        taskss = normalize;
-      });
+    if (taskss.isNotEmpty) {
       for (var element in taskss) {
         tasksToDo.add(Padding(
           padding: const EdgeInsets.all(8.0),
@@ -369,12 +376,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
               element: element,
               listCard: taskss,
               select: true,
-              selectHandler: (a) {
-                print(a);
-                // setState(() {
-                //   taskss = a;
-                // });
-              },
+              selectHandler: (List<Map<dynamic, dynamic>> a) {},
               rowRaw: listFlex(
                   keys: element.keys.toList(),
                   values: element.values.toList(),
@@ -753,21 +755,21 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         icon: Icons.list_alt,
                         offBorder: true,
                         // width: 300,
-                        onClick: tasks().isEmpty ? null : () {},
+                        onClick: taskss.isEmpty ? null : () {},
                       ),
-                      children: tasks()),
+                      children: [...tasks()]),
                 ),
 
-                // TextButtonWithIcon(
-                //   label: 'Tomar Foto',
-                //   icon: Icons.camera_alt,
-                //   onClick: () async {
-                //     final File? imageFromCamera = await imageCamera();
-                //     if (imageFromCamera != null) {
-                //       handleUpDoc(imageFromCamera);
-                //     }
-                //   },
-                // ),
+                TextButtonWithIcon(
+                  label: 'Tomar Foto',
+                  icon: Icons.camera_alt,
+                  onClick: () async {
+                    final File? imageFromCamera = await imageCamera();
+                    if (imageFromCamera != null) {
+                      handleUpDoc(imageFromCamera);
+                    }
+                  },
+                ),
                 // TextButtonWithIcon(
                 //   label: 'Subir Documento',
                 //   icon: Icons.upload_file,
