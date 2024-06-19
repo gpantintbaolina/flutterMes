@@ -38,42 +38,6 @@ class ItemMesDataTable extends StatelessWidget {
                   : Theme.of(context).colorScheme.onBackground,
           borderRadius: BorderRadius.circular(16)),
       child: Column(children: [
-        select != null
-            ? TitleComponent(
-                size: 16,
-                textContent:
-                    '${traslate(context: context, code: 'Seleccionar')}:',
-                colorString: Theme.of(context).colorScheme.background,
-              )
-            : const SizedBox.shrink(),
-        select == null
-            ? const SizedBox.shrink()
-            : Flex(
-                direction: Axis.vertical,
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                    CheckboxComponent(
-                        value: element['#select'],
-                        onChanged: (a) {
-                          final finder = listCard.indexWhere((elementx) =>
-                              elementx['gp_id'] == element['gp_id']);
-                          setState(() {
-                            listCard[finder]['#select'] =
-                                !listCard[finder]['#select'];
-                          });
-                          selectHandler!(listCard);
-                        }),
-                    // TextSingleComponent(
-                    //   fontWeight: FontWeight.bold,
-
-                    //   textContent: 'Seleccionable',
-                    //   // colorString: Colors.red,
-                    //   colorString: Theme.of(context)
-                    //       .colorScheme
-                    //       .background,
-                    // ),
-                  ]),
         Wrap(
             // runAlignment: WrapAlignment.end,
 
@@ -91,8 +55,7 @@ class ItemMesDataTable extends StatelessWidget {
                         TextSingleComponent(
                             fontWeight: FontWeight.bold,
                             size: 16,
-                            colorString:
-                                Theme.of(context).colorScheme.background,
+                            colorString: Theme.of(context).colorScheme.surface,
                             textContent: 'Contador:'),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -120,7 +83,7 @@ class ItemMesDataTable extends StatelessWidget {
                               textContent: element['#amount'].toString(),
                               // colorString: Colors.red,
                               colorString:
-                                  Theme.of(context).colorScheme.background,
+                                  Theme.of(context).colorScheme.surface,
                             ),
                             TextButton(
                               onPressed: () {
@@ -136,13 +99,47 @@ class ItemMesDataTable extends StatelessWidget {
                               child: Icon(
                                 Icons.remove_circle,
                                 size: 20,
-                                color: Theme.of(context).colorScheme.background,
+                                color: Theme.of(context).colorScheme.surface,
                               ),
                             ),
                           ],
                         ),
                       ],
                     ),
+              select == null
+                  ? const SizedBox.shrink()
+                  : Row(
+                      // direction: Axis.vertical,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                          TitleComponent(
+                            size: 16,
+                            textContent:
+                                '${traslate(context: context, code: 'Seleccionar')}:',
+                            colorString: Theme.of(context).colorScheme.surface,
+                          ),
+                          CheckboxComponent(
+                              value: element['#select'],
+                              onChanged: (a) {
+                                final finder = listCard.indexWhere((elementx) =>
+                                    elementx['gp_id'] == element['gp_id']);
+                                setState(() {
+                                  listCard[finder]['#select'] =
+                                      !listCard[finder]['#select'];
+                                });
+                                selectHandler!(listCard);
+                              }),
+                          // TextSingleComponent(
+                          //   fontWeight: FontWeight.bold,
+
+                          //   textContent: 'Seleccionable',
+                          //   // colorString: Colors.red,
+                          //   colorString: Theme.of(context)
+                          //       .colorScheme
+                          //       .surface,
+                          // ),
+                        ]),
             ]),
       ]),
     );

@@ -99,9 +99,25 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
+  List<Widget> handleModulesBtns() {
+    List<Widget> modulesBtns = [];
+    for (var element in currentModules) {
+      final Module module = element;
+      modulesBtns.add(ButtonElevatorComponent(
+        child: module.name,
+        colorString: Theme.of(context).colorScheme.surface,
+        onPressed: () {
+          final String tpye = modulesActives[module.key] ?? 'list';
+          context.go('/auth/module/${module.key}/$tpye');
+        },
+      ));
+    }
+    return modulesBtns;
+  }
+
   @override
   Widget build(BuildContext context) {
-    Color background = Theme.of(context).colorScheme.background;
+    Color background = Theme.of(context).colorScheme.surface;
     return Consumer<SharedPreferencesProvider>(
         builder: (context2, user, child) {
       return ScaffoldGetAssetsComponent(
@@ -110,7 +126,7 @@ class _DashboardPageState extends State<DashboardPage> {
           padding: 0,
           widgetList: [
             Container(
-              height: MediaQuery.of(context).size.height - 48,
+              // height: MediaQuery.of(context).size.height - 48,
               width: MediaQuery.of(context).size.width,
               padding: const EdgeInsets.all(40),
               decoration: BoxDecoration(color: background),
@@ -122,7 +138,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       ? const SizedBox.shrink()
                       : Center(
                           child: Image.network(
-                            'https://api.admin.preprod-dynamic.getassets-e.com/api/v1/company/${user.justTenant}/logo.png',
+                            'https://api.admin.app.getassets-e.com/api/v1/company/${user.justTenant}/logo.png',
                             scale: 5,
                             errorBuilder: (context, error, stackTrace) =>
                                 const SizedBox.shrink(),
@@ -144,32 +160,10 @@ class _DashboardPageState extends State<DashboardPage> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  Expanded(
-                    child: ListView.builder(
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: currentModules.length,
-                      itemBuilder: (context, index) {
-                        final Module module = currentModules.elementAt(index);
-                        return ButtonElevatorComponent(
-                          child: module.name,
-                          colorString: Theme.of(context).colorScheme.background,
-                          onPressed: () {
-                            final String tpye =
-                                modulesActives[module.key] ?? 'list';
-                            context.go('/auth/module/${module.key}/$tpye');
-                          },
-                        );
-                        // return TextButton(
-                        //     onPressed: () {
-                        //       context.go('/auth/module/${module.key}/list');
-                        //     },
-                        //     child: TextSingleComponent(textContent: module.name));
-                      },
-                    ),
-                  ),
+                  ...handleModulesBtns(),
                   ButtonElevatorComponent(
-                    colorBg: Theme.of(context).colorScheme.onBackground,
-                    colorString: Theme.of(context).colorScheme.background,
+                    colorBg: Theme.of(context).colorScheme.onSurface,
+                    colorString: Theme.of(context).colorScheme.surface,
                     onPressed: () {
                       handleLogOut(user);
                     },

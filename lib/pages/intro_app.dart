@@ -43,7 +43,7 @@ class _IntroAppState extends State<IntroApp> {
 
   @override
   Widget build(BuildContext context) {
-    Color surface = Theme.of(context).colorScheme.surface;
+    Color surface = Theme.of(context).colorScheme.secondary;
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(

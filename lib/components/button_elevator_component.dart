@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
+import 'package:flutter_application_1/config/traslate.dart';
 
 class ButtonElevatorComponent extends StatelessWidget {
   final String child;
@@ -20,10 +21,10 @@ class ButtonElevatorComponent extends StatelessWidget {
       child: ElevatedButton(
         onPressed: onPressed,
         style: ButtonStyle(
-            backgroundColor:
-                MaterialStateProperty.resolveWith((states) => colorBg)),
+            backgroundColor: WidgetStateProperty.resolveWith(
+                (states) => colorBg ?? Theme.of(context).colorScheme.primary)),
         child: TextSingleComponent(
-          textContent: child,
+          textContent: traslate(context: context, code: child),
           colorString: colorString,
         ),
       ),

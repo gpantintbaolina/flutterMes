@@ -146,7 +146,7 @@ class _UpPdfsPageState extends State<UpPdfsPage> {
 
   @override
   Widget build(BuildContext context) {
-    Color background = Theme.of(context).colorScheme.background;
+    Color background = Theme.of(context).colorScheme.surface;
     return Scaffold(
       appBar: const BaseAppBar(),
       body: Container(

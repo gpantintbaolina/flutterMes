@@ -45,7 +45,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
   String? valueJobTime;
   List<DropdownMenuItem> jobTimeList = [];
 
-  int? valueState;
+  int valueState = 10;
   List<DropdownMenuItem> state = [];
   int? valueReplacement;
   List<Map> replacement = [];
@@ -567,12 +567,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
               element: element,
               listCard: taskss,
               select: true,
-              selectHandler: (a) {
-                // print(a);
-                // setState(() {
-                //   taskss = a;
-                // });
-              },
+              // selectHandler: (a) {},
               rowRaw: listFlex(
                   keys: element.keys.toList(),
                   values: element.values.toList(),
@@ -810,14 +805,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
                 child: Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: SelectComponent(
-                      label: 'gp_state',
-                      value: valueState,
-                      items: state,
-                      onChanged: (a) {
-                        setState(() {
-                          valueState = a;
-                        });
-                      }),
+                      label: 'gp_state', value: valueState, items: state),
                 ),
               ),
               Expanded(
@@ -879,7 +867,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
               handleSendForm();
             }
           },
-          colorString: Theme.of(context).colorScheme.background,
+          colorString: Theme.of(context).colorScheme.surface,
         ),
       ),
     );

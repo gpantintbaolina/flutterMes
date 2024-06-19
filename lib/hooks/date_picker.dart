@@ -11,7 +11,7 @@ datePickerCustom(BuildContext context, {DateTime? initialDate}) async {
             data: ThemeData.light().copyWith(
               colorScheme: ColorScheme.light(
                   primary: Theme.of(context).colorScheme.primary,
-                  surface: Theme.of(context).colorScheme.onBackground),
+                  surface: Theme.of(context).colorScheme.surface),
             ),
             child: child ?? const Text(''));
       });

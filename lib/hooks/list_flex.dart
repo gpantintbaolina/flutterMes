@@ -21,13 +21,13 @@ List<Flex> listFlex(
           TitleComponent(
             size: 16,
             textContent: '${traslate(context: context, code: keys[i])}:',
-            colorString: Theme.of(context).colorScheme.background,
+            colorString: Theme.of(context).colorScheme.surface,
           ),
           TextSingleComponent(
             fontStyle: FontStyle.italic,
             textContent: reduceString(values[i].toString(),
                 longitudMaxima: longString ?? 12),
-            colorString: Theme.of(context).colorScheme.background,
+            colorString: Theme.of(context).colorScheme.surface,
           ),
         ],
       ));

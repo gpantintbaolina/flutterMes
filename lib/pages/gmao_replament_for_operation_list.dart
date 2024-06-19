@@ -81,8 +81,10 @@ class _GmaoRemplamentForOperationPageState
                                 'sp_array': jsonEncode(forBackend)
                               });
                           if (mounted) {
+                            // ignore: use_build_context_synchronously
                             ScaffoldMessenger.of(context).showSnackBar(
                                 snackBarFinalSuccessful('Recambio solicitado'));
+                            // ignore: use_build_context_synchronously
                             returnBack(context);
                           }
                         } on String catch (e) {
@@ -95,7 +97,7 @@ class _GmaoRemplamentForOperationPageState
                     },
                     child: 'Enviar',
                     // colorBg: Theme.of(context).colorScheme.outline,
-                    colorString: Theme.of(context).colorScheme.background,
+                    colorString: Theme.of(context).colorScheme.surface,
                   ),
                 )
               ],

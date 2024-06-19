@@ -19,7 +19,7 @@ class BaseAppBar extends StatelessWidget implements PreferredSizeWidget {
       : super(key: key);
 
   Widget? goBack(HistoryLogProvider value2, BuildContext context) {
-    Color backgroundColor = Theme.of(context).colorScheme.background;
+    Color backgroundColor = Theme.of(context).colorScheme.surface;
     if (goBackBool != null && goBackBool == true) {
       return TextButton(
           onPressed: () {
@@ -40,6 +40,7 @@ class BaseAppBar extends StatelessWidget implements PreferredSizeWidget {
     return Consumer<HistoryLogProvider>(builder: (context2, value2, child2) {
       return AppBar(
         title: TitleComponent(
+            colorString: Theme.of(context).colorScheme.surface,
             size: 16,
             textContent: traslate(context: context, code: titleCode ?? '')),
         backgroundColor: backgroundColor,

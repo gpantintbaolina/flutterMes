@@ -185,7 +185,7 @@ final en = {
   "MSTFIELD13": "Delivery Date",
   "MSTFIELD14": "Initial Date",
   "MSTFIELD15": "QR",
-  "MSDRL01": "Dashboard",
+  "": "Dashboard",
   "MSDRL02": "Packages",
   "MSDRL03": "Tenants",
   "MSDRL04": "Modules",

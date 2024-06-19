@@ -126,12 +126,12 @@ class _FilesListDocumentsState extends State<FilesListDocuments> {
                   ...wrappingWidget(user),
                   // ButtonElevatorComponent(
                   //   child: 'Añadir documentos',
-                  //   colorString: Theme.of(context).colorScheme.background,
+                  //   colorString: Theme.of(context).colorScheme.surface,
                   //   onPressed: () {},
                   // ),
                   // ButtonElevatorComponent(
                   //   child: 'Tomar una foto',
-                  //   colorString: Theme.of(context).colorScheme.background,
+                  //   colorString: Theme.of(context).colorScheme.surface,
                   //   onPressed: () async {
                   //     final File? imageFromCamera = await imageCamera();
                   //     if (imageFromCamera != null) {

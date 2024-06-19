@@ -50,7 +50,7 @@ class TextFieldComponent extends StatelessWidget {
         suffixIcon: suffixIcon,
         prefixIcon: prefixIcon,
         filled: true,
-        fillColor: bgColor ?? Theme.of(context).colorScheme.background,
+        fillColor: bgColor ?? Theme.of(context).colorScheme.surface,
         floatingLabelStyle: TextStyle(
             inherit: true,
             // fontWeight: FontWeight.bold,

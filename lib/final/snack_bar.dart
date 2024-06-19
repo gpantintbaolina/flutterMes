@@ -5,7 +5,7 @@ import 'package:flutter_application_1/provider/theme_provider.dart';
 snackBarFinalError(String textContent) {
   return SnackBar(
       content: TextSingleComponent(
-          textContent: textContent, colorString: colorsDefaults.background),
+          textContent: textContent, colorString: colorsDefaults.surface),
       backgroundColor: colorsDefaults.primary);
 }
 
@@ -14,6 +14,6 @@ snackBarFinalSuccessful(String textContent) {
       content: TextSingleComponent(
           textContent: textContent,
           fontWeight: FontWeight.bold,
-          colorString: colorsDefaults.background),
+          colorString: colorsDefaults.surface),
       backgroundColor: colorsDefaults.primary);
 }

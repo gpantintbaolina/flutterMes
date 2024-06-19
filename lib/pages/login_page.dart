@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
+import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/button_large_component.dart';
 import 'package:flutter_application_1/components/loader_component.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
@@ -59,7 +60,7 @@ class _LoginPageState extends State<LoginPage> {
           jsonData: {'email': email.text});
       // api/v1/login
       if (response['data'] == null) {
-        throw 'Usuario no encontrado';
+        throw 'Correo o contraseña incorrecto';
       } else {
         if (mounted) {
           await config.updateTenant(
@@ -115,7 +116,7 @@ class _LoginPageState extends State<LoginPage> {
                         'https://i.ibb.co/tDB6Xbz/assets-e-version-original-fondo-transparente.png'),
                   ),
                   TextFieldComponent(
-                    label: 'MSAUTH01',
+                    label: 'gp_email',
                     controller: email,
                   ),
                   Padding(
@@ -128,8 +129,10 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   Padding(
                     padding: const EdgeInsets.only(top: 16.0),
-                    child: ButttonLargeGradientComponent(
-                        labelText: traslate(context: context, code: 'MSAUTH01'),
+                    child: ButtonElevatorComponent(
+                        colorString: Theme.of(context).colorScheme.surface,
+                        // labelText: traslate(context: context, code: ''),
+                        child: 'MSAUTH01',
                         onPressed: () {
                           handleInit();
                         }),

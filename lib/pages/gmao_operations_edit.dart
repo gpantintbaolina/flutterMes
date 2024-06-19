@@ -514,7 +514,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                       },
                     );
                   },
-                  colorString: Theme.of(context).colorScheme.background,
+                  colorString: Theme.of(context).colorScheme.surface,
                   child: 'Iniciar'));
         default:
           return Column(
@@ -544,7 +544,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         }
                       },
                       child: 'Reanudar',
-                      colorString: Theme.of(context).colorScheme.background,
+                      colorString: Theme.of(context).colorScheme.surface,
                     )
                   : const SizedBox.shrink(),
               isExecutting
@@ -573,7 +573,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         }
                       },
                       child: 'Pausar',
-                      colorString: Theme.of(context).colorScheme.background,
+                      colorString: Theme.of(context).colorScheme.surface,
                     )
                   : const SizedBox.shrink(),
               ButtonElevatorComponent(
@@ -647,7 +647,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         );
                       });
                 },
-                colorString: Theme.of(context).colorScheme.background,
+                colorString: Theme.of(context).colorScheme.surface,
                 child: 'Finalizado',
               ),
             ],
@@ -863,7 +863,12 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                           ? Container(
                               margin: const EdgeInsets.only(top: 16),
                               width: MediaQuery.of(context).size.width,
-                              child: ElevatedButton(
+                              // color: Colors.red,
+                              child: ButtonElevatorComponent(
+                                  colorBg:
+                                      Theme.of(context).colorScheme.onSurface,
+                                  colorString:
+                                      Theme.of(context).colorScheme.surface,
                                   onPressed: () async {
                                     final DateTime currentTime =
                                         DateTime.timestamp();
@@ -890,12 +895,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                       }
                                     }
                                   },
-                                  child: TextSingleComponent(
-                                    textContent: 'Fin de jornada',
-                                    colorString: Theme.of(context)
-                                        .colorScheme
-                                        .background,
-                                  )),
+                                  child: 'Fin de jornada'),
                             )
                           : SizedBox(
                               width: MediaQuery.of(context).size.width,
@@ -928,9 +928,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                   },
                                   child: TextSingleComponent(
                                     textContent: 'Continuar',
-                                    colorString: Theme.of(context)
-                                        .colorScheme
-                                        .background,
+                                    colorString:
+                                        Theme.of(context).colorScheme.surface,
                                   )),
                             )
                     ],

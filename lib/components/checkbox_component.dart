@@ -13,7 +13,7 @@ class CheckboxComponent extends StatelessWidget {
           (states) => Theme.of(context).colorScheme.primary),
       side: MaterialStateBorderSide.resolveWith(
         (states) => BorderSide(
-            width: 1.0, color: Theme.of(context).colorScheme.background),
+            width: 1.0, color: Theme.of(context).colorScheme.surface),
       ),
       value: value,
       onChanged: onChanged,

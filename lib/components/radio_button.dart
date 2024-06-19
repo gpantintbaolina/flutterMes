@@ -17,6 +17,7 @@ class RadioButtonComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
         title: TextSingleComponent(
+          size: 12,
           textContent: textContent,
         ),
         leading: Radio(

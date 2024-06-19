@@ -8,8 +8,8 @@ class ButttonLargeGradientComponent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color backgroundColor = Theme.of(context).colorScheme.background;
-    Color surfaceColor = Theme.of(context).colorScheme.surface;
+    Color backgroundColor = Theme.of(context).colorScheme.onSurface;
+    Color surfaceColor = Theme.of(context).colorScheme.primary;
     return Container(
       width: MediaQuery.of(context).size.width,
       decoration: BoxDecoration(

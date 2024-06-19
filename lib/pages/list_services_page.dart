@@ -45,7 +45,7 @@ class _ListServicesPageState extends State<ListServicesPage> {
 
   @override
   Widget build(BuildContext context) {
-    Color background = Theme.of(context).colorScheme.background;
+    Color background = Theme.of(context).colorScheme.surface;
     Color primary = Theme.of(context).colorScheme.primary;
     return Scaffold(
       body: Container(

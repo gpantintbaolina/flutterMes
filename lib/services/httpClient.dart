@@ -25,7 +25,6 @@ class GetHttpClientCustom {
               data: utf8.decode(options.data)));
         },
         onError: (options, handler) {
-          print(options.message);
           return handler.reject(
             DioException(
                 requestOptions: options.requestOptions,
@@ -130,7 +129,6 @@ class GetHttpClientCustom {
         // ignore: use_build_context_synchronously
         closeDialog(context);
       }
-      print('qlq $a');
       return a;
     } on DioException catch (e) {
       if (loader == true) {
@@ -207,6 +205,7 @@ class GetHttpClientCustom {
     } else {
       throw map['errors']?['description'] ??
           map['errors'] ??
+          map['data'] ??
           'Error Desconocido';
     }
   }

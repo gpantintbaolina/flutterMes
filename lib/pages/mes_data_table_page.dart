@@ -158,7 +158,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                           },
                           child: Icon(
                             Icons.search_outlined,
-                            color: Theme.of(context).colorScheme.background,
+                            color: Theme.of(context).colorScheme.surface,
                           ))
                       : const SizedBox.shrink()
                 ],

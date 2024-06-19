@@ -52,7 +52,7 @@ class SelectComponent extends StatelessWidget {
                   borderSide:
                       BorderSide(color: Theme.of(context).colorScheme.error),
                   borderRadius: BorderRadius.circular(12)),
-              fillColor: Theme.of(context).colorScheme.background),
+              fillColor: Theme.of(context).colorScheme.surface),
           isExpanded: true,
           value: value,
           items: items,
