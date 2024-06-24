@@ -9,11 +9,14 @@ import 'package:flutter_application_1/config/traslate.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/list_flex.dart';
+import 'package:flutter_application_1/provider/mes_data_table_tools.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:provider/provider.dart';
 
 class MesDataTablePage extends StatefulWidget {
   final String codeTitle;
   final String urlGet;
+  final String? simpleFilter;
   final Function format;
   final Function? onClick;
   final Function? countHandler;
@@ -28,6 +31,7 @@ class MesDataTablePage extends StatefulWidget {
   const MesDataTablePage(
       {super.key,
       this.onClick,
+      this.simpleFilter,
       this.listHeadersWidgets,
       this.listAll,
       this.select,
@@ -47,6 +51,7 @@ class MesDataTablePage extends StatefulWidget {
 
 class _MesDataTablePageState extends State<MesDataTablePage> {
   List<Map> listCard = [];
+
   TextEditingController searchController = TextEditingController(text: '');
   ScrollController scrollingController = ScrollController();
   int currentPage = 1;
@@ -74,11 +79,26 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
     });
   }
 
-  getList({scrolling = false}) async {
+  @override
+  void didUpdateWidget(covariant MesDataTablePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.simpleFilter != oldWidget.simpleFilter) {
+      // La propiedad ha cambiado, puedes realizar acciones aquí
+      // print(
+      //     'La propiedad ha cambiado de ${oldWidget.miPropiedad} a ${widget.miPropiedad}');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        getList();
+      });
+    }
+  }
+
+  getList({
+    scrolling = false,
+  }) async {
+    print('qlq $context');
     try {
-      // ignore: use_build_context_synchronously
       final String filters = widget.listAll == null
-          ? '${widget.urlGet}/list?isList=true&search=${searchController.text}&paginate=10&page=$currentPage'
+          ? '${widget.urlGet}/list?isList=true&search=${widget.simpleFilter != null && widget.simpleFilter!.isNotEmpty ? widget.simpleFilter : searchController.text}&paginate=10&page=$currentPage'
           : widget.urlGet;
       final response = await GetHttpClientCustom().getUrl(
         context: context,
@@ -116,115 +136,118 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-        appBar: widget.baseApp == null
-            ? BaseAppBar(
-                goBackBool: true,
-                widgets: [
-                  widget.showSearch == null
-                      ? TextButton(
-                          onPressed: () {
-                            showDialogComponent(context,
-                                title: const TextSingleComponent(
-                                    textContent: 'Buscar'),
-                                content: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Flexible(
-                                        flex: 4,
-                                        child: TextFieldComponent(
-                                            controller: searchController,
-                                            label: 'MSGNRL13')),
-                                    Flexible(
-                                      child: Padding(
-                                        padding:
-                                            const EdgeInsets.only(left: 8.0),
-                                        child: TextButton(
-                                            onPressed: () {
-                                              closeDialog(context);
-                                              getList();
-                                            },
-                                            child: Icon(
-                                              Icons.search_outlined,
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .primary,
-                                            )),
-                                      ),
-                                    )
-                                  ],
-                                ));
-                          },
-                          child: Icon(
-                            Icons.search_outlined,
-                            color: Theme.of(context).colorScheme.surface,
-                          ))
-                      : const SizedBox.shrink()
-                ],
-                titleCode: widget.codeTitle)
-            : null,
-        resizeToAvoidBottomInset: true,
-        body: Column(
-          children: [
-            ...widget.listHeadersWidgets ?? [],
-            empty == true
-                ? Expanded(
-                    child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8.0),
-                    child: TitleComponent(
-                      size: 12,
-                      colorString: Theme.of(context).colorScheme.primary,
-                      textContent:
-                          'Este listado no cuenta con ${traslate(context: context, code: widget.codeTitle)}',
-                    ),
-                  ))
-                : const SizedBox.shrink(),
-            Expanded(
-              child: Padding(
-                  padding: EdgeInsets.all(widget.padding ?? 32),
-                  child: RefreshIndicator(
-                    onRefresh: () async {
-                      await getList();
-                    },
-                    child: ListView.builder(
-                      itemCount: listCard.length,
-                      controller: scrollingController,
-                      // physics: AlwaysScrollableScrollPhysics(),
-                      itemBuilder: (context, index) {
-                        final Map element = listCard.elementAt(index);
-                        final values = element.values.toList();
-                        final keys = element.keys.toList();
-                        final List<Flex> rowRaw = listFlex(
-                          keys: keys,
-                          values: values,
-                          context: context,
-                        );
-                        return Column(
-                          children: [
-                            TextButton(
-                                onLongPress: () {},
-                                onPressed: () {
-                                  if (widget.onClick != null) {
-                                    widget.onClick!(element);
-                                  }
-                                },
-                                child: ItemMesDataTable(
-                                    countHandler: widget.countHandler,
-                                    countItem: widget.countItem,
-                                    select: widget.select,
-                                    selectHandler: widget.selectHandler,
-                                    setState: setState,
-                                    element: element,
-                                    listCard: listCard,
-                                    rowRaw: rowRaw)),
-                          ],
-                        );
+    return Consumer<MesDataTableToolsProvider>(
+        builder: (context2, mesDataTableTools, child) {
+      return Scaffold(
+          appBar: widget.baseApp == null
+              ? BaseAppBar(
+                  goBackBool: true,
+                  widgets: [
+                    widget.showSearch == null
+                        ? TextButton(
+                            onPressed: () {
+                              showDialogComponent(context,
+                                  title: const TextSingleComponent(
+                                      textContent: 'Buscar'),
+                                  content: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Flexible(
+                                          flex: 4,
+                                          child: TextFieldComponent(
+                                              controller: searchController,
+                                              label: 'MSGNRL13')),
+                                      Flexible(
+                                        child: Padding(
+                                          padding:
+                                              const EdgeInsets.only(left: 8.0),
+                                          child: TextButton(
+                                              onPressed: () {
+                                                closeDialog(context);
+                                                getList();
+                                              },
+                                              child: Icon(
+                                                Icons.search_outlined,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary,
+                                              )),
+                                        ),
+                                      )
+                                    ],
+                                  ));
+                            },
+                            child: Icon(
+                              Icons.search_outlined,
+                              color: Theme.of(context).colorScheme.surface,
+                            ))
+                        : const SizedBox.shrink()
+                  ],
+                  titleCode: widget.codeTitle)
+              : null,
+          resizeToAvoidBottomInset: true,
+          body: Column(
+            children: [
+              ...widget.listHeadersWidgets ?? [],
+              empty == true
+                  ? Expanded(
+                      child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                      child: TitleComponent(
+                        size: 12,
+                        colorString: Theme.of(context).colorScheme.primary,
+                        textContent:
+                            'Este listado no cuenta con ${traslate(context: context, code: widget.codeTitle)}',
+                      ),
+                    ))
+                  : const SizedBox.shrink(),
+              Expanded(
+                child: Padding(
+                    padding: EdgeInsets.all(widget.padding ?? 32),
+                    child: RefreshIndicator(
+                      onRefresh: () async {
+                        await getList();
                       },
-                    ),
-                  )),
-            ),
-          ],
-        ));
+                      child: ListView.builder(
+                        itemCount: listCard.length,
+                        controller: scrollingController,
+                        // physics: AlwaysScrollableScrollPhysics(),
+                        itemBuilder: (context, index) {
+                          final Map element = listCard.elementAt(index);
+                          final values = element.values.toList();
+                          final keys = element.keys.toList();
+                          final List<Flex> rowRaw = listFlex(
+                            keys: keys,
+                            values: values,
+                            context: context,
+                          );
+                          return Column(
+                            children: [
+                              TextButton(
+                                  onLongPress: () {},
+                                  onPressed: () {
+                                    if (widget.onClick != null) {
+                                      widget.onClick!(element);
+                                    }
+                                  },
+                                  child: ItemMesDataTable(
+                                      countHandler: widget.countHandler,
+                                      countItem: widget.countItem,
+                                      select: widget.select,
+                                      selectHandler: widget.selectHandler,
+                                      setState: setState,
+                                      element: element,
+                                      listCard: listCard,
+                                      rowRaw: rowRaw)),
+                            ],
+                          );
+                        },
+                      ),
+                    )),
+              ),
+            ],
+          ));
+    });
   }
 }

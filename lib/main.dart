@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/config/routes.dart';
 import 'package:flutter_application_1/provider/history_provider.dart';
+import 'package:flutter_application_1/provider/mes_data_table_tools.dart';
 import 'package:flutter_application_1/provider/select_servider.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_application_1/provider/theme_provider.dart';
@@ -22,6 +23,8 @@ class MyApp extends StatelessWidget {
                 ThemeData(fontFamily: 'DM Sans', colorScheme: colorsDefaults))),
         ChangeNotifierProvider(create: (context) => SelectProvider()),
         ChangeNotifierProvider(create: (context) => HistoryLogProvider()),
+        ChangeNotifierProvider(
+            create: (context) => MesDataTableToolsProvider()),
         ChangeNotifierProvider(
             create: (context) => SharedPreferencesProvider()),
       ],

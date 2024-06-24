@@ -11,7 +11,6 @@ import 'package:flutter_application_1/components/replacement_list_component_gmao
 
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
-import 'package:flutter_application_1/components/select_multiple_component.dart';
 import 'package:flutter_application_1/components/text_button_with_icon.dart';
 import 'package:flutter_application_1/components/text_button_with_icon_children.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';

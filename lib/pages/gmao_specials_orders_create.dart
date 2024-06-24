@@ -175,7 +175,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
           child: TextSingleComponent(
             textContent: element['name_status'],
             // ignore: use_build_context_synchronously
-            colorString: Theme.of(context).colorScheme.onBackground,
+            colorString: Theme.of(context).colorScheme.onSurface,
           ),
         ));
       }
@@ -205,7 +205,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
           child: TextSingleComponent(
             textContent: element['name'],
             // ignore: use_build_context_synchronously
-            colorString: Theme.of(context).colorScheme.onBackground,
+            colorString: Theme.of(context).colorScheme.onSurface,
           ),
         ));
       }
@@ -235,7 +235,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
           child: TextSingleComponent(
             textContent: element['name_maintenancetype'],
             // ignore: use_build_context_synchronously
-            colorString: Theme.of(context).colorScheme.onBackground,
+            colorString: Theme.of(context).colorScheme.onSurface,
           ),
         ));
       }
@@ -267,7 +267,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
             textContent:
                 element['codeCompany'] + '-' + element['asset']['name_asset'],
             // ignore: use_build_context_synchronously
-            colorString: Theme.of(context).colorScheme.onBackground,
+            colorString: Theme.of(context).colorScheme.onSurface,
           ),
         ));
       }
@@ -388,6 +388,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
 
   handleUpDoc(File? file) async {
     try {
+      final File fileOfc = file ?? File('');
       // await GetHttpClientCustom().upImage(
       //     context: context,
       //     loader: false,
@@ -406,7 +407,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
       await GetHttpClientCustom().putUrl(
           context: context,
           urlPath: 'api/v1/gmao/order2/${widget.id}',
-          jsonData: {'file': file!.openRead()});
+          jsonData: {'file': fileOfc.openRead()});
 
       // await GetHttpClientCustom().postImage(
       //     context: context,
@@ -438,7 +439,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
           child: TextSingleComponent(
             textContent: element['name_priority'],
             // ignore: use_build_context_synchronously
-            colorString: Theme.of(context).colorScheme.onBackground,
+            colorString: Theme.of(context).colorScheme.onSurface,
           ),
         ));
       }
@@ -468,7 +469,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
           child: TextSingleComponent(
             textContent: element['name'],
             // ignore: use_build_context_synchronously
-            colorString: Theme.of(context).colorScheme.onBackground,
+            colorString: Theme.of(context).colorScheme.onSurface,
           ),
         ));
       }
@@ -490,7 +491,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
         child: TextSingleComponent(
           textContent: element,
           // ignore: use_build_context_synchronously
-          colorString: Theme.of(context).colorScheme.onBackground,
+          colorString: Theme.of(context).colorScheme.onSurface,
         ),
       ));
     }
@@ -772,6 +773,53 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
                         ),
                       ));
                 }),
+            TextButton(
+                child: const Icon(Icons.search),
+                onPressed: () {
+                  showDialogComponent(context,
+                      title: const TextSingleComponent(textContent: 'Buscar'),
+                      content: SizedBox(
+                          width: 300,
+                          height: 100,
+                          child: Column(
+                            children: [
+                              Autocomplete(
+                                // fieldViewBuilder: (context,
+                                //     textEditingController,
+                                //     focusNode,
+                                //     onFieldSubmitted) {
+                                //   return const TextFieldComponent(
+                                //       label: 'MSGNRL09');
+                                // },
+                                displayStringForOption: (option) {
+                                  return option.$2['codeCompany'] +
+                                      '-' +
+                                      option.$2['asset']['name_asset'];
+                                },
+                                optionsBuilder: (textEditingValue) {
+                                  // element['codeCompany'] + '-' + element['asset']['name_asset']
+                                  return assetsAll.where(
+                                    (element) {
+                                      return (element['codeCompany'] +
+                                              '-' +
+                                              element['asset']['name_asset'])
+                                          .toString()
+                                          .contains(textEditingValue.text);
+                                    },
+                                  ).indexed;
+                                },
+                                onSelected: (a) {
+                                  setState(() {
+                                    valueAssets = a.$2['id'];
+                                  });
+                                  handleLocation();
+                                  handleTypeAsset();
+                                  closeDialog(context);
+                                },
+                              )
+                            ],
+                          )));
+                }),
           ]),
         ),
         Padding(
@@ -805,7 +853,10 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
                 child: Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: SelectComponent(
-                      label: 'gp_state', value: valueState, items: state),
+                    label: 'gp_state',
+                    value: valueState,
+                    items: state,
+                  ),
                 ),
               ),
               Expanded(

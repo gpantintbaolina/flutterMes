@@ -47,6 +47,7 @@ dependencies:
   flutter_launcher_icons: ^0.13.1
   qr_code_scanner: ^1.0.1
   curl_logger_dio_interceptor: ^1.0.0
+  flutter_hooks: ^0.20.5
 
 dev_dependencies:
   flutter_test:

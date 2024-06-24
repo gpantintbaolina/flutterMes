@@ -171,6 +171,37 @@ class GetHttpClientCustom {
     }
   }
 
+  getUrlSingle(
+      {required tokenUser,
+      required urlPath,
+      required tenant,
+      loader = true}) async {
+    final Uri choiceTenant = tenant == ''
+        ? Uri.parse('https://api.admin.$domainDefine$urlPath')
+        : Uri.parse(tenant + urlPath);
+    // if (loader == true) {
+    //   showLoaderComponent(context);
+    // }
+
+    HttpClientRequest request = await httpClient.getUrl(choiceTenant);
+    request.headers.set('content-type', 'application/json');
+    request.headers.set('accept', '*/*');
+    request.headers.set('authorization', 'Bearer $tokenUser');
+    HttpClientResponse response = await request.close();
+    // if (loader == true) {
+    //   // ignore: use_build_context_synchronously
+    //   closeDialog(context);
+    // }
+    final reply = await response.transform(utf8.decoder).join();
+    final Map map = jsonDecode(reply);
+
+    if (response.statusCode == 200) {
+      return map;
+    } else {
+      throw map['errors'] ?? 'Error Desconocido';
+    }
+  }
+
   postUrl(
       {required BuildContext context,
       required urlPath,
