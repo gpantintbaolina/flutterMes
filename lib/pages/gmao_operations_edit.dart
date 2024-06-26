@@ -430,7 +430,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         return AlertDialog(
                           content: SizedBox(
                             width: 300,
-                            height: 180,
+                            height: 224,
                             child: Column(
                               children: [
                                 Icon(
@@ -446,63 +446,65 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                 ),
                                 Padding(
                                   padding: const EdgeInsets.only(top: 8.0),
-                                  child: Row(
+                                  child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     // mainAxisAlignment:
                                     //     MainAxisAlignment.spaceBetween,
                                     children: [
-                                      ElevatedButton(
+                                      ButtonElevatorComponent(
+                                          colorBg: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
+                                          colorString: Theme.of(context)
+                                              .colorScheme
+                                              .surface,
                                           onPressed: () {
                                             closeDialog(context);
                                           },
-                                          child: Text('Cancelar')),
-                                      Padding(
-                                        padding:
-                                            const EdgeInsets.only(left: 8.0),
-                                        child: ElevatedButton(
-                                            onPressed: () async {
-                                              final DateTime currentTime =
-                                                  DateTime.timestamp();
-                                              try {
-                                                // ignore: use_build_context_synchronously
-                                                GetHttpClientCustom().postUrl(
-                                                    loader: false,
-                                                    context: context,
-                                                    urlPath:
-                                                        'api/v1/gmao/order2/epis',
-                                                    jsonData: {
-                                                      'epis_approved': 1,
-                                                      'id': widget.id,
-                                                    });
-                                                await GetHttpClientCustom().putUrl(
-                                                    context: context,
-                                                    urlPath:
-                                                        'api/v1/gmao/order2/${widget.id}',
-                                                    jsonData: {
-                                                      'date_start_time':
-                                                          currentTime
-                                                              .toString(),
-                                                      'date_pause_time':
-                                                          currentTime
-                                                              .toString(),
-                                                      'status_id': 7,
-                                                      'hs': '0',
-                                                    });
-                                                if (mounted) {
-                                                  closeDialog(context);
-                                                  handleRegister();
-                                                }
-                                              } on String catch (e) {
-                                                if (mounted) {
-                                                  ScaffoldMessenger.of(context)
-                                                      .showSnackBar(
-                                                          snackBarFinalError(
-                                                              e));
-                                                }
+                                          child: 'Cancelar'),
+                                      ButtonElevatorComponent(
+                                          colorString: Theme.of(context)
+                                              .colorScheme
+                                              .surface,
+                                          onPressed: () async {
+                                            final DateTime currentTime =
+                                                DateTime.timestamp();
+                                            try {
+                                              // ignore: use_build_context_synchronously
+                                              GetHttpClientCustom().postUrl(
+                                                  loader: false,
+                                                  context: context,
+                                                  urlPath:
+                                                      'api/v1/gmao/order2/epis',
+                                                  jsonData: {
+                                                    'epis_approved': 1,
+                                                    'id': widget.id,
+                                                  });
+                                              await GetHttpClientCustom().putUrl(
+                                                  context: context,
+                                                  urlPath:
+                                                      'api/v1/gmao/order2/${widget.id}',
+                                                  jsonData: {
+                                                    'date_start_time':
+                                                        currentTime.toString(),
+                                                    'date_pause_time':
+                                                        currentTime.toString(),
+                                                    'status_id': 7,
+                                                    'hs': '0',
+                                                  });
+                                              if (mounted) {
+                                                closeDialog(context);
+                                                handleRegister();
                                               }
-                                            },
-                                            child: Text('Enviar')),
-                                      )
+                                            } on String catch (e) {
+                                              if (mounted) {
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                        snackBarFinalError(e));
+                                              }
+                                            }
+                                          },
+                                          child: 'Enviar')
                                     ],
                                   ),
                                 )
@@ -612,7 +614,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         return AlertDialog(
                           content: SizedBox(
                             width: 300,
-                            height: 115,
+                            height: 160,
                             child: Column(
                               children: [
                                 TextFieldComponent(
@@ -621,22 +623,27 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                 ),
                                 Padding(
                                   padding: const EdgeInsets.only(top: 8.0),
-                                  child: Row(
+                                  child: Column(
                                     // mainAxisAlignment:
                                     //     MainAxisAlignment.spaceBetween,
                                     children: [
-                                      ElevatedButton(
+                                      ButtonElevatorComponent(
+                                          colorBg: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
+                                          colorString: Theme.of(context)
+                                              .colorScheme
+                                              .surface,
                                           onPressed: () {
                                             closeDialog(context);
                                           },
-                                          child: Text('Cancelar')),
-                                      Padding(
-                                        padding:
-                                            const EdgeInsets.only(left: 8.0),
-                                        child: ElevatedButton(
-                                            onPressed: handleSend,
-                                            child: Text('Enviar')),
-                                      ),
+                                          child: 'Cancelar'),
+                                      ButtonElevatorComponent(
+                                          colorString: Theme.of(context)
+                                              .colorScheme
+                                              .surface,
+                                          onPressed: handleSend,
+                                          child: 'Enviar'),
                                     ],
                                   ),
                                 )
@@ -898,7 +905,9 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                             )
                           : SizedBox(
                               width: MediaQuery.of(context).size.width,
-                              child: ElevatedButton(
+                              child: ButtonElevatorComponent(
+                                  colorString:
+                                      Theme.of(context).colorScheme.surface,
                                   onPressed: () async {
                                     final DateTime currentTime =
                                         DateTime.timestamp();
@@ -925,11 +934,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                       }
                                     }
                                   },
-                                  child: TextSingleComponent(
-                                    textContent: 'Continuar',
-                                    colorString:
-                                        Theme.of(context).colorScheme.surface,
-                                  )),
+                                  child: 'Continuar'),
                             )
                     ],
                   ),

@@ -1,3 +1,4 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
@@ -10,9 +11,14 @@ import 'package:flutter_application_1/hooks/reduce_string.dart';
 import 'package:flutter_application_1/interfaces_frontend/menu_interface.dart';
 import 'package:flutter_application_1/lang/global.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
+import 'package:flutter_application_1/services/firebase_notifications.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
+Future<void> handleBackgroundMessage(RemoteMessage message) async {
+  //
+}
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -40,6 +46,14 @@ class _DashboardPageState extends State<DashboardPage> {
     super.initState();
 
     handleModules();
+    final pushProvider = NotificationFirebase();
+    pushProvider.initNotifications().then((value) => {
+          print('Token $value'),
+          // UserDio(context: context).pushToken({'tokenNotification': value}),
+          FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage),
+          FirebaseMessaging.onMessage,
+          FirebaseMessaging.onMessageOpenedApp
+        });
   }
 
   handleModules() async {

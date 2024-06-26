@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "500176088751",
+    "project_id": "getassetsmes",
+    "storage_bucket": "getassetsmes.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:500176088751:android:9853e83f7d97455b522e5a",
+        "android_client_info": {
+          "package_name": "com.get.assets"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA1lzQNOqr1IgTTSWxllnLrvgE5Lr7Hjks"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
