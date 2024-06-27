@@ -46,14 +46,14 @@ class _DashboardPageState extends State<DashboardPage> {
     super.initState();
 
     handleModules();
-    final pushProvider = NotificationFirebase();
-    pushProvider.initNotifications().then((value) => {
-          print('Token $value'),
-          // UserDio(context: context).pushToken({'tokenNotification': value}),
-          FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage),
-          FirebaseMessaging.onMessage,
-          FirebaseMessaging.onMessageOpenedApp
-        });
+    // final pushProvider = NotificationFirebase();
+    // pushProvider.initNotifications().then((value) => {
+    //       print('Token $value'),
+    //       // UserDio(context: context).pushToken({'tokenNotification': value}),
+    //       FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage),
+    //       FirebaseMessaging.onMessage,
+    //       FirebaseMessaging.onMessageOpenedApp
+    //     });
   }
 
   handleModules() async {
