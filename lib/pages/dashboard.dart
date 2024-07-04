@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
@@ -46,21 +48,26 @@ class _DashboardPageState extends State<DashboardPage> {
     super.initState();
 
     handleModules();
-    final pushProvider = NotificationFirebase();
-    pushProvider.initNotifications().then((value) => {
-          print('Token $value'),
-          // UserDio(context: context).pushToken({'tokenNotification': value}),
-          FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage),
-          FirebaseMessaging.onMessage,
-          FirebaseMessaging.onMessageOpenedApp
-        });
+    if (Platform.isAndroid) {
+      final pushProvider = NotificationFirebase();
+      pushProvider.initNotifications().then((value) => {
+            print('token $value'),
+            GetHttpClientCustom().patchUrl(
+                context: context,
+                urlPath: 'api/v1/auths2/users/token',
+                jsonData: {'token': value}),
+            FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage),
+            FirebaseMessaging.onMessage,
+            FirebaseMessaging.onMessageOpenedApp
+          });
+    }
   }
 
   handleModules() async {
     await Provider.of<SharedPreferencesProvider>(context, listen: false).init();
     try {
-      // ignore: use_build_context_synchronously
       final response = await GetHttpClientCustom().getUrl(
+        // ignore: use_build_context_synchronously
         context: context,
         urlPath: 'api/v1/auths2/config/modules?auth_user=true',
         // loader: false,

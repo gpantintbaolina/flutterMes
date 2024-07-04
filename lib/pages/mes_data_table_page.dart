@@ -95,7 +95,6 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
   getList({
     scrolling = false,
   }) async {
-    print('qlq $context');
     try {
       final String filters = widget.listAll == null
           ? '${widget.urlGet}/list?isList=true&search=${widget.simpleFilter != null && widget.simpleFilter!.isNotEmpty ? widget.simpleFilter : searchController.text}&paginate=10&page=$currentPage'

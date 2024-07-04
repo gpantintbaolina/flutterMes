@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 // import 'dart:typed_data';
+import 'package:curl_logger_dio_interceptor/curl_logger_dio_interceptor.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/config/domain.dart';
@@ -16,7 +17,7 @@ class GetHttpClientCustom {
   // ignore: empty_constructor_bodies
   GetHttpClientCustom() {
     dio.options.responseType = ResponseType.bytes;
-    // dio.interceptors.add(CurlLoggerDioInterceptor(convertFormData: true));
+    dio.interceptors.add(CurlLoggerDioInterceptor(convertFormData: true));
     dio.interceptors.add(
       InterceptorsWrapper(
         onResponse: (options, handler) {
@@ -171,37 +172,6 @@ class GetHttpClientCustom {
     }
   }
 
-  getUrlSingle(
-      {required tokenUser,
-      required urlPath,
-      required tenant,
-      loader = true}) async {
-    final Uri choiceTenant = tenant == ''
-        ? Uri.parse('https://api.admin.$domainDefine$urlPath')
-        : Uri.parse(tenant + urlPath);
-    // if (loader == true) {
-    //   showLoaderComponent(context);
-    // }
-
-    HttpClientRequest request = await httpClient.getUrl(choiceTenant);
-    request.headers.set('content-type', 'application/json');
-    request.headers.set('accept', '*/*');
-    request.headers.set('authorization', 'Bearer $tokenUser');
-    HttpClientResponse response = await request.close();
-    // if (loader == true) {
-    //   // ignore: use_build_context_synchronously
-    //   closeDialog(context);
-    // }
-    final reply = await response.transform(utf8.decoder).join();
-    final Map map = jsonDecode(reply);
-
-    if (response.statusCode == 200) {
-      return map;
-    } else {
-      throw map['errors'] ?? 'Error Desconocido';
-    }
-  }
-
   postUrl(
       {required BuildContext context,
       required urlPath,
@@ -238,6 +208,41 @@ class GetHttpClientCustom {
           map['errors'] ??
           map['data'] ??
           'Error Desconocido';
+    }
+  }
+
+  patchUrl(
+      {required BuildContext context,
+      required urlPath,
+      required jsonData,
+      loader = true}) async {
+    final tokenUser =
+        Provider.of<SharedPreferencesProvider>(context, listen: false)
+            .tokenUser;
+    final tenant =
+        Provider.of<SharedPreferencesProvider>(context, listen: false).tenant;
+
+    dio.options.contentType = 'application/json';
+    dio.options.headers = {
+      'authorization': 'Bearer $tokenUser',
+    };
+
+    if (loader == true) {
+      showLoaderComponent(context);
+    }
+    try {
+      final Response a = await dio.patch(tenant + urlPath, data: jsonData);
+      if (loader == true) {
+        // ignore: use_build_context_synchronously
+        closeDialog(context);
+      }
+      return a;
+    } on DioException catch (e) {
+      if (loader == true) {
+        // ignore: use_build_context_synchronously
+        closeDialog(context);
+      }
+      return e;
     }
   }
 
