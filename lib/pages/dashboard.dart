@@ -48,10 +48,13 @@ class _DashboardPageState extends State<DashboardPage> {
     super.initState();
 
     handleModules();
+    handleNotification();
+  }
+
+  handleNotification() {
     if (Platform.isAndroid) {
       final pushProvider = NotificationFirebase();
       pushProvider.initNotifications().then((value) => {
-            print('token $value'),
             GetHttpClientCustom().patchUrl(
                 context: context,
                 urlPath: 'api/v1/auths2/users/token',
@@ -145,6 +148,17 @@ class _DashboardPageState extends State<DashboardPage> {
           codeTitle: 'MSDRL01',
           goBack: false,
           padding: 0,
+          listWidgetBaseAppBar: [
+            Platform.isAndroid
+                ? TextButton(
+                    onPressed: handleModules,
+                    child: Icon(
+                      Icons.notifications,
+                      color: Theme.of(context).colorScheme.surface,
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ],
           widgetList: [
             Container(
               // height: MediaQuery.of(context).size.height - 48,
