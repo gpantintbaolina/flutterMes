@@ -25,7 +25,7 @@ class MesDataTablePage extends StatefulWidget {
   final bool? countItem;
   final bool? baseApp;
   final bool? showSearch;
-  final double? padding;
+  final EdgeInsets? padding;
   final Function? selectHandler;
   final List<Widget>? listHeadersWidgets;
   const MesDataTablePage(
@@ -84,12 +84,18 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
     super.didUpdateWidget(oldWidget);
     if (widget.simpleFilter != oldWidget.simpleFilter) {
       // La propiedad ha cambiado, puedes realizar acciones aquí
-      // print(
-      //     'La propiedad ha cambiado de ${oldWidget.miPropiedad} a ${widget.miPropiedad}');
       WidgetsBinding.instance.addPostFrameCallback((_) {
         getList();
       });
     }
+  }
+
+  returnList({required dynamic objectRaw}) {
+    dynamic mapList = objectRaw;
+    while (mapList.runtimeType != List) {
+      mapList = objectRaw['data'];
+    }
+    return mapList;
   }
 
   getList({
@@ -112,7 +118,8 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
         // final Map mapFormat = widget.format({});
         // format.add(mapFormat);
       } else {
-        for (var element in listRaw) {
+        final findList = returnList(objectRaw: listRaw);
+        for (var element in findList) {
           final Map mapFormat = widget.format(element);
           format.add(mapFormat);
         }
@@ -131,6 +138,11 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
       }
     }
+  }
+
+  isHeaderWidgets() {
+    return widget.listHeadersWidgets != null &&
+        widget.listHeadersWidgets!.isNotEmpty;
   }
 
   @override
@@ -203,7 +215,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                   : const SizedBox.shrink(),
               Expanded(
                 child: Padding(
-                    padding: EdgeInsets.all(widget.padding ?? 32),
+                    padding: widget.padding ?? const EdgeInsets.all(32),
                     child: RefreshIndicator(
                       onRefresh: () async {
                         await getList();

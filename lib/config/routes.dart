@@ -1,4 +1,7 @@
 import 'package:flutter_application_1/final/page_builder.dart';
+import 'package:flutter_application_1/pages/cae_access.dart';
+import 'package:flutter_application_1/pages/cae_companies_list.dart';
+import 'package:flutter_application_1/pages/cae_workers_list.dart';
 import 'package:flutter_application_1/pages/dashboard.dart';
 import 'package:flutter_application_1/pages/gmao_operations_edit.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list.dart';
@@ -57,6 +60,43 @@ final router = GoRouter(
                 //             context, state, const GmaoAsset2ListPage()),
                 //       ),
                 //     ]),
+                GoRoute(
+                    path: 'workers',
+                    redirect: (context, state) {
+                      return state.uri.path;
+                    },
+                    routes: [
+                      GoRoute(
+                        path: 'list',
+                        builder: (context, state) =>
+                            pageBuilder(context, state, const CaeWorkersList()),
+                      ),
+                    ]),
+                GoRoute(
+                    path: 'businesses',
+                    redirect: (context, state) {
+                      return state.uri.path;
+                    },
+                    routes: [
+                      GoRoute(
+                        path: 'list',
+                        builder: (context, state) => pageBuilder(
+                            context, state, const CaeCompaniesList()),
+                      ),
+                    ]),
+
+                GoRoute(
+                    path: 'access',
+                    redirect: (context, state) {
+                      return state.uri.path;
+                    },
+                    routes: [
+                      GoRoute(
+                        path: 'find',
+                        builder: (context, state) =>
+                            pageBuilder(context, state, const CaeAccessPage()),
+                      ),
+                    ]),
                 GoRoute(
                     path: 'gmao_view_technical',
                     redirect: (context, state) {

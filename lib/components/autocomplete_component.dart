@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+// import 'package:flutter_application_1/components/text_field_component.dart';
 
 class AutoComplementComponent extends StatelessWidget {
-  final void Function(Object)? onSelected;
-  final String Function(Object) displayStringForOption;
+  final void Function(dynamic)? onSelected;
+  final String Function(dynamic) displayStringForOption;
   final FutureOr<Iterable<Object>> Function(TextEditingValue) optionsBuilder;
   const AutoComplementComponent(
       {super.key,

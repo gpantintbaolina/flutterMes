@@ -6,6 +6,10 @@
 // Modulos desarrollados con su enlace por defecto
 final Map<String, String> modulesActives = {
   'gmao_view_technical': 'list',
-  'gmao_special_orders': 'create'
+  'gmao_special_orders': 'create',
+  // CAE
+  'workers': 'list',
+  'businesses': 'list',
+  'access': 'find'
 };
 // "gmao_assets2"

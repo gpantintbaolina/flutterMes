@@ -1,2 +1,2 @@
-String domainDefine =
-    1 == 2 ? 'preprod-dynamic.getassets-e.com/' : 'app.getassets-e.com/';
+String domainDefine = 'preprod-dynamic.getassets-e.com/';
+    //'preprod-dynamic.getassets-e.com/'

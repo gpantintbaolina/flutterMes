@@ -148,17 +148,7 @@ class _DashboardPageState extends State<DashboardPage> {
           codeTitle: 'MSDRL01',
           goBack: false,
           padding: 0,
-          listWidgetBaseAppBar: [
-            Platform.isAndroid
-                ? TextButton(
-                    onPressed: handleModules,
-                    child: Icon(
-                      Icons.notifications,
-                      color: Theme.of(context).colorScheme.surface,
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ],
+          listWidgetBaseAppBar: const [],
           widgetList: [
             Container(
               // height: MediaQuery.of(context).size.height - 48,

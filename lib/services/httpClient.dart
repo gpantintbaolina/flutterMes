@@ -163,6 +163,7 @@ class GetHttpClientCustom {
       closeDialog(context);
     }
     final reply = await response.transform(utf8.decoder).join();
+    // print(reply);
     final Map map = jsonDecode(reply);
 
     if (response.statusCode == 200) {
@@ -200,14 +201,12 @@ class GetHttpClientCustom {
       closeDialog(context);
     }
     final reply = await response.transform(utf8.decoder).join();
+    // print(reply);
     final Map map = jsonDecode(reply);
     if (response.statusCode == 200 || response.statusCode == 201) {
       return map;
     } else {
-      throw map['errors']?['description'] ??
-          map['errors'] ??
-          map['data'] ??
-          'Error Desconocido';
+      throw map['errors'] ?? map['data'] ?? 'Error Desconocido';
     }
   }
 
