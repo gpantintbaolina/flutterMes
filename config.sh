@@ -1,6 +1,4 @@
 #! /usr/bin/bash
-git add .
-git commit -m "new Feature"
 
 echo "String domainDefine = 'app.getassets-e.com/';
     //'preprod-dynamic.getassets-e.com/'" > lib/config/domain.dart
@@ -32,3 +30,6 @@ flutter build appbundle --release
 
 echo "String domainDefine = 'preprod-dynamic.getassets-e.com/';
     //'preprod-dynamic.getassets-e.com/'" > lib/config/domain.dart
+
+git add .
+git commit -m "new Feature"
