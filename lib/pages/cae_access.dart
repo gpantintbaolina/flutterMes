@@ -28,6 +28,7 @@ class _CaeAccessPageState extends State<CaeAccessPage> {
     try {
       final respose = await GetHttpClientCustom().getUrl(
         context: context,
+        mounted: mounted,
         urlPath:
             'api/v1/prl/cae/workers/list?access=1&paginate=100000&uid=access&down_at=true',
       );
@@ -68,6 +69,7 @@ class _CaeAccessPageState extends State<CaeAccessPage> {
         if (mounted) {
           final respose2 = await GetHttpClientCustom().getUrl(
             context: context,
+            mounted: mounted,
             urlPath: 'api/v1/prl/cae/workers/documents/${workers.first.id}',
           );
           setState(() {

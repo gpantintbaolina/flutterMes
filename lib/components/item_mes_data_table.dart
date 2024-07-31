@@ -35,7 +35,7 @@ class ItemMesDataTable extends StatelessWidget {
               ? Theme.of(context).colorScheme.primary
               : element['#select'] == false
                   ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).colorScheme.onBackground,
+                  : Theme.of(context).colorScheme.onSurface,
           borderRadius: BorderRadius.circular(16)),
       child: Column(children: [
         Wrap(

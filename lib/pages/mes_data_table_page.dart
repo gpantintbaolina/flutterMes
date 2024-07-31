@@ -25,6 +25,8 @@ class MesDataTablePage extends StatefulWidget {
   final bool? countItem;
   final bool? baseApp;
   final bool? showSearch;
+  final bool? loader;
+  final String? moreFilters;
   final EdgeInsets? padding;
   final Function? selectHandler;
   final List<Widget>? listHeadersWidgets;
@@ -33,6 +35,8 @@ class MesDataTablePage extends StatefulWidget {
       this.onClick,
       this.simpleFilter,
       this.listHeadersWidgets,
+      this.moreFilters,
+      this.loader,
       this.listAll,
       this.select,
       this.selectHandler,
@@ -60,21 +64,21 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
   @override
   void initState() {
     super.initState();
-    scrollingController.addListener(() {
-      if (scrollingController.position.maxScrollExtent ==
-          scrollingController.offset) {
-        if (currentPage < lastPage) {
-          setState(() {
-            currentPage++;
-          });
-          getList(scrolling: true);
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-              snackBarFinalError('Todos los registros ya fueron cargados'));
-        }
-      }
-    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      scrollingController.addListener(() {
+        if (scrollingController.position.maxScrollExtent ==
+            scrollingController.offset) {
+          if (currentPage < lastPage) {
+            setState(() {
+              currentPage++;
+            });
+            getList(scrolling: true);
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+                snackBarFinalError('Todos los registros ya fueron cargados'));
+          }
+        }
+      });
       getList();
     });
   }
@@ -103,12 +107,14 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
   }) async {
     try {
       final String filters = widget.listAll == null
-          ? '${widget.urlGet}/list?isList=true&search=${widget.simpleFilter != null && widget.simpleFilter!.isNotEmpty ? widget.simpleFilter : searchController.text}&paginate=10&page=$currentPage'
+          ? '${widget.urlGet}?isList=true${widget.moreFilters ?? ''}&search=${widget.simpleFilter != null && widget.simpleFilter!.isNotEmpty ? widget.simpleFilter : searchController.text}&paginate=10&page=$currentPage'
           : widget.urlGet;
       final response = await GetHttpClientCustom().getUrl(
         context: context,
         urlPath: filters,
         // loader: false,
+        loader: widget.loader ?? true,
+        mounted: mounted,
       );
       final listRaw =
           widget.listAll == null ? response['data']['data'] : response['data'];
@@ -124,15 +130,19 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
           format.add(mapFormat);
         }
       }
-      setState(() {
-        listCard = scrolling == true ? [...listCard, ...format] : format;
-        currentPage =
-            widget.listAll == null ? response['data']['current_page'] : 1;
-        lastPage = widget.listAll == null ? response['data']['last_page'] : 1;
-      });
-      setState(() {
-        empty = listCard.isEmpty ? true : false;
-      });
+      if (mounted) {
+        setState(() {
+          listCard = scrolling == true ? [...listCard, ...format] : format;
+          currentPage =
+              widget.listAll == null ? response['data']['current_page'] : 1;
+          lastPage = widget.listAll == null ? response['data']['last_page'] : 1;
+        });
+      }
+      if (mounted) {
+        setState(() {
+          empty = listCard.isEmpty ? true : false;
+        });
+      }
     } on String catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 // import 'dart:typed_data';
 import 'package:curl_logger_dio_interceptor/curl_logger_dio_interceptor.dart';
 import 'package:dio/dio.dart';
@@ -25,12 +26,21 @@ class GetHttpClientCustom {
               requestOptions: options.requestOptions,
               data: utf8.decode(options.data)));
         },
-        onError: (options, handler) {
-          return handler.reject(
-            DioException(
-                requestOptions: options.requestOptions,
-                message: 'Error desconocido.'),
-          );
+        onError: (options, handler) async {
+          final int statusCode = options.response!.statusCode ?? 500;
+          if (statusCode >= 500) {
+            return handler.reject(
+              DioException(
+                  requestOptions: options.requestOptions,
+                  message:
+                      'Error desconocido. En caso de persistir contacte nuestro equipo de soporte'),
+            );
+          } else {
+            final String ab = utf8.decode(options.response!.data);
+            return handler.reject(
+              DioException(requestOptions: options.requestOptions, message: ab),
+            );
+          }
         },
       ),
     );
@@ -95,12 +105,12 @@ class GetHttpClientCustom {
         closeDialog(context);
       }
       return a;
-    } on DioException catch (e) {
+    } on DioException {
       if (loader == true) {
         // ignore: use_build_context_synchronously
         closeDialog(context);
       }
-      return e;
+      rethrow;
     }
   }
 
@@ -123,7 +133,6 @@ class GetHttpClientCustom {
     if (loader == true) {
       showLoaderComponent(context);
     }
-
     try {
       final Response a = await dio.put(tenant + urlPath, data: jsonData);
       if (loader == true) {
@@ -141,7 +150,10 @@ class GetHttpClientCustom {
   }
 
   getUrl(
-      {required BuildContext context, required urlPath, loader = true}) async {
+      {required BuildContext context,
+      required urlPath,
+      loader = true,
+      required mounted}) async {
     final tokenUser =
         Provider.of<SharedPreferencesProvider>(context, listen: false).tokenNew;
     final tenant =
@@ -149,7 +161,7 @@ class GetHttpClientCustom {
     final Uri choiceTenant = tenant == ''
         ? Uri.parse('https://api.admin.$domainDefine$urlPath')
         : Uri.parse(tenant + urlPath);
-    if (loader == true) {
+    if (loader == true && mounted == true) {
       showLoaderComponent(context);
     }
 
@@ -158,7 +170,8 @@ class GetHttpClientCustom {
     request.headers.set('accept', '*/*');
     request.headers.set('authorization', 'Bearer $tokenUser');
     HttpClientResponse response = await request.close();
-    if (loader == true) {
+
+    if (loader == true && mounted == true) {
       // ignore: use_build_context_synchronously
       closeDialog(context);
     }
@@ -206,7 +219,7 @@ class GetHttpClientCustom {
     if (response.statusCode == 200 || response.statusCode == 201) {
       return map;
     } else {
-      throw map['errors'] ?? map['data'] ?? 'Error Desconocido';
+      throw map['errors']['description'] ?? map['data'] ?? 'Error Desconocido';
     }
   }
 

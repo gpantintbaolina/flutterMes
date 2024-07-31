@@ -29,7 +29,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
         builder: (context2, mesDataTableTools, child) {
       return MesDataTablePage(
         codeTitle: 'Operaciones',
-        urlGet: 'api/v1/gmao/order2',
+        urlGet: 'api/v1/gmao/order2/list',
         simpleFilter: simpleFilter,
         onClick: (element) {
           context

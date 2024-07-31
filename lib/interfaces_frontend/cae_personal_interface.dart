@@ -5,8 +5,14 @@ class CaeWorker {
   final String firstLastName;
   final String secondLastName;
   final String photo;
+  final String admissionDate;
+  final String workstation;
+  final int status;
   CaeWorker({
     this.id,
+    required this.status,
+    required this.workstation,
+    required this.admissionDate,
     required this.photo,
     required this.name,
     required this.dni,
@@ -22,6 +28,9 @@ class CaeWorker {
       photo: json['photo'] ?? '',
       firstLastName: json['first_last_name'],
       secondLastName: json['second_last_name'] ?? '',
+      admissionDate: json['admission_date'] ?? '',
+      workstation: json['station'] != null ? json['station']['name'] : '',
+      status: json['status'] ?? 1,
     );
   }
 

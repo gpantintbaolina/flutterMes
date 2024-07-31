@@ -1,12 +1,37 @@
+import 'dart:ffi';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/config/traslate.dart';
 import 'package:flutter_application_1/hooks/reduce_string.dart';
 
+Widget switchWiget({values, i, longString, context}) {
+  switch (values[i].runtimeType) {
+    case Double:
+    case Int:
+    case String:
+      return TextSingleComponent(
+        fontStyle: FontStyle.italic,
+        textContent: reduceString(values[i].toString(),
+            longitudMaxima: longString ?? 12),
+        colorString: Theme.of(context).colorScheme.surface,
+      );
+    default:
+      return values[i] is Widget
+          ? values[i]
+          : TextSingleComponent(
+              fontStyle: FontStyle.italic,
+              textContent: reduceString(values[i].toString(),
+                  longitudMaxima: longString ?? 12),
+              colorString: Theme.of(context).colorScheme.surface,
+            );
+  }
+}
+
 List<Flex> listFlex(
     {required List keys,
-    required values,
+    required List values,
     required BuildContext context,
     int? longString}) {
   final List<Flex> rowRaw = [];
@@ -23,12 +48,8 @@ List<Flex> listFlex(
             textContent: '${traslate(context: context, code: keys[i])}:',
             colorString: Theme.of(context).colorScheme.surface,
           ),
-          TextSingleComponent(
-            fontStyle: FontStyle.italic,
-            textContent: reduceString(values[i].toString(),
-                longitudMaxima: longString ?? 12),
-            colorString: Theme.of(context).colorScheme.surface,
-          ),
+          switchWiget(
+              context: context, i: i, longString: longString, values: values)
         ],
       ));
     }

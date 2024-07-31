@@ -19,52 +19,41 @@ class SelectComponent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.start,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        DropdownButtonFormField(
-          validator: validator,
-          decoration: InputDecoration(
-              label: Text(
-                validator == null
-                    ? traslate(context: context, code: label)
-                    : '${traslate(context: context, code: label)} *',
-                style: TextStyle(
-                    // fontWeight: FontWeight.bold,
-                    color: onChanged == null
-                        ? Theme.of(context).colorScheme.outline
-                        : Theme.of(context).colorScheme.primary),
-              ),
-              // floatingLabelBehavior: FloatingLabelBehavior.always,
-              enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                    color: onChanged == null
-                        ? Theme.of(context).colorScheme.outline
-                        : Theme.of(context).colorScheme.primary,
-                  )),
-              disabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide:
-                      BorderSide(color: Theme.of(context).colorScheme.outline)),
-              errorBorder: OutlineInputBorder(
-                  borderSide:
-                      BorderSide(color: Theme.of(context).colorScheme.error),
-                  borderRadius: BorderRadius.circular(12)),
-              fillColor: Theme.of(context).colorScheme.surface),
-          isExpanded: true,
-          value: value,
-          items: items,
-          onChanged: onChanged,
-          onTap: onTap,
-        )
-
-        // Wrap(
-        //   direction: Axis.horizontal,
-        //   children:createChip() ,
-        // )
-      ],
+    return DropdownButtonFormField(
+      validator: validator,
+      decoration: InputDecoration(
+          label: Text(
+            validator == null
+                ? traslate(context: context, code: label)
+                : '${traslate(context: context, code: label)} *',
+            style: TextStyle(
+                // fontWeight: FontWeight.bold,
+                color: onChanged == null
+                    ? Theme.of(context).colorScheme.outline
+                    : Theme.of(context).colorScheme.primary),
+          ),
+          // floatingLabelBehavior: FloatingLabelBehavior.always,
+          enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(
+                color: onChanged == null
+                    ? Theme.of(context).colorScheme.outline
+                    : Theme.of(context).colorScheme.primary,
+              )),
+          disabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide:
+                  BorderSide(color: Theme.of(context).colorScheme.outline)),
+          errorBorder: OutlineInputBorder(
+              borderSide:
+                  BorderSide(color: Theme.of(context).colorScheme.error),
+              borderRadius: BorderRadius.circular(12)),
+          fillColor: Theme.of(context).colorScheme.surface),
+      isExpanded: true,
+      value: value,
+      items: items,
+      onChanged: onChanged,
+      onTap: onTap,
     );
   }
 }

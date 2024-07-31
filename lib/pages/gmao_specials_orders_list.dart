@@ -13,7 +13,7 @@ class _GmaoSpecialOrdersPageState extends State<GmaoSpecialOrdersPage> {
   Widget build(BuildContext context) {
     return MesDataTablePage(
       codeTitle: 'Órdenes especiales',
-      urlGet: 'api/v1/gmao/order2',
+      urlGet: 'api/v1/gmao/order2/list',
       format: (element) {
         return {
           'gp_id': element?['id'] ?? '',

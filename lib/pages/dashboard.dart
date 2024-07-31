@@ -4,7 +4,6 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
-
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/config/modules_actives.dart';
@@ -34,6 +33,7 @@ class _DashboardPageState extends State<DashboardPage> {
   // DashboardPage _player = DashboardPage();
   double currentSeg = 0;
   List<Module> currentModules = [];
+  Set<int> aa = {};
 
   logOut() async {
     final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
@@ -72,6 +72,7 @@ class _DashboardPageState extends State<DashboardPage> {
       final response = await GetHttpClientCustom().getUrl(
         // ignore: use_build_context_synchronously
         context: context,
+        mounted: mounted,
         urlPath: 'api/v1/auths2/config/modules?auth_user=true',
         // loader: false,
       );
@@ -111,6 +112,7 @@ class _DashboardPageState extends State<DashboardPage> {
     try {
       await GetHttpClientCustom().getUrl(
         context: context,
+        mounted: mounted,
         urlPath: 'api/v1/logout',
         // loader: false,
       );

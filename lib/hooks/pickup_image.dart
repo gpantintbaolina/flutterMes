@@ -14,6 +14,17 @@ Future<File?> imageCamera() async {
   return null;
 }
 
+Future<File?> docUp() async {
+  try {
+    final image = await ImagePicker().pickMedia();
+    if (image == null) return null;
+    final File imageTemporary = File(image.path);
+    return imageTemporary;
+    // ignore: empty_catches
+  } on String {}
+  return null;
+}
+
 Future<FormData> multipleFiles(
     {required List<File> images,
     required FormData formData,
@@ -23,4 +34,13 @@ Future<FormData> multipleFiles(
     formData.files.add(MapEntry(label, file));
   }
   return formData;
+}
+
+Future addOneFile({required File file}) async {
+  return await MultipartFile.fromFile(
+    file.path,
+    filename: file.path
+        .split('/')
+        .last, // Cambia el nombre del archivo según tus necesidades
+  );
 }

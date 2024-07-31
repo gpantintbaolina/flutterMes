@@ -1,7 +1,10 @@
 import 'package:flutter_application_1/final/page_builder.dart';
 import 'package:flutter_application_1/pages/cae_access.dart';
+import 'package:flutter_application_1/pages/cae_companies_documents.dart';
 import 'package:flutter_application_1/pages/cae_companies_list.dart';
+import 'package:flutter_application_1/pages/cae_worker_form.dart';
 import 'package:flutter_application_1/pages/cae_workers_list.dart';
+import 'package:flutter_application_1/pages/cae_workers_tc2.dart';
 import 'package:flutter_application_1/pages/dashboard.dart';
 import 'package:flutter_application_1/pages/gmao_operations_edit.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list.dart';
@@ -71,6 +74,19 @@ final router = GoRouter(
                         builder: (context, state) =>
                             pageBuilder(context, state, const CaeWorkersList()),
                       ),
+                      GoRoute(
+                          path: ':id/update',
+                          builder: (context, state) {
+                            final int id =
+                                int.parse(state.pathParameters['id'] ?? '0');
+                            return pageBuilder(
+                                context, state, CaeWorkerForm(id: id));
+                          }),
+                      GoRoute(
+                        path: 'tc2',
+                        builder: (context, state) =>
+                            pageBuilder(context, state, const CaeWorkersTc2()),
+                      ),
                     ]),
                 GoRoute(
                     path: 'businesses',
@@ -82,6 +98,19 @@ final router = GoRouter(
                         path: 'list',
                         builder: (context, state) => pageBuilder(
                             context, state, const CaeCompaniesList()),
+                      ),
+                      GoRoute(
+                        path: 'list/:id/documents/:idType',
+                        builder: (context, state) {
+                          return pageBuilder(
+                              context,
+                              state,
+                              CaeCompaniesDocumentsList(
+                                  id: int.parse(
+                                      state.pathParameters['id'] ?? '0'),
+                                  idType: int.parse(
+                                      state.pathParameters['idType'] ?? '0')));
+                        },
                       ),
                     ]),
 

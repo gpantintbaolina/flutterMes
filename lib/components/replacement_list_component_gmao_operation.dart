@@ -43,7 +43,9 @@ class _ReplacementListComponentGmaoOperationsState
           try {
             // ignore: use_build_context_synchronously
             final response = await GetHttpClientCustom().getUrl(
-                context: context, urlPath: 'api/v1/gmao/spasset/${widget.id}');
+                mounted: mounted,
+                context: context,
+                urlPath: 'api/v1/gmao/spasset/${widget.id}');
 
             final List response01 = response['data'] ?? [];
             if (response01.isEmpty) {

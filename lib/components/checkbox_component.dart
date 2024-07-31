@@ -9,9 +9,9 @@ class CheckboxComponent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Checkbox(
-      fillColor: MaterialStateColor.resolveWith(
+      fillColor: WidgetStateColor.resolveWith(
           (states) => Theme.of(context).colorScheme.primary),
-      side: MaterialStateBorderSide.resolveWith(
+      side: WidgetStateBorderSide.resolveWith(
         (states) => BorderSide(
             width: 1.0, color: Theme.of(context).colorScheme.surface),
       ),
