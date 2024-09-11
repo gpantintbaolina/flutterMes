@@ -4,14 +4,14 @@ import 'package:flutter_application_1/components/dialog_component_up_document_ca
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/hooks/download_file.dart';
 
-class CaeDocumentInterface {
+class CaeDocumentInterfaceWorker {
   final int id;
   final String code;
   final String description;
   final Map? futureDocument;
   final Map? workerDocument;
   final int restriction;
-  CaeDocumentInterface({
+  CaeDocumentInterfaceWorker({
     this.futureDocument,
     this.workerDocument,
     required this.code,
@@ -20,8 +20,8 @@ class CaeDocumentInterface {
     required this.restriction,
   });
 
-  factory CaeDocumentInterface.fromJson(Map<String, dynamic> json) {
-    return CaeDocumentInterface(
+  factory CaeDocumentInterfaceWorker.fromJson(Map<String, dynamic> json) {
+    return CaeDocumentInterfaceWorker(
         id: json['id'],
         code: json['code'],
         description: json['description'],

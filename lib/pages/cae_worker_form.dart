@@ -13,7 +13,7 @@ import 'package:flutter_application_1/final/cae_status_worker.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/list_flex.dart';
-import 'package:flutter_application_1/interfaces_frontend/cae_document_interface.dart';
+import 'package:flutter_application_1/interfaces_frontend/cae_document_interface_worker.dart';
 import 'package:flutter_application_1/interfaces_frontend/cae_personal_interface.dart';
 import 'package:flutter_application_1/interfaces_frontend/cae_type_document.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
@@ -38,7 +38,7 @@ class _CaeWorkerFormState extends State<CaeWorkerForm> {
   TextEditingController workplace = TextEditingController();
   TextEditingController workstation = TextEditingController();
   CaeWorker? caeWorker;
-  List<CaeDocumentInterface> documents = [];
+  List<CaeDocumentInterfaceWorker> documents = [];
   List<CaeTypeDocument> caeTypeDocument = [];
   int? valueTypeDocument;
   handleGetWorker() async {
@@ -154,8 +154,9 @@ class _CaeWorkerFormState extends State<CaeWorkerForm> {
       );
       final List register = response['data']['data'];
       setState(() {
-        documents =
-            register.map((e) => CaeDocumentInterface.fromJson(e)).toList();
+        documents = register
+            .map((e) => CaeDocumentInterfaceWorker.fromJson(e))
+            .toList();
       });
     } on String catch (e) {
       if (mounted) {

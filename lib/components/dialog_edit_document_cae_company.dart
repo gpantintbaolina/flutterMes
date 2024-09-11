@@ -25,7 +25,6 @@ Future showDialogEditDocumentCaeCompany(BuildContext context,
   return await showDialog(
       context: context,
       builder: (context) {
-        final GlobalKey<FormState> formKey = GlobalKey<FormState>();
         // bool editStatus = workerDocument == null ? false : true;
         TextEditingController dateString =
             TextEditingController(text: document['expired_date']);

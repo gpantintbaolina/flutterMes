@@ -2,12 +2,13 @@ import 'package:card_swiper/card_swiper.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
+import 'package:flutter_application_1/components/dialog_active_document_company.dart';
 import 'package:flutter_application_1/components/dialog_associate_type_document_cae.dart';
 import 'package:flutter_application_1/components/dialog_edit_document_cae_company.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/download_file.dart';
-import 'package:flutter_application_1/interfaces_frontend/cae_document_interface.dart';
+import 'package:flutter_application_1/interfaces_frontend/cae_document_interface_company.dart';
 import 'package:flutter_application_1/interfaces_frontend/cae_personal_interface.dart';
 import 'package:flutter_application_1/interfaces_frontend/cae_type_document.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
@@ -36,9 +37,10 @@ class _CaeCompaniesDocumentsListState extends State<CaeCompaniesDocumentsList> {
   TextEditingController workplace = TextEditingController();
   TextEditingController workstation = TextEditingController();
   CaeWorker? caeWorker;
-  List<CaeDocumentInterface> documents = [];
+  List<CaeDocumentCompanyInterface> documents = [];
   List<CaeTypeDocument> caeTypeDocument = [];
   int? valueTypeDocument;
+  bool reloader = false;
   handleGetWorker() async {
     try {
       // ignore: use_build_context_synchronously
@@ -146,12 +148,14 @@ class _CaeCompaniesDocumentsListState extends State<CaeCompaniesDocumentsList> {
         context: context,
         loader: true,
         mounted: mounted,
-        urlPath: 'api/v1/prl/cae/workers/documents/${widget.id}',
+        // api/v1/prl/cae/businesses/19/documents/list
+        urlPath: 'api/v1/prl/cae/businesses/${widget.id}/documents/list',
       );
-      final List register = response['data']['data'];
+      final List register = response['data'];
       setState(() {
-        documents =
-            register.map((e) => CaeDocumentInterface.fromJson(e)).toList();
+        documents = register
+            .map((e) => CaeDocumentCompanyInterface.fromJson(e))
+            .toList();
       });
     } on String catch (e) {
       if (mounted) {
@@ -164,18 +168,10 @@ class _CaeCompaniesDocumentsListState extends State<CaeCompaniesDocumentsList> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
-      // handleGetWorker();
-      // handleGetDocuments();
+      handleGetDocuments();
       handleGetType();
-      // setState(() {
-      //   state = caeStatusWorkers
-      //       .map((e) => DropdownMenuItem(
-      //           value: e.id, child: TextSingleComponent(textContent: e.name)))
-      //       .toList();
-      // });
     });
   }
-  // api/v1/prl/cae/documents/types?paginate=100000&active=1&down_at=true&origin_id[]=1&origin_id[]=2&origin_id[]=4&business_id=19&uid=businesses
 
   @override
   Widget build(BuildContext context) {
@@ -211,7 +207,15 @@ class _CaeCompaniesDocumentsListState extends State<CaeCompaniesDocumentsList> {
                       child: ButtonElevatorComponent(
                           colorString: Theme.of(context).colorScheme.surface,
                           colorBg: Theme.of(context).colorScheme.onSurface,
-                          onPressed: () {},
+                          onPressed: () async {
+                            await showDialogActiveDocumentCompany(context,
+                                documents: documents, idCompany: widget.id);
+                            handleGetDocuments();
+                            handleGetType();
+                            setState(() {
+                              reloader = !reloader;
+                            });
+                          },
                           child: 'Activar o desactivar documento'),
                     )
                   ]
@@ -219,13 +223,12 @@ class _CaeCompaniesDocumentsListState extends State<CaeCompaniesDocumentsList> {
             codeTitle:
                 index == 1 ? 'Todos los documentos' : 'Documentos por validar',
             loader: false,
+            reload: reloader,
             urlGet: 'api/v1/prl/cae/businesses/documents/${widget.id}',
             moreFilters: index == 1
                 ? '&business_type=${widget.idType}'
                 : '&business_type=${widget.idType}&status=approval_pending',
             format: (element) {
-              print(
-                  'down2 ${element['businessDocument']['url']} ${widget.idType} ${widget.id}');
               return {
                 'gp_id': element['id'],
                 'Código': element['code'],

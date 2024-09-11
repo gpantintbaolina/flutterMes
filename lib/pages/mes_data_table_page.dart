@@ -23,6 +23,7 @@ class MesDataTablePage extends StatefulWidget {
   final bool? select;
   final bool? listAll;
   final bool? countItem;
+  final bool? reload;
   final bool? baseApp;
   final bool? showSearch;
   final bool? loader;
@@ -30,14 +31,17 @@ class MesDataTablePage extends StatefulWidget {
   final EdgeInsets? padding;
   final Function? selectHandler;
   final List<Widget>? listHeadersWidgets;
+  final int? longstring;
   const MesDataTablePage(
       {super.key,
       this.onClick,
+      this.reload,
       this.simpleFilter,
       this.listHeadersWidgets,
       this.moreFilters,
       this.loader,
       this.listAll,
+      this.longstring,
       this.select,
       this.selectHandler,
       this.showSearch,
@@ -86,6 +90,11 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
   @override
   void didUpdateWidget(covariant MesDataTablePage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.reload != oldWidget.reload) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        getList();
+      });
+    }
     if (widget.simpleFilter != oldWidget.simpleFilter) {
       // La propiedad ha cambiado, puedes realizar acciones aquí
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -242,6 +251,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                             keys: keys,
                             values: values,
                             context: context,
+                            longString: widget.longstring,
                           );
                           return Column(
                             children: [

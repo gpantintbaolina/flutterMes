@@ -10,6 +10,8 @@ final Map<String, String> modulesActives = {
   // CAE
   'workers': 'list',
   'businesses': 'list',
-  'access': 'find'
+  'access': 'find',
+  // EPIS
+  'epis_assignment': 'list',
 };
 // "gmao_assets2"

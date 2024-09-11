@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:finger_painter/finger_painter.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
