@@ -3,6 +3,7 @@ import 'package:flutter_application_1/components/checkbox_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/config/traslate.dart';
+import 'package:flutter_application_1/interfaces_frontend/colors_cards.dart';
 
 class ItemMesDataTable extends StatelessWidget {
   final bool? select;
@@ -13,11 +14,13 @@ class ItemMesDataTable extends StatelessWidget {
   final Function? countHandler;
   final Function? selectHandler;
   final Function setState;
+  final ColorsCards? bgColor;
   const ItemMesDataTable(
       {super.key,
       this.select,
       this.countItem,
       this.countHandler,
+      this.bgColor,
       this.selectHandler,
       required this.setState,
       required this.element,
@@ -26,17 +29,30 @@ class ItemMesDataTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    bgColorDynamic() {
+      if (bgColor != null && select == null) {
+        Color colorDymamic = Theme.of(context).colorScheme.primary;
+        bgColor!.colors.forEach((str, color) {
+          if (element[bgColor!.key] == str) {
+            colorDymamic = color;
+          }
+        });
+        return colorDymamic;
+      } else {
+        return select == null
+            ? Theme.of(context).colorScheme.primary
+            : element['#select'] == false
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.onSurface;
+      }
+    }
+
     return Container(
       width: MediaQuery.of(context).size.width,
       // margin: const EdgeInsets.symmetric(vertical: 0),
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
-          color: select == null
-              ? Theme.of(context).colorScheme.primary
-              : element['#select'] == false
-                  ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).colorScheme.onSurface,
-          borderRadius: BorderRadius.circular(16)),
+          color: bgColorDynamic(), borderRadius: BorderRadius.circular(16)),
       child: Column(children: [
         Wrap(
             // runAlignment: WrapAlignment.end,

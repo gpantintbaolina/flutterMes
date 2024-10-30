@@ -9,6 +9,7 @@ import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
+import 'package:flutter_application_1/hooks/download_file.dart';
 import 'package:flutter_application_1/hooks/image_to_file.dart';
 import 'package:flutter_application_1/hooks/pickup_image.dart';
 import 'package:flutter_application_1/interfaces_frontend/epis_assigment_interface.dart';
@@ -157,12 +158,22 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
       longstring: 50,
       reload: reloader,
       format: (element) {
+        print(element);
         return {
           'gp_id': element?['id'] ?? '',
           'Fecha de entrega': element['deliver'],
-          'Fecha de expiración': element?['expiration'] ?? '-',
-          'Epi': element['episepis']['name_epis'],
-          'Acciones': element['sign'] == null
+          'Fecha de expiración': element?['expiration'] ?? '',
+          'Epi': element?['episepis']?['name_epis'] ?? '',
+          'Documento': element['document'] == null
+              ? const SizedBox.shrink()
+              : ButtonElevatorComponent(
+                  onPressed: () {
+                    downloadFile(url: element['document'], context: context);
+                  },
+                  child: 'Descargar Documento',
+                  colorBg: Theme.of(context).colorScheme.surface,
+                ),
+          'Acciones': element['sign'] != null
               ? ButtonElevatorComponent(
                   child: 'Firmar Documento',
                   colorBg: Theme.of(context).colorScheme.surface,
@@ -181,7 +192,8 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
                             children: [
                               Painter(
                                 controller: painterController,
-                                backgroundColor: const Color(0xFFF0F0F0),
+                                backgroundColor:
+                                    Color.fromARGB(255, 255, 255, 255),
                                 onDrawingEnded: (bytes) async {
                                   print(
                                       '${painterController.getPoints()?.length} drawn points');
@@ -214,7 +226,7 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
                                               painterController
                                                       .getImageBytes() ??
                                                   Uint8List(0),
-                                              'signDoc.png');
+                                              'signDoc.jpg');
                                       handleUpDoc(signCurrent);
                                     },
                                     child: 'Enviar',

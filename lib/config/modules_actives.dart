@@ -13,5 +13,7 @@ final Map<String, String> modulesActives = {
   'access': 'find',
   // EPIS
   'epis_assignment': 'list',
+  // ASSETS2
+  'gmao_assets2': 'list'
 };
 // "gmao_assets2"

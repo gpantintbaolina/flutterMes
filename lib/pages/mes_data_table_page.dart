@@ -9,6 +9,7 @@ import 'package:flutter_application_1/config/traslate.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/list_flex.dart';
+import 'package:flutter_application_1/interfaces_frontend/colors_cards.dart';
 import 'package:flutter_application_1/provider/mes_data_table_tools.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:provider/provider.dart';
@@ -16,6 +17,7 @@ import 'package:provider/provider.dart';
 class MesDataTablePage extends StatefulWidget {
   final String codeTitle;
   final String urlGet;
+  final List<Widget>? widgetsAppbar;
   final String? simpleFilter;
   final Function format;
   final Function? onClick;
@@ -32,17 +34,22 @@ class MesDataTablePage extends StatefulWidget {
   final Function? selectHandler;
   final List<Widget>? listHeadersWidgets;
   final int? longstring;
+  final ColorsCards? coloring;
+  final List? updateList;
   const MesDataTablePage(
       {super.key,
       this.onClick,
+      this.widgetsAppbar,
       this.reload,
       this.simpleFilter,
+      this.coloring,
       this.listHeadersWidgets,
       this.moreFilters,
       this.loader,
       this.listAll,
       this.longstring,
       this.select,
+      this.updateList,
       this.selectHandler,
       this.showSearch,
       this.countItem,
@@ -90,9 +97,27 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
   @override
   void didUpdateWidget(covariant MesDataTablePage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.urlGet != oldWidget.urlGet) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        getList();
+      });
+    }
+
     if (widget.reload != oldWidget.reload) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         getList();
+      });
+    }
+    if (widget.updateList != oldWidget.updateList) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        setState(() {
+          listCard = [];
+        });
+        formatingData(
+            forCurrentPage: 1,
+            forLastPage: 1,
+            listRaw: widget.updateList ?? [],
+            scrolling: true);
       });
     }
     if (widget.simpleFilter != oldWidget.simpleFilter) {
@@ -111,12 +136,42 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
     return mapList;
   }
 
+  formatingData(
+      {required List listRaw,
+      required bool scrolling,
+      required int forCurrentPage,
+      required int forLastPage}) {
+    final List<Map> format = [];
+
+    if (listRaw.isEmpty) {
+      // final Map mapFormat = widget.format({});
+      // format.add(mapFormat);
+    } else {
+      final findList = returnList(objectRaw: listRaw);
+      for (var element in findList) {
+        final Map mapFormat = widget.format(element);
+        format.add(mapFormat);
+      }
+    }
+    if (mounted) {
+      setState(() {
+        listCard = scrolling == true ? [...listCard, ...format] : format;
+        currentPage = widget.listAll == null ? forCurrentPage : 1;
+        lastPage = widget.listAll == null ? forLastPage : 1;
+      });
+    }
+  }
+
   getList({
     scrolling = false,
   }) async {
     try {
+      final String filterLog =
+          widget.simpleFilter != null && widget.simpleFilter!.isNotEmpty
+              ? widget.simpleFilter ?? ''
+              : searchController.text;
       final String filters = widget.listAll == null
-          ? '${widget.urlGet}?isList=true${widget.moreFilters ?? ''}&search=${widget.simpleFilter != null && widget.simpleFilter!.isNotEmpty ? widget.simpleFilter : searchController.text}&paginate=10&page=$currentPage'
+          ? '${widget.urlGet}?isList=true${widget.moreFilters ?? ''}&search=$filterLog&paginate=10&page=$currentPage'
           : widget.urlGet;
       final response = await GetHttpClientCustom().getUrl(
         context: context,
@@ -125,28 +180,13 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
         loader: widget.loader ?? true,
         mounted: mounted,
       );
-      final listRaw =
+      final List listRaw =
           widget.listAll == null ? response['data']['data'] : response['data'];
-      final List<Map> format = [];
-
-      if (listRaw.isEmpty) {
-        // final Map mapFormat = widget.format({});
-        // format.add(mapFormat);
-      } else {
-        final findList = returnList(objectRaw: listRaw);
-        for (var element in findList) {
-          final Map mapFormat = widget.format(element);
-          format.add(mapFormat);
-        }
-      }
-      if (mounted) {
-        setState(() {
-          listCard = scrolling == true ? [...listCard, ...format] : format;
-          currentPage =
-              widget.listAll == null ? response['data']['current_page'] : 1;
-          lastPage = widget.listAll == null ? response['data']['last_page'] : 1;
-        });
-      }
+      formatingData(
+          listRaw: listRaw,
+          scrolling: scrolling,
+          forCurrentPage: response['data']?['current_page'] ?? 1,
+          forLastPage: response['data']?['last_page'] ?? 1);
       if (mounted) {
         setState(() {
           empty = listCard.isEmpty ? true : false;
@@ -173,6 +213,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
               ? BaseAppBar(
                   goBackBool: true,
                   widgets: [
+                    ...?widget.widgetsAppbar,
                     widget.showSearch == null
                         ? TextButton(
                             onPressed: () {
@@ -212,7 +253,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                               Icons.search_outlined,
                               color: Theme.of(context).colorScheme.surface,
                             ))
-                        : const SizedBox.shrink()
+                        : const SizedBox.shrink(),
                   ],
                   titleCode: widget.codeTitle)
               : null,
@@ -263,6 +304,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                                     }
                                   },
                                   child: ItemMesDataTable(
+                                      bgColor: widget.coloring,
                                       countHandler: widget.countHandler,
                                       countItem: widget.countItem,
                                       select: widget.select,

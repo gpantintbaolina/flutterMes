@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/text_button_with_icon_bool.dart';
+import 'package:flutter_application_1/interfaces_frontend/colors_cards.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 import 'package:flutter_application_1/provider/mes_data_table_tools.dart';
 import 'package:go_router/go_router.dart';
@@ -14,14 +15,16 @@ class GmaoOperationsPage extends StatefulWidget {
 
 class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
   final List<String> labels = [
+    'En proceso',
     'Todos',
-    'Por iniciar',
-    'Finalizado',
-    'En Pausa',
-    'Fin de jornada'
+    // 'En Pausa',
+    // 'Por iniciar',
+    // 'Fin de jornada'
+    // 'Finalizado',
   ];
-  String all = 'Todos';
+  String all = 'En proceso';
   String simpleFilter = '';
+  String urlGetDynamic = 'api/v1/gmao/order2/app/list';
 
   @override
   Widget build(BuildContext context) {
@@ -29,8 +32,18 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
         builder: (context2, mesDataTableTools, child) {
       return MesDataTablePage(
         codeTitle: 'Operaciones',
-        urlGet: 'api/v1/gmao/order2/list',
+        urlGet: urlGetDynamic,
         simpleFilter: simpleFilter,
+        coloring: ColorsCards(key: 'gp_state', colors: {
+          'Completada': Colors.green,
+          'En Ejecución': Colors.purple,
+          'En Pausa': Colors.purple,
+          'Fin de Jornada': Colors.purple,
+          'Anulada': Colors.redAccent,
+          'Rechazo Epis': Colors.redAccent,
+          'Por iniciar': Colors.blue,
+          'Finalizado': Colors.blueGrey,
+        }),
         onClick: (element) {
           context
               .go('/auth/module/gmao_view_technical/edit/${element['gp_id']}');
@@ -43,10 +56,9 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
               TextButtonWithIconBool(
                   label: labels[0],
                   onClick: (a) {
-                    setState(() {
-                      all = labels[0];
-                      simpleFilter = '';
-                    });
+                    setState(() {});
+                    urlGetDynamic = 'api/v1/gmao/order2/app/list';
+                    all = labels[0];
                     // handleReload(mesDataTableTools);
                   },
                   enable: all == labels[0]),
@@ -54,42 +66,12 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                   label: labels[1],
                   onClick: (a) {
                     setState(() {
+                      urlGetDynamic = 'api/v1/gmao/order2/list';
                       all = labels[1];
-                      simpleFilter = labels[1];
                     });
                     // handleReload(mesDataTableTools);
                   },
                   enable: all == labels[1]),
-              TextButtonWithIconBool(
-                  label: labels[2],
-                  onClick: (a) {
-                    setState(() {
-                      all = labels[2];
-                      simpleFilter = labels[2];
-                    });
-                    // handleReload(mesDataTableTools);
-                  },
-                  enable: all == labels[2]),
-              TextButtonWithIconBool(
-                  label: labels[3],
-                  onClick: (a) {
-                    setState(() {
-                      all = labels[3];
-                      simpleFilter = labels[3];
-                    });
-                    // handleReload(mesDataTableTools);
-                  },
-                  enable: all == labels[3]),
-              TextButtonWithIconBool(
-                  label: labels[4],
-                  onClick: (a) {
-                    setState(() {
-                      all = labels[4];
-                      simpleFilter = labels[4];
-                    });
-                    // handleReload(mesDataTableTools);
-                  },
-                  enable: all == labels[4])
             ],
           )
         ],
@@ -99,7 +81,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
             'gp_hours_estimated': element['estimated_time'] ?? '',
             'Solicitante': element['staff']?['fullname'] ?? '',
             'MSDRLS07': element['individual']['asset']['name_asset'] ?? '',
-            'gp_priority': element['priority']['name_priority'] ?? '',
+            'gp_priority': element['priority']?['name_priority'] ?? '',
             'Fecha de inicio estimada': element['start_date'] ?? '',
             'MSINPUT05': element['description_order'] ?? '',
             'Tipo de mantenimiento':

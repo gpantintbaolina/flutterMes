@@ -104,9 +104,11 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           ),
         ));
       }
-      setState(() {
-        state = listRaw;
-      });
+      if (mounted) {
+        setState(() {
+          state = listRaw;
+        });
+      }
     } on String catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
@@ -175,7 +177,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
       for (var element in replacementRaw) {
         final int replacem = replacement.indexWhere(
             (elementx) => elementx['id'] == element?["spare_part"]?['id']);
-        if (replacem > 0) {
+        if (replacem > 0 && mounted) {
           setState(() {
             replacement[replacem]['status'] = true;
           });
@@ -198,25 +200,27 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         }
       }
 
-      setState(() {
-        formRaw = response;
-        idAssetInidivual = register['individual']['id'];
-        assetIndividual.text = register['individual']['asset']['name_asset'];
-        requestPerson.text = register?['staff']?['fullname'] ?? '';
-        valuePriority = register?['priority_id'];
-        valueState = register?['status_id'];
-        level.text = register?['severity']?['name'] ?? '';
-        dateRequest.text = register?['start_date'] ?? '';
-        notes.text = register?['description_order'] ?? '';
-        pauseTime = DateTime.tryParse(register['date_pause_time']);
-        hs = register['hs'];
-        idAssetGeneral = register['individual']['asset']['id'];
-        taskss = normalize;
+      if (mounted) {
+        setState(() {
+          formRaw = response;
+          idAssetInidivual = register['individual']['id'];
+          assetIndividual.text = register['individual']['asset']['name_asset'];
+          requestPerson.text = register?['staff']?['fullname'] ?? '';
+          valuePriority = register?['priority_id'];
+          valueState = register?['status_id'];
+          level.text = register?['severity']?['name'] ?? '';
+          dateRequest.text = register?['start_date'] ?? '';
+          notes.text = register?['description_order'] ?? '';
+          pauseTime = DateTime.tryParse(register['date_pause_time']);
+          hs = register['hs'];
+          idAssetGeneral = register['individual']['asset']['id'];
+          taskss = normalize;
 
-        // valueReplacement?.addAll(listRaw);
-        // status = register?['status_id']?['name'] ?? '';
-        // assetIndividual.text = register['individual']['asset']['name_asset'];
-      });
+          // valueReplacement?.addAll(listRaw);
+          // status = register?['status_id']?['name'] ?? '';
+          // assetIndividual.text = register['individual']['asset']['name_asset'];
+        });
+      }
       await handleLocation();
       await handleTypeAsset();
     } on String catch (e) {
@@ -236,9 +240,11 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         urlPath: 'api/v1/gmao/asset2/individual/$idAssetInidivual',
       );
       final register = response['data'];
-      setState(() {
-        typeAsset.text = register;
-      });
+      if (mounted) {
+        setState(() {
+          typeAsset.text = register;
+        });
+      }
     } on String catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
@@ -276,9 +282,11 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         urlPath: 'api/v1/gmao/individual/location/$idAssetInidivual',
       );
       final register = response['data'];
-      setState(() {
-        location.text = register;
-      });
+      if (mounted) {
+        setState(() {
+          location.text = register;
+        });
+      }
     } on String catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
@@ -330,9 +338,11 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           ),
         ));
       }
-      setState(() {
-        priority = listPriorityRaw;
-      });
+      if (mounted) {
+        setState(() {
+          priority = listPriorityRaw;
+        });
+      }
     } on String catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
@@ -355,9 +365,11 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         listRaw.add(
             {'id': element['id'], 'name': element['name'], 'status': false});
       }
-      setState(() {
-        replacement = listRaw;
-      });
+      if (mounted) {
+        setState(() {
+          replacement = listRaw;
+        });
+      }
     } on String catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
@@ -619,43 +631,40 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                       context: context,
                       builder: (context) {
                         return AlertDialog(
-                          content: SizedBox(
-                            width: 300,
-                            height: 160,
-                            child: Column(
-                              children: [
-                                TextFieldComponent(
-                                  label: 'Notas',
-                                  controller: notes,
+                          content: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextFieldComponent(
+                                label: 'Notas',
+                                controller: notes,
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8.0),
+                                child: Column(
+                                  // mainAxisAlignment:
+                                  //     MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    ButtonElevatorComponent(
+                                        colorBg: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface,
+                                        colorString: Theme.of(context)
+                                            .colorScheme
+                                            .surface,
+                                        onPressed: () {
+                                          closeDialog(context);
+                                        },
+                                        child: 'Cancelar'),
+                                    ButtonElevatorComponent(
+                                        colorString: Theme.of(context)
+                                            .colorScheme
+                                            .surface,
+                                        onPressed: handleSend,
+                                        child: 'Enviar'),
+                                  ],
                                 ),
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 8.0),
-                                  child: Column(
-                                    // mainAxisAlignment:
-                                    //     MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      ButtonElevatorComponent(
-                                          colorBg: Theme.of(context)
-                                              .colorScheme
-                                              .onSurface,
-                                          colorString: Theme.of(context)
-                                              .colorScheme
-                                              .surface,
-                                          onPressed: () {
-                                            closeDialog(context);
-                                          },
-                                          child: 'Cancelar'),
-                                      ButtonElevatorComponent(
-                                          colorString: Theme.of(context)
-                                              .colorScheme
-                                              .surface,
-                                          onPressed: handleSend,
-                                          child: 'Enviar'),
-                                    ],
-                                  ),
-                                )
-                              ],
-                            ),
+                              )
+                            ],
                           ),
                         );
                       });

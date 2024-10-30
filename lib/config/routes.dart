@@ -7,6 +7,7 @@ import 'package:flutter_application_1/pages/cae_workers_list.dart';
 import 'package:flutter_application_1/pages/cae_workers_tc2.dart';
 import 'package:flutter_application_1/pages/dashboard.dart';
 import 'package:flutter_application_1/pages/epis_assigment_list.dart';
+import 'package:flutter_application_1/pages/gmao_asset2_list_page.dart';
 import 'package:flutter_application_1/pages/gmao_operations_edit.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list_request_replament.dart';
@@ -52,18 +53,18 @@ final router = GoRouter(
                 return state.uri.path;
               },
               routes: [
-                // GoRoute(
-                //     path: 'gmao_assets2',
-                //     redirect: (context, state) {
-                //       return state.uri.path;
-                //     },
-                //     routes: [
-                //       GoRoute(
-                //         path: 'list',
-                //         builder: (context, state) => pageBuilder(
-                //             context, state, const GmaoAsset2ListPage()),
-                //       ),
-                //     ]),
+                GoRoute(
+                    path: 'gmao_assets2',
+                    redirect: (context, state) {
+                      return state.uri.path;
+                    },
+                    routes: [
+                      GoRoute(
+                        path: 'list',
+                        builder: (context, state) => pageBuilder(
+                            context, state, const GmaoAsset2ListPage()),
+                      ),
+                    ]),
                 GoRoute(
                     path: 'epis_assignment',
                     redirect: (context, state) {
@@ -126,7 +127,6 @@ final router = GoRouter(
                         },
                       ),
                     ]),
-
                 GoRoute(
                     path: 'access',
                     redirect: (context, state) {

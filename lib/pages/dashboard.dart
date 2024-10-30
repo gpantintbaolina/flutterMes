@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:finger_painter/finger_painter.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
@@ -87,6 +86,7 @@ class _DashboardPageState extends State<DashboardPage> {
       for (var element in modulesRaw) {
         final spitName = element['name'].toString().split(' / ').last;
         final wordExists = globalLang[spitName];
+        print('${spitName} ${wordExists} aaa');
         if (wordExists == null) {
           modules.add(Module(name: spitName, key: element['key']));
         } else {
