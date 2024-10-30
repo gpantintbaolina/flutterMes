@@ -137,9 +137,11 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           'create_at': element['date_time']
         });
       }
-      setState(() {
-        comments = listRaw;
-      });
+      if (mounted) {
+        setState(() {
+          comments = listRaw;
+        });
+      }
     } on String catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
@@ -148,18 +150,22 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   }
 
   handleFiles(Map register) {
-    setState(() {
-      files = [];
-    });
+    if (mounted) {
+      setState(() {
+        files = [];
+      });
+    }
 
     final List filesRaw = register['file'] != null && register['file'] != ''
         ? jsonDecode(register['file'])
         : [];
 
     for (var element in filesRaw) {
-      setState(() {
-        files.add(element);
-      });
+      if (mounted) {
+        setState(() {
+          files.add(element);
+        });
+      }
     }
   }
 
@@ -378,9 +384,11 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   }
 
   updateTaskss(List<Map<dynamic, dynamic>> newtaskss) {
-    setState(() {
-      taskss = newtaskss;
-    });
+    if (mounted) {
+      setState(() {
+        taskss = newtaskss;
+      });
+    }
   }
 
   List<Widget> tasks() {
