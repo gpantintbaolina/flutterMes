@@ -46,7 +46,6 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
             urlPath:
                 'api/v1/personal/epis/assignment/${currentEpisAssigmentID}',
             jsonData: formData);
-        print('qlqllqlq $res');
       }
       if (mounted) {
         closeDialog(context);
@@ -158,7 +157,6 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
       longstring: 50,
       reload: reloader,
       format: (element) {
-        print(element);
         return {
           'gp_id': element?['id'] ?? '',
           'Fecha de entrega': element['deliver'],
@@ -195,8 +193,6 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
                                 backgroundColor:
                                     Color.fromARGB(255, 255, 255, 255),
                                 onDrawingEnded: (bytes) async {
-                                  print(
-                                      '${painterController.getPoints()?.length} drawn points');
                                   setState(() {});
                                 },
                                 size: const Size(double.infinity, 250),

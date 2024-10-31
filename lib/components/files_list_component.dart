@@ -6,6 +6,7 @@ import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/config/domain.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
+import 'package:flutter_application_1/hooks/download_file.dart';
 import 'package:flutter_application_1/hooks/reduce_string.dart';
 // import 'package:flutter_application_1/hooks/reduce_string.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
@@ -63,19 +64,7 @@ class _FilesListDocumentsState extends State<FilesListDocuments> {
               children: [
                 ElevatedButton(
                     onPressed: () async {
-                      FileDownloader.downloadFile(
-                        url:
-                            'https://${user.justTenant}.tenant.$domainDefine${element['url']}',
-                        onDownloadCompleted: (path) {
-                          closeDialog(context);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                              snackBarFinalSuccessful('Descarga realizada'));
-                        },
-                        onDownloadError: (path) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                              snackBarFinalError('Error al descargar'));
-                        },
-                      );
+                      downloadFile(url: element['url'], context: context);
                     },
                     child: const Icon(Icons.download)),
               ],

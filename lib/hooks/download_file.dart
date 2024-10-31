@@ -10,7 +10,11 @@ downloadFile({required url, required context}) {
   print('DOWNLOAD https://${user.justTenant}.tenant.$domainDefine$url');
   return FileDownloader.downloadFile(
     url: 'https://${user.justTenant}.tenant.$domainDefine$url',
+    onProgress: (fileName, progress) {
+      print('aaaaa');
+    },
     onDownloadCompleted: (path) {
+      print('qlqlq');
       ScaffoldMessenger.of(context)
           .showSnackBar(snackBarFinalSuccessful('Descarga realizada'));
     },

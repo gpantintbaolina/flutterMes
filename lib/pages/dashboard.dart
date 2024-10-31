@@ -86,7 +86,6 @@ class _DashboardPageState extends State<DashboardPage> {
       for (var element in modulesRaw) {
         final spitName = element['name'].toString().split(' / ').last;
         final wordExists = globalLang[spitName];
-        print('${spitName} ${wordExists} aaa');
         if (wordExists == null) {
           modules.add(Module(name: spitName, key: element['key']));
         } else {

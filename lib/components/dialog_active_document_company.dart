@@ -25,7 +25,6 @@ Future showDialogActiveDocumentCompany(BuildContext context,
           setState(() {
             currentsDocuments[i] = element;
           });
-          // print(a);
         },
         textContent: element.description,
       ));

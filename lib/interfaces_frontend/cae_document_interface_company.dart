@@ -11,7 +11,6 @@ class CaeDocumentCompanyInterface {
   });
 
   factory CaeDocumentCompanyInterface.fromJson(Map<String, dynamic> json) {
-    print('aaactive ${json['active']}');
     return CaeDocumentCompanyInterface(
       id: json['id'],
       description: json['description'],
