@@ -41,30 +41,28 @@ class _GmaoAsset2ListPageState extends State<GmaoAsset2ListPage> {
     }
   }
 
+  handleQrAsset(Barcode scanData) async {
+    try {
+      final isThereAsset = await getAssetByQr(scanData.code);
+      if (mounted && isThereAsset?['data']?['id'] != null) {
+        setState(() {
+          justListThis = [isThereAsset['data']];
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(
+            'Este activo cuenta con un código QR Invalido, Revise o intente nuevamente.'));
+      }
+    }
+  }
+
   void _onQRViewCreated(QRViewController qr, BuildContext context) {
     controller = qr;
     qr.scannedDataStream.listen((scanData) async {
-      try {
-        final isThereAsset = await getAssetByQr(scanData.code);
-        if (mounted && isThereAsset?['data']?['id'] != null) {
-          setState(() {
-            justListThis = [isThereAsset['data']];
-          });
-        }
-        pauseQR();
-        // await Future.delayed(const Duration(seconds: 1), () {
-        //   closeDialog(context);
-        // });
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(
-              'Este activo cuenta con un código QR Invalido, Revise o intente nuevamente.'));
-        }
-        pauseQR();
-        // await Future.delayed(const Duration(seconds: 1), () {
-        //   closeDialog(context);
-        // });
-      }
+      handleQrAsset(scanData);
+      pauseQR();
+      closeDialog(context);
     });
   }
 
