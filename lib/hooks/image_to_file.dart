@@ -6,6 +6,16 @@ import 'dart:ui' as ui;
 
 import 'package:path_provider/path_provider.dart';
 
+Future<File> uint8ListToFileUse(Uint8List uint8list, String fileName) async {
+  // Obtener el directorio temporal
+  final directory = await getTemporaryDirectory();
+  // Crear el archivo
+  final file = File('${directory.path}/$fileName');
+  // Escribir los bytes en el archivo
+  await file.writeAsBytes(uint8list);
+  return file;
+}
+
 Future<Uint8List> imageToUint8List(ImageProvider imageProvider) async {
   // Completer para obtener el objeto ui.Image
   final Completer<ui.Image> completer = Completer<ui.Image>();

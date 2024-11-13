@@ -199,9 +199,13 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         for (var element in register?['tasks']) {
           normalize.add({
             'gp_id': element['id'],
+            '#type_id': element['maintenance_task_type']['id'],
             'Tipo': element['maintenance_task_type']['name'],
             'Tarea': element['description_task'],
             '#select': element['#select'] ?? false,
+            'Procedemientos': element['task_procedures'].map((el) {
+              return el['procedure']['description'];
+            })
           });
         }
       }
@@ -406,7 +410,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
               rowRaw: listFlex(
                   keys: element.keys.toList(),
                   values: element.values.toList(),
-                  longString: 25,
+                  longString: 100,
                   context: context)),
         ));
       }
@@ -604,82 +608,98 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                       colorString: Theme.of(context).colorScheme.surface,
                     )
                   : const SizedBox.shrink(),
-              ButtonElevatorComponent(
-                onPressed: () async {
-                  handleSend() async {
-                    final DateTime currentTime = DateTime.timestamp();
-                    final difference =
-                        currentTime.difference(pauseTime!).inSeconds;
-                    try {
-                      // ignore: use_build_context_synchronously
-                      await GetHttpClientCustom().putUrl(
-                          context: context,
-                          // loader: false,
-                          urlPath: 'api/v1/gmao/order2/${widget.id}',
-                          jsonData: {
-                            'date_pause_time': currentTime.toString(),
-                            'date_end_time': currentTime.toString(),
-                            'status_id': 4,
-                            'comments': notes.text,
-                            'hs': difference.toString()
-                          });
-                      if (mounted) {
-                        closeDialog(context);
-                      }
-                      await handleRegister();
-                    } on String catch (e) {
-                      if (mounted) {
-                        ScaffoldMessenger.of(context)
-                            .showSnackBar(snackBarFinalError(e));
-                      }
-                    }
-                  }
-
-                  showDialog(
-                      context: context,
-                      builder: (context) {
-                        return AlertDialog(
-                          content: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              TextFieldComponent(
-                                label: 'Notas',
-                                controller: notes,
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.only(top: 8.0),
-                                child: Column(
-                                  // mainAxisAlignment:
-                                  //     MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    ButtonElevatorComponent(
-                                        colorBg: Theme.of(context)
-                                            .colorScheme
-                                            .onSurface,
-                                        colorString: Theme.of(context)
-                                            .colorScheme
-                                            .surface,
-                                        onPressed: () {
-                                          closeDialog(context);
-                                        },
-                                        child: 'Cancelar'),
-                                    ButtonElevatorComponent(
-                                        colorString: Theme.of(context)
-                                            .colorScheme
-                                            .surface,
-                                        onPressed: handleSend,
-                                        child: 'Enviar'),
-                                  ],
-                                ),
-                              )
-                            ],
-                          ),
+              valueState == 14
+                  ? const SizedBox.shrink()
+                  : ButtonElevatorComponent(
+                      onPressed: () async {
+                        final mandatoryTaskDone = taskss.where(
+                          (element) {
+                            return element['#type_id'] == 1 &&
+                                element['#select'] == false;
+                          },
                         );
-                      });
-                },
-                colorString: Theme.of(context).colorScheme.surface,
-                child: 'Finalizado',
-              ),
+                        // print(.isEmpty);
+                        if (mandatoryTaskDone.isNotEmpty) {
+                          snackBarFinalErrorFull(
+                              context: context,
+                              e: 'Todas las tareas Obligatorias deben realizarse y ser marcadas');
+                        } else {
+                          handleSend() async {
+                            final DateTime currentTime = DateTime.timestamp();
+                            final difference =
+                                currentTime.difference(pauseTime!).inSeconds;
+                            try {
+                              // ignore: use_build_context_synchronously
+                              await GetHttpClientCustom().putUrl(
+                                  context: context,
+                                  // loader: false,
+                                  urlPath: 'api/v1/gmao/order2/${widget.id}',
+                                  jsonData: {
+                                    'date_pause_time': currentTime.toString(),
+                                    'date_end_time': currentTime.toString(),
+                                    'status_id': 4,
+                                    'comments': notes.text,
+                                    'hs': difference.toString()
+                                  });
+                              if (mounted) {
+                                closeDialog(context);
+                              }
+                              await handleRegister();
+                            } on String catch (e) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context)
+                                    .showSnackBar(snackBarFinalError(e));
+                              }
+                            }
+                          }
+
+                          showDialog(
+                              context: context,
+                              builder: (context) {
+                                return AlertDialog(
+                                  content: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      TextFieldComponent(
+                                        label: 'Notas',
+                                        controller: notes,
+                                      ),
+                                      Padding(
+                                        padding:
+                                            const EdgeInsets.only(top: 8.0),
+                                        child: Column(
+                                          // mainAxisAlignment:
+                                          //     MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            ButtonElevatorComponent(
+                                                colorBg: Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurface,
+                                                colorString: Theme.of(context)
+                                                    .colorScheme
+                                                    .surface,
+                                                onPressed: () {
+                                                  closeDialog(context);
+                                                },
+                                                child: 'Cancelar'),
+                                            ButtonElevatorComponent(
+                                                colorString: Theme.of(context)
+                                                    .colorScheme
+                                                    .surface,
+                                                onPressed: handleSend,
+                                                child: 'Enviar'),
+                                          ],
+                                        ),
+                                      )
+                                    ],
+                                  ),
+                                );
+                              });
+                        }
+                      },
+                      colorString: Theme.of(context).colorScheme.surface,
+                      child: 'Finalizado',
+                    ),
             ],
           );
       }
@@ -836,40 +856,43 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                   label: 'Solicitar Recambios',
                   onChanged: (a) {},
                 ),
-                TextButtonWithIcon(
-                  label: 'Solicitudes de recambio',
-                  icon: Icons.request_page,
-                  onClick: () async {
-                    try {
-                      // ignore: use_build_context_synchronously
-                      final response = await GetHttpClientCustom().getUrl(
-                        context: context,
-                        mounted: mounted,
-                        urlPath: 'api/v1/gmao/spDemand/order/${widget.id}',
-                      );
-                      final register = response['data'];
-                      // setState(() {
-                      //   location.text = register;
-                      // });
-                      if (register.isEmpty) {
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                              snackBarFinalError(
-                                  'Esta operación no cuenta con solicitudes de recambio'));
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16.0),
+                  child: TextButtonWithIcon(
+                    label: 'Solicitudes de recambio',
+                    icon: Icons.request_page,
+                    onClick: () async {
+                      try {
+                        // ignore: use_build_context_synchronously
+                        final response = await GetHttpClientCustom().getUrl(
+                          context: context,
+                          mounted: mounted,
+                          urlPath: 'api/v1/gmao/spDemand/order/${widget.id}',
+                        );
+                        final register = response['data'];
+                        // setState(() {
+                        //   location.text = register;
+                        // });
+                        if (register.isEmpty) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                snackBarFinalError(
+                                    'Esta operación no cuenta con solicitudes de recambio'));
+                          }
+                        } else {
+                          if (mounted) {
+                            context.go(
+                                '/auth/module/gmao_view_technical/list/request/replacements/${widget.id}');
+                          }
                         }
-                      } else {
+                      } on String catch (e) {
                         if (mounted) {
-                          context.go(
-                              '/auth/module/gmao_view_technical/list/request/replacements/${widget.id}');
+                          ScaffoldMessenger.of(context)
+                              .showSnackBar(snackBarFinalError(e));
                         }
                       }
-                    } on String catch (e) {
-                      if (mounted) {
-                        ScaffoldMessenger.of(context)
-                            .showSnackBar(snackBarFinalError(e));
-                      }
-                    }
-                  },
+                    },
+                  ),
                 ),
               ],
             ),
@@ -883,14 +906,47 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
             : Container(
                 padding: const EdgeInsets.all(16),
                 width: MediaQuery.of(context).size.width,
-                height: valueState == 11 ? 80 : 200,
+                // height: valueState == 11 ? 100 : 250,
                 decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.onSecondary),
                 child: SingleChildScrollView(
                   child: Column(
                     children: [
+                      valueState == 14
+                          ? const SizedBox.shrink()
+                          : ButtonElevatorComponent(
+                              onPressed: () async {
+                                final DateTime currentTime =
+                                    DateTime.timestamp();
+                                try {
+                                  // ignore: use_build_context_synchronously
+                                  await GetHttpClientCustom().putUrl(
+                                      context: context,
+                                      urlPath:
+                                          'api/v1/gmao/order2/${widget.id}',
+                                      jsonData: {
+                                        'date_pause_time':
+                                            currentTime.toString(),
+                                        'status_id': 14,
+                                        'hs': hs ?? '0',
+                                      });
+                                  if (mounted) {
+                                    returnBack(context);
+                                  }
+                                } on String catch (e) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context)
+                                        .showSnackBar(snackBarFinalError(e));
+                                  }
+                                }
+                              },
+                              child: 'Pendiente por falta de recambios',
+                              colorBg: Theme.of(context).colorScheme.onSurface,
+                              colorString:
+                                  Theme.of(context).colorScheme.surface,
+                            ),
                       handleFixedBtnWidget() ?? const SizedBox.shrink(),
-                      valueState != 11
+                      valueState != 11 && valueState != 14
                           ? Container(
                               margin: const EdgeInsets.only(top: 16),
                               width: MediaQuery.of(context).size.width,

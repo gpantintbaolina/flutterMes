@@ -9,13 +9,13 @@ import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
-import 'package:flutter_application_1/hooks/download_file.dart';
 import 'package:flutter_application_1/hooks/image_to_file.dart';
 import 'package:flutter_application_1/hooks/pickup_image.dart';
 import 'package:flutter_application_1/interfaces_frontend/epis_assigment_interface.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
-import 'dart:ui' as ui;
+import 'package:path_provider/path_provider.dart';
+import 'package:image/image.dart' as img;
 
 class EpisAssigmentListPage extends StatefulWidget {
   const EpisAssigmentListPage({super.key});
@@ -29,6 +29,7 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
   late PainterController painterController;
   bool reloader = true;
   late int currentEpisAssigmentID;
+  File? fileToSend;
   List<EpisAssigmentInterface> episAssigment = [];
   int? companySelected;
   late File doc;
@@ -37,14 +38,25 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
   Map? futureTc2Map;
   TextEditingController docText = TextEditingController();
 
+  convertToJpg(File inputFile, String outputPath) {
+    // Leer la imagen desde el archivo
+    final image = img.decodeImage(inputFile.readAsBytesSync());
+
+    // Convertir la imagen a formato JPG
+    final jpg = img.encodeJpg(image!);
+
+    // Guardar la imagen JPG en el archivo de salida
+    return File(outputPath).writeAsBytesSync(jpg);
+  }
+
   handleUpDoc(File file) async {
     try {
       final formData = FormData.fromMap({'sign': await addOneFile(file: file)});
       if (mounted) {
-        final res = await GetHttpClientCustom().postDio(
+        await GetHttpClientCustom().postDio(
             context: context,
             urlPath:
-                'api/v1/personal/epis/assignment/${currentEpisAssigmentID}',
+                'api/v1/personal/epis/assignment/sign/$currentEpisAssigmentID',
             jsonData: formData);
       }
       if (mounted) {
@@ -124,13 +136,7 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
   void initState() {
     // TODO: implement initState
     super.initState();
-    painterController = PainterController()
-      ..setStrokeColor(Colors.black)
-      ..setMinStrokeWidth(3)
-      ..setMaxStrokeWidth(15)
-      ..setBlurSigma(0.0)
-      ..setPenType(PenType.paintbrush2)
-      ..setBlendMode(ui.BlendMode.srcOver);
+    painterController = PainterController();
     // WidgetsBinding.instance.addPostFrameCallback((_) {
     //   httpEpisAssigments();
     // });
@@ -161,80 +167,74 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
           'gp_id': element?['id'] ?? '',
           'Fecha de entrega': element['deliver'],
           'Fecha de expiración': element?['expiration'] ?? '',
-          'Epi': element?['episepis']?['name_epis'] ?? '',
-          'Documento': element['document'] == null
-              ? const SizedBox.shrink()
-              : ButtonElevatorComponent(
-                  onPressed: () {
-                    downloadFile(url: element['document'], context: context);
-                  },
-                  child: 'Descargar Documento',
-                  colorBg: Theme.of(context).colorScheme.surface,
-                ),
-          'Acciones': element['sign'] != null
-              ? ButtonElevatorComponent(
-                  child: 'Firmar Documento',
-                  colorBg: Theme.of(context).colorScheme.surface,
-                  onPressed: () {
-                    setState(() {
-                      currentEpisAssigmentID = element['id'];
-                    });
-                    showDialogComponent(context,
-                        title: const TitleComponent(
-                          textContent: 'Firma de epis',
-                          size: 16,
+          'Epi': element?['episepis']?['alt_name'] ?? '',
+          // 'Documento': element['document'] == null
+          //     ? const SizedBox.shrink()
+          //     : ButtonElevatorComponent(
+          //         onPressed: () {
+          //           downloadFile(url: element['document'], context: context);
+          //         },
+          //         child: 'Descargar Documento',
+          //         colorBg: Theme.of(context).colorScheme.surface,
+          //       ),
+          'Acciones': ButtonElevatorComponent(
+            child: 'Firmar Documento',
+            colorBg: Theme.of(context).colorScheme.surface,
+            onPressed: () {
+              setState(() {
+                currentEpisAssigmentID = element['id'];
+              });
+              showDialogComponent(context,
+                  title: const TitleComponent(
+                    textContent: 'Firma de epis',
+                    size: 16,
+                  ),
+                  content: Column(
+
+                      // crossAxisAlignment: CrossAxisAlignment.center,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Painter(
+                          controller: painterController,
+                          backgroundColor: Colors.red,
+                          onDrawingEnded: (bytes) async {
+                            setState(() {});
+                          },
+                          size: const Size(double.infinity, 250),
+                          // child: Image.asset('assets/map.png', fit: BoxFit.cover),
                         ),
-                        content: Column(
-                            // crossAxisAlignment: CrossAxisAlignment.center,
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Painter(
-                                controller: painterController,
-                                backgroundColor:
-                                    Color.fromARGB(255, 255, 255, 255),
-                                onDrawingEnded: (bytes) async {
-                                  setState(() {});
-                                },
-                                size: const Size(double.infinity, 250),
-                                // child: Image.asset('assets/map.png', fit: BoxFit.cover),
-                              ),
-                              Column(
-                                children: [
-                                  ButtonElevatorComponent(
-                                    onPressed: () {
-                                      setState(() {
-                                        image = null;
-                                        painterController.clearContent();
-                                      });
-                                    },
-                                    child: 'Reiniciar firma',
-                                    colorBg:
-                                        Theme.of(context).colorScheme.onSurface,
-                                    colorString:
-                                        Theme.of(context).colorScheme.surface,
-                                  ),
-                                  ButtonElevatorComponent(
-                                    onPressed: () async {
-                                      // File
-                                      // handleUpDoc();
-                                      final File signCurrent =
-                                          await uint8ListToFile(
-                                              painterController
-                                                      .getImageBytes() ??
-                                                  Uint8List(0),
-                                              'signDoc.jpg');
-                                      handleUpDoc(signCurrent);
-                                    },
-                                    child: 'Enviar',
-                                    colorString:
-                                        Theme.of(context).colorScheme.surface,
-                                  ),
-                                ],
-                              )
-                            ]));
-                  },
-                )
-              : const SizedBox.shrink(),
+                        Column(
+                          children: [
+                            ButtonElevatorComponent(
+                              onPressed: () {
+                                setState(() {
+                                  image = null;
+                                  painterController.clearContent();
+                                });
+                              },
+                              child: 'Reiniciar firma',
+                              colorBg: Theme.of(context).colorScheme.onSurface,
+                              colorString:
+                                  Theme.of(context).colorScheme.surface,
+                            ),
+                            ButtonElevatorComponent(
+                              onPressed: () async {
+                                final File signCurrent = await uint8ListToFile(
+                                    painterController.getImageBytes() ??
+                                        Uint8List(12),
+                                    'signDoc.png');
+                                handleUpDoc(signCurrent);
+                              },
+                              child: 'Enviar',
+                              colorString:
+                                  Theme.of(context).colorScheme.surface,
+                            ),
+                          ],
+                        )
+                      ]));
+            },
+          )
+
           // 'gp_type': element?['type']?['name_maintenancetype'] ?? '',
           // 'gp_state': element?['status']?['name_status'] ?? '',
           // 'MSDRLS07': element?['individual']?['asset']?['name_asset'] ?? '',
