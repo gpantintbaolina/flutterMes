@@ -15,6 +15,7 @@ import 'package:flutter_application_1/components/text_button_with_icon.dart';
 import 'package:flutter_application_1/components/text_button_with_icon_children.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
+import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/dialog_loader.dart';
@@ -203,9 +204,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
             'Tipo': element['maintenance_task_type']['name'],
             'Tarea': element['description_task'],
             '#select': element['#select'] ?? false,
-            'Procedemientos': element['task_procedures'].map((el) {
-              return el['procedure']['description'];
-            })
+            '#Procedimientos': element['task_procedures']
           });
         }
       }
@@ -399,6 +398,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     List<Widget> tasksToDo = [];
     if (taskss.isNotEmpty) {
       for (var element in taskss) {
+        print('elementelement $element');
         tasksToDo.add(Padding(
           padding: const EdgeInsets.all(8.0),
           child: ItemMesDataTable(
@@ -407,11 +407,31 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
               listCard: taskss,
               select: true,
               selectHandler: (List<Map<dynamic, dynamic>> a) {},
-              rowRaw: listFlex(
-                  keys: element.keys.toList(),
-                  values: element.values.toList(),
-                  longString: 100,
-                  context: context)),
+              rowRaw: [
+                ...listFlex(
+                    keys: element.keys.toList(),
+                    values: element.values.toList(),
+                    longString: 100,
+                    context: context),
+                Flex(
+                  direction: Axis.vertical,
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TitleComponent(
+                      size: 16,
+                      textContent: 'Procedimientos:',
+                      colorString: Theme.of(context).colorScheme.surface,
+                    ),
+                    ...element['#Procedimientos'].map((el) {
+                      return TextSingleComponent(
+                          colorString:
+                              Theme.of(context).colorScheme.onSecondary,
+                          textContent: '- ${el['procedure']['description']}');
+                    }).toList()
+                  ],
+                )
+              ]),
         ));
       }
     }
