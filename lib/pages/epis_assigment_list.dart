@@ -14,7 +14,6 @@ import 'package:flutter_application_1/hooks/pickup_image.dart';
 import 'package:flutter_application_1/interfaces_frontend/epis_assigment_interface.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:image/image.dart' as img;
 
 class EpisAssigmentListPage extends StatefulWidget {
