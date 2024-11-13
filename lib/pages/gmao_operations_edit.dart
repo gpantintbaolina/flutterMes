@@ -741,11 +741,11 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
             child: TextFieldComponent(
                 enabled: false, controller: location, label: 'gp_location'),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: TextFieldComponent(
-                enabled: false, controller: typeAsset, label: 'MSDRLS12'),
-          ),
+          // Padding(
+          //   padding: const EdgeInsets.symmetric(vertical: 6),
+          //   child: TextFieldComponent(
+          //       enabled: false, controller: typeAsset, label: 'MSDRLS12'),
+          // ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Flex(

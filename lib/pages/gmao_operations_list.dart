@@ -34,6 +34,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
         codeTitle: 'Operaciones',
         urlGet: urlGetDynamic,
         simpleFilter: simpleFilter,
+        longstring: 50,
         coloring: ColorsCards(key: 'gp_state', colors: {
           'Completada': Colors.green,
           'En Ejecución': Colors.purple,

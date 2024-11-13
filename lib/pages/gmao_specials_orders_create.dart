@@ -243,6 +243,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
       }
       setState(() {
         type = listRaw;
+        valueType = 8;
       });
     } on String catch (e) {
       if (mounted) {
@@ -749,6 +750,80 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
         //     },
         //   ),
         // ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            TextSingleComponent(textContent: 'Buscar activo por:'),
+            Row(
+              children: [
+                TextButton(
+                    child: const Icon(Icons.qr_code),
+                    onPressed: () {
+                      showDialogComponent(context,
+                          content: SizedBox(
+                            width: 300,
+                            height: 300,
+                            child: QRView(
+                              key: qrKey,
+                              onQRViewCreated: (QRViewController qr) {
+                                _onQRViewCreated(qr, context);
+                              },
+                            ),
+                          ));
+                    }),
+                TextButton(
+                    child: const Icon(Icons.search),
+                    onPressed: () {
+                      showDialogComponent(context,
+                          title:
+                              const TextSingleComponent(textContent: 'Buscar'),
+                          content: SizedBox(
+                              width: 300,
+                              height: 100,
+                              child: Column(
+                                children: [
+                                  Autocomplete(
+                                    // fieldViewBuilder: (context,
+                                    //     textEditingController,
+                                    //     focusNode,
+                                    //     onFieldSubmitted) {
+                                    //   return const TextFieldComponent(
+                                    //       label: 'MSGNRL09');
+                                    // },
+                                    displayStringForOption: (option) {
+                                      return option.$2['codeCompany'] +
+                                          '-' +
+                                          option.$2['asset']['name_asset'];
+                                    },
+                                    optionsBuilder: (textEditingValue) {
+                                      // element['codeCompany'] + '-' + element['asset']['name_asset']
+                                      return assetsAll.where(
+                                        (element) {
+                                          return (element['codeCompany'] +
+                                                  '-' +
+                                                  element['asset']
+                                                      ['name_asset'])
+                                              .toString()
+                                              .contains(textEditingValue.text);
+                                        },
+                                      ).indexed;
+                                    },
+                                    onSelected: (a) {
+                                      setState(() {
+                                        valueAssets = a.$2['id'];
+                                      });
+                                      handleLocation();
+                                      handleTypeAsset();
+                                      closeDialog(context);
+                                    },
+                                  )
+                                ],
+                              )));
+                    }),
+              ],
+            )
+          ],
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Flex(direction: Axis.horizontal, children: [
@@ -767,68 +842,6 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
                 },
               ),
             ),
-            TextButton(
-                child: const Icon(Icons.qr_code),
-                onPressed: () {
-                  showDialogComponent(context,
-                      content: SizedBox(
-                        width: 300,
-                        height: 300,
-                        child: QRView(
-                          key: qrKey,
-                          onQRViewCreated: (QRViewController qr) {
-                            _onQRViewCreated(qr, context);
-                          },
-                        ),
-                      ));
-                }),
-            TextButton(
-                child: const Icon(Icons.search),
-                onPressed: () {
-                  showDialogComponent(context,
-                      title: const TextSingleComponent(textContent: 'Buscar'),
-                      content: SizedBox(
-                          width: 300,
-                          height: 100,
-                          child: Column(
-                            children: [
-                              Autocomplete(
-                                // fieldViewBuilder: (context,
-                                //     textEditingController,
-                                //     focusNode,
-                                //     onFieldSubmitted) {
-                                //   return const TextFieldComponent(
-                                //       label: 'MSGNRL09');
-                                // },
-                                displayStringForOption: (option) {
-                                  return option.$2['codeCompany'] +
-                                      '-' +
-                                      option.$2['asset']['name_asset'];
-                                },
-                                optionsBuilder: (textEditingValue) {
-                                  // element['codeCompany'] + '-' + element['asset']['name_asset']
-                                  return assetsAll.where(
-                                    (element) {
-                                      return (element['codeCompany'] +
-                                              '-' +
-                                              element['asset']['name_asset'])
-                                          .toString()
-                                          .contains(textEditingValue.text);
-                                    },
-                                  ).indexed;
-                                },
-                                onSelected: (a) {
-                                  setState(() {
-                                    valueAssets = a.$2['id'];
-                                  });
-                                  handleLocation();
-                                  handleTypeAsset();
-                                  closeDialog(context);
-                                },
-                              )
-                            ],
-                          )));
-                }),
           ]),
         ),
         Padding(
@@ -836,11 +849,11 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
           child: TextFieldComponent(
               enabled: false, controller: location, label: 'gp_location'),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: TextFieldComponent(
-              enabled: false, controller: typeAsset, label: 'MSDRLS12'),
-        ),
+        // Padding(
+        //   padding: const EdgeInsets.symmetric(vertical: 6),
+        //   child: TextFieldComponent(
+        //       enabled: false, controller: typeAsset, label: 'MSDRLS12'),
+        // ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: SelectComponent(
@@ -913,7 +926,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
         ),
       ],
       goBack: true,
-      codeTitle: 'Operaciones Especiales',
+      codeTitle: 'Crear Correctiva',
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: Container(
         padding: const EdgeInsets.all(16),

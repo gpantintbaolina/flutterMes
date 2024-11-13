@@ -114,7 +114,7 @@ class _LoginPageState extends State<LoginPage> {
                         'https://i.ibb.co/tDB6Xbz/assets-e-version-original-fondo-transparente.png'),
                   ),
                   TextFieldComponent(
-                    label: 'gp_email',
+                    label: 'Correo o Usuario',
                     controller: email,
                   ),
                   Padding(
@@ -122,7 +122,9 @@ class _LoginPageState extends State<LoginPage> {
                     child: TextFieldComponent(
                       label: 'MSINPUT02',
                       putBorder: true,
+                      obscureText: true,
                       controller: password,
+                      maxLines: 1,
                     ),
                   ),
                   Padding(

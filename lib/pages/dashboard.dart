@@ -166,7 +166,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       : Center(
                           child: Image.network(
                             'https://api.admin.app.getassets-e.com/api/v1/company/${user.justTenant}/logo.png',
-                            scale: 5,
+                            scale: 1,
                             errorBuilder: (context, error, stackTrace) =>
                                 const SizedBox.shrink(),
                           ),
