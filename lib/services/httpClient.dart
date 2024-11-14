@@ -113,6 +113,42 @@ class GetHttpClientCustom {
     }
   }
 
+  postDioUint8List(
+      {required BuildContext context,
+      required urlPath,
+      loader = true,
+      required dataBytes}) async {
+    final tokenUser =
+        Provider.of<SharedPreferencesProvider>(context, listen: false)
+            .tokenUser;
+    final tenant =
+        Provider.of<SharedPreferencesProvider>(context, listen: false).tenant;
+
+    dio.options.contentType = 'application/octet-stream';
+    dio.options.headers = {
+      'authorization': 'Bearer $tokenUser',
+    };
+
+    if (loader == true) {
+      showLoaderComponent(context);
+    }
+
+    try {
+      final Response a = await dio.post(tenant + urlPath, data: dataBytes);
+      if (loader == true) {
+        // ignore: use_build_context_synchronously
+        closeDialog(context);
+      }
+      return a;
+    } on DioException {
+      if (loader == true) {
+        // ignore: use_build_context_synchronously
+        closeDialog(context);
+      }
+      rethrow;
+    }
+  }
+
   putDio(
       {required BuildContext context,
       required urlPath,

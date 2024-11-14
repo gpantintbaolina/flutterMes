@@ -1,9 +1,12 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:dio/dio.dart';
 import 'package:finger_painter/finger_painter.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
@@ -33,9 +36,11 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
   int? companySelected;
   late File doc;
   int futureTc2 = 0;
+  Uint8List painting01 = Uint8List(0);
   Map? currentTc2Map;
   Map? futureTc2Map;
   TextEditingController docText = TextEditingController();
+  GlobalKey keyPaint = GlobalKey();
 
   convertToJpg(File inputFile, String outputPath) {
     // Leer la imagen desde el archivo
@@ -48,9 +53,15 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
     return File(outputPath).writeAsBytesSync(jpg);
   }
 
-  handleUpDoc(File file) async {
+  handleUpDoc() async {
     try {
-      final formData = FormData.fromMap({'sign': await addOneFile(file: file)});
+      // final formData = FormData.fromMap({'sign': await addOneFile(file: file)});
+      final formData = FormData.fromMap({
+        'sign': MultipartFile.fromBytes(
+          painting01,
+          filename: 'miarchivo.bin',
+        )
+      });
       if (mounted) {
         await GetHttpClientCustom().postDio(
             context: context,
@@ -193,14 +204,17 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
                       // crossAxisAlignment: CrossAxisAlignment.center,
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Painter(
-                          controller: painterController,
-                          backgroundColor: Colors.red,
-                          onDrawingEnded: (bytes) async {
-                            setState(() {});
-                          },
-                          size: const Size(double.infinity, 250),
-                          // child: Image.asset('assets/map.png', fit: BoxFit.cover),
+                        RepaintBoundary(
+                          key: keyPaint,
+                          child: Painter(
+                            controller: painterController,
+                            backgroundColor: Colors.white,
+                            onDrawingEnded: (bytes) async {
+                              setState(() {});
+                            },
+                            size: const Size(double.infinity, 250),
+                            // child: Image.asset('assets/map.png', fit: BoxFit.cover),
+                          ),
                         ),
                         Column(
                           children: [
@@ -218,11 +232,18 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
                             ),
                             ButtonElevatorComponent(
                               onPressed: () async {
-                                final File signCurrent = await uint8ListToFile(
-                                    painterController.getImageBytes() ??
-                                        Uint8List(12),
-                                    'signDoc.png');
-                                handleUpDoc(signCurrent);
+                                RenderRepaintBoundary boundary =
+                                    keyPaint.currentContext!.findRenderObject()
+                                        as RenderRepaintBoundary;
+                                var image = await boundary.toImage(
+                                    pixelRatio:
+                                        3.0); // Ajusta el pixelRatio según sea necesario
+                                var byteData = await image.toByteData(
+                                    format: ImageByteFormat.png);
+                                setState(() {
+                                  painting01 = byteData!.buffer.asUint8List();
+                                });
+                                handleUpDoc();
                               },
                               child: 'Enviar',
                               colorString:
