@@ -128,6 +128,20 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
   handleSendForm() async {
     try {
       // ignore: use_build_context_synchronously
+      print({
+        'priority_id': valuePriority,
+        'severity_level_id': serveryValue,
+        'individual_asset_id': valueAssets,
+        'speciality_id': valueSpecials,
+        'self_staff': 0,
+        'estimated_time': valueJobTime,
+        'start_date': dateRequest.text,
+        'maintenance_type_id': valueType,
+        'type_assigned': assigmentCurrent == assigment[0] ? 0 : 2,
+        'status_id': valueState,
+        'status_order': 0,
+        'description_order': description.text
+      });
       await GetHttpClientCustom().postUrl(
         jsonData: {
           'priority_id': valuePriority,
@@ -771,55 +785,56 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
                             ),
                           ));
                     }),
-                TextButton(
-                    child: const Icon(Icons.search),
-                    onPressed: () {
-                      showDialogComponent(context,
-                          title:
-                              const TextSingleComponent(textContent: 'Buscar'),
-                          content: SizedBox(
-                              width: 300,
-                              height: 100,
-                              child: Column(
-                                children: [
-                                  Autocomplete(
-                                    // fieldViewBuilder: (context,
-                                    //     textEditingController,
-                                    //     focusNode,
-                                    //     onFieldSubmitted) {
-                                    //   return const TextFieldComponent(
-                                    //       label: 'MSGNRL09');
-                                    // },
-                                    displayStringForOption: (option) {
-                                      return option.$2['codeCompany'] +
-                                          '-' +
-                                          option.$2['asset']['name_asset'];
-                                    },
-                                    optionsBuilder: (textEditingValue) {
-                                      // element['codeCompany'] + '-' + element['asset']['name_asset']
-                                      return assetsAll.where(
-                                        (element) {
-                                          return (element['codeCompany'] +
-                                                  '-' +
-                                                  element['asset']
-                                                      ['name_asset'])
-                                              .toString()
-                                              .contains(textEditingValue.text);
-                                        },
-                                      ).indexed;
-                                    },
-                                    onSelected: (a) {
-                                      setState(() {
-                                        valueAssets = a.$2['id'];
-                                      });
-                                      handleLocation();
-                                      handleTypeAsset();
-                                      closeDialog(context);
-                                    },
-                                  )
-                                ],
-                              )));
-                    }),
+                // TextButton(
+                //     child: const Icon(Icons.search),
+                //     onPressed: () {
+                //       showDialogComponent(context,
+                //           title:
+                //               const TextSingleComponent(textContent: 'Buscar'),
+                //           content: SizedBox(
+                //               width: 300,
+                //               height: 100,
+                //               child: Column(
+                //                 children: [
+                //                   Autocomplete(
+                //                     // fieldViewBuilder: (context,
+                //                     //     textEditingController,
+                //                     //     focusNode,
+                //                     //     onFieldSubmitted) {
+                //                     //   return const TextFieldComponent(
+                //                     //       label: 'MSGNRL09');
+                //                     // },
+                //                     displayStringForOption: (option) {
+                //                       return option.$2['codeCompany'] +
+                //                           '-' +
+                //                           option.$2['asset']['name_asset'];
+                //                     },
+                //                     optionsBuilder: (textEditingValue) {
+                //                       // element['codeCompany'] + '-' + element['asset']['name_asset']
+                //                       return assetsAll.where(
+                //                         (element) {
+                //                           return (element['codeCompany'] +
+                //                                   '-' +
+                //                                   element['asset']
+                //                                       ['name_asset'])
+                //                               .toString()
+                //                               .contains(textEditingValue.text);
+                //                         },
+                //                       ).indexed;
+                //                     },
+                //                     onSelected: (a) {
+                //                       print('aaaa ${a.$2} ${a} ${a.$1}');
+                //                       setState(() {
+                //                         valueAssets = a.$2['id'];
+                //                       });
+                //                       handleLocation();
+                //                       handleTypeAsset();
+                //                       closeDialog(context);
+                //                     },
+                //                   )
+                //                 ],
+                //               )));
+                //     }),
               ],
             )
           ],

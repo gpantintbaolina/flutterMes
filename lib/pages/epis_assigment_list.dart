@@ -12,8 +12,6 @@ import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
-import 'package:flutter_application_1/hooks/image_to_file.dart';
-import 'package:flutter_application_1/hooks/pickup_image.dart';
 import 'package:flutter_application_1/interfaces_frontend/epis_assigment_interface.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 import 'package:flutter_application_1/services/httpClient.dart';

@@ -79,11 +79,11 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
         format: (element) {
           return {
             'gp_id': element['id'] ?? '',
+            'Fecha de inicio': element['start_date'] ?? '',
+            'MSDRLS07': element['individual']?['asset']?['name_asset'] ?? '',
             'gp_hours_estimated': element['estimated_time'] ?? '',
             'Solicitante': element['staff']?['fullname'] ?? '',
-            'MSDRLS07': element['individual']['asset']['name_asset'] ?? '',
             'gp_priority': element['priority']?['name_priority'] ?? '',
-            'Fecha de inicio estimada': element['start_date'] ?? '',
             'MSINPUT05': element['description_order'] ?? '',
             'Tipo de mantenimiento':
                 element['type']?['name_maintenancetype'] ?? '',
