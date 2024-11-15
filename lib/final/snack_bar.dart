@@ -22,3 +22,7 @@ snackBarFinalSuccessful(String textContent) {
 snackBarFinalErrorFull({required BuildContext context, required String e}) {
   return ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
 }
+
+snackBarFinalSucessFull({required BuildContext context, required String e}) {
+  return ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+}

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
+import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/download_file.dart';
 import 'package:flutter_application_1/hooks/reduce_string.dart';
 // import 'package:flutter_application_1/hooks/reduce_string.dart';

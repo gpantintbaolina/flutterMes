@@ -31,12 +31,17 @@ downloadFile({required url, required context}) {
 
 saveNetworkImage({required url, required context}) async {
   final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
-  var response = await Dio().get(
-      'https://${user.justTenant}.tenant.$domainDefine$url',
-      options: Options(responseType: ResponseType.bytes));
-  final result = await ImageGallerySaver.saveImage(
-      Uint8List.fromList(response.data),
-      quality: 60,
-      name: "hello");
-  print(result);
+  try {
+    var response = await Dio().get(
+        'https://${user.justTenant}.tenant.$domainDefine$url',
+        options: Options(responseType: ResponseType.bytes));
+    await ImageGallerySaver.saveImage(Uint8List.fromList(response.data),
+        quality: 60, name: "getAssetsDoc");
+    Navigator.pop(context);
+    snackBarFinalSucessFull(
+        context: context, e: 'Documento descargado correctamente');
+  } catch (e) {
+    snackBarFinalErrorFull(
+        context: context, e: 'Ups, Error al descarga el documento');
+  }
 }
