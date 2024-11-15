@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_application_1/final/page_builder.dart';
 import 'package:flutter_application_1/pages/cae_access.dart';
 import 'package:flutter_application_1/pages/cae_companies_documents.dart';
@@ -17,6 +19,81 @@ import 'package:flutter_application_1/pages/gmao_specials_orders_list.dart';
 import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/pages/intro_app.dart';
 import 'package:go_router/go_router.dart';
+
+class RoutesV2 {
+  gmaoList({required BuildContext context}) {
+    Navigator.push(context,
+        CupertinoPageRoute(builder: (context) => const GmaoOperationsPage()));
+  }
+
+  gmaoSpecialOperationCreate({required BuildContext context}) {
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => const GmaoSpecialsOrderCrudPage()));
+  }
+
+  caeWorkerList({required BuildContext context}) {
+    Navigator.push(context,
+        CupertinoPageRoute(builder: (context) => const CaeWorkersList()));
+  }
+
+  businessesList({required BuildContext context}) {
+    Navigator.push(context,
+        CupertinoPageRoute(builder: (context) => const CaeCompaniesList()));
+  }
+
+  episAssignmentList({required BuildContext context}) {
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => const EpisAssigmentListPage()));
+  }
+
+  accessFind({required BuildContext context}) {
+    Navigator.push(context,
+        CupertinoPageRoute(builder: (context) => const CaeAccessPage()));
+  }
+
+// GmaoAsset2ListPage
+  gmaoAsset2List({required BuildContext context}) {
+    Navigator.push(context,
+        CupertinoPageRoute(builder: (context) => const GmaoAsset2ListPage()));
+  }
+
+  gmaoViewTechnicalTimers(
+      {required BuildContext context, required int id}) async {
+    await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => GmaoOperationsEditPage(
+                  id: id,
+                )));
+  }
+
+  gmaoOperationListRequestReplamentPage(
+      {required BuildContext context, required int id}) async {
+    await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => GmaoOperationListRequestReplamentPage(
+                  id: id,
+                )));
+  }
+
+  gmaoRemplamentForOperationPage(
+      {required BuildContext context,
+      required int id,
+      required int idOrder}) async {
+    await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => GmaoRemplamentForOperationPage(
+                  id: id,
+                  idOrder: idOrder,
+                )));
+  }
+}
 
 final router = GoRouter(
   observers: [],

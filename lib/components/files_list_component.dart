@@ -3,14 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
-import 'package:flutter_application_1/config/domain.dart';
-import 'package:flutter_application_1/final/snack_bar.dart';
-import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/download_file.dart';
 import 'package:flutter_application_1/hooks/reduce_string.dart';
 // import 'package:flutter_application_1/hooks/reduce_string.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
-import 'package:flutter_file_downloader/flutter_file_downloader.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -64,7 +60,7 @@ class _FilesListDocumentsState extends State<FilesListDocuments> {
               children: [
                 ElevatedButton(
                     onPressed: () async {
-                      downloadFile(url: element['url'], context: context);
+                      saveNetworkImage(url: element['url'], context: context);
                     },
                     child: const Icon(Icons.download)),
               ],

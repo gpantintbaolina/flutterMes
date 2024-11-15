@@ -50,7 +50,8 @@ class _CommentsComponentState extends State<CommentsComponent> {
               ],
             ),
             content: SizedBox(
-              width: 300,
+              width: MediaQuery.of(context).size.width,
+              height: MediaQuery.of(context).size.height,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.start,

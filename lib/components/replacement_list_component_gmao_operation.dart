@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
+import 'package:flutter_application_1/config/routes.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
-import 'package:go_router/go_router.dart';
 
 class ReplacementListComponentGmaoOperations extends StatefulWidget {
   final String label;
@@ -55,8 +55,10 @@ class _ReplacementListComponentGmaoOperationsState
             } else {
               // ignore: use_build_context_synchronously
               if (mounted) {
-                context.go(
-                    '/auth/module/gmao_view_technical/list/replacements/${widget.id}/order/${widget.idOrder}');
+                // context.go(
+                //     '/auth/module/gmao_view_technical/list/replacements/${widget.id}/order/${widget.idOrder}');
+                RoutesV2().gmaoRemplamentForOperationPage(
+                    id: widget.id, idOrder: widget.idOrder, context: context);
               }
             }
           } on String catch (e) {

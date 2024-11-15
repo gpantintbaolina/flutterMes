@@ -12,10 +12,16 @@ class BaseAppBar extends StatelessWidget implements PreferredSizeWidget {
   // final Widget childWidget;
   final List<Widget>? widgets;
   final bool? goBackBool;
+  final bool? goBackNavigator;
 
   /// you can add more fields that meet your needs
 
-  const BaseAppBar({Key? key, this.titleCode, this.widgets, this.goBackBool})
+  const BaseAppBar(
+      {Key? key,
+      this.titleCode,
+      this.widgets,
+      this.goBackBool,
+      this.goBackNavigator})
       : super(key: key);
 
   Widget? goBack(HistoryLogProvider value2, BuildContext context) {
@@ -23,8 +29,7 @@ class BaseAppBar extends StatelessWidget implements PreferredSizeWidget {
     if (goBackBool != null && goBackBool == true) {
       return TextButton(
           onPressed: () {
-            value2.removeOve();
-            context.go(value2.lastPush);
+            Navigator.pop(context);
           },
           child: Icon(
             Icons.arrow_back,

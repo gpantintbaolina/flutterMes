@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
+import 'package:flutter_application_1/final/box_constraints.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/interfaces_frontend/epis_assigment_interface.dart';
@@ -171,105 +172,89 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
       longstring: 50,
       reload: reloader,
       format: (element) {
+        print(element);
         return {
           'gp_id': element?['id'] ?? '',
           'Fecha de entrega': element['deliver'],
           'Fecha de expiración': element?['expiration'] ?? '',
           'Epi': element?['episepis']?['alt_name'] ?? '',
-          // 'Documento': element['document'] == null
-          //     ? const SizedBox.shrink()
-          //     : ButtonElevatorComponent(
-          //         onPressed: () {
-          //           downloadFile(url: element['document'], context: context);
-          //         },
-          //         child: 'Descargar Documento',
-          //         colorBg: Theme.of(context).colorScheme.surface,
-          //       ),
-          'Acciones': ButtonElevatorComponent(
-            child: 'Firmar Documento',
-            colorBg: Theme.of(context).colorScheme.surface,
-            onPressed: () {
-              setState(() {
-                currentEpisAssigmentID = element['id'];
-              });
-              showDialogComponent(context,
-                  title: const TitleComponent(
-                    textContent: 'Firma de epis',
-                    size: 16,
-                  ),
-                  content: Column(
-
-                      // crossAxisAlignment: CrossAxisAlignment.center,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        RepaintBoundary(
-                          key: keyPaint,
-                          child: Painter(
-                            controller: painterController,
-                            backgroundColor: Colors.white,
-                            onDrawingEnded: (bytes) async {
-                              setState(() {});
-                            },
-                            size: const Size(double.infinity, 250),
-                            // child: Image.asset('assets/map.png', fit: BoxFit.cover),
-                          ),
+          'Firmado': element?['sign'] == null ? 'Sin Firmar' : 'Firmado',
+          'Acciones': element?['sign'] == null
+              ? ButtonElevatorComponent(
+                  child: 'Firmar Documento',
+                  colorBg: Theme.of(context).colorScheme.surface,
+                  onPressed: () {
+                    setState(() {
+                      currentEpisAssigmentID = element['id'];
+                    });
+                    showDialogComponent(context,
+                        title: const TitleComponent(
+                          textContent: 'Firma de epis',
+                          size: 16,
                         ),
-                        Column(
-                          children: [
-                            ButtonElevatorComponent(
-                              onPressed: () {
-                                setState(() {
-                                  image = null;
-                                  painterController.clearContent();
-                                });
-                              },
-                              child: 'Reiniciar firma',
-                              colorBg: Theme.of(context).colorScheme.onSurface,
-                              colorString:
-                                  Theme.of(context).colorScheme.surface,
-                            ),
-                            ButtonElevatorComponent(
-                              onPressed: () async {
-                                RenderRepaintBoundary boundary =
-                                    keyPaint.currentContext!.findRenderObject()
-                                        as RenderRepaintBoundary;
-                                var image = await boundary.toImage(
-                                    pixelRatio:
-                                        3.0); // Ajusta el pixelRatio según sea necesario
-                                var byteData = await image.toByteData(
-                                    format: ImageByteFormat.png);
-                                setState(() {
-                                  painting01 = byteData!.buffer.asUint8List();
-                                });
-                                handleUpDoc();
-                              },
-                              child: 'Enviar',
-                              colorString:
-                                  Theme.of(context).colorScheme.surface,
-                            ),
-                          ],
-                        )
-                      ]));
-            },
-          )
-
-          // 'gp_type': element?['type']?['name_maintenancetype'] ?? '',
-          // 'gp_state': element?['status']?['name_status'] ?? '',
-          // 'MSDRLS07': element?['individual']?['asset']?['name_asset'] ?? '',
-          // 'gp_hours_estimated': element?['estimated_time'] ?? '',
-          // 'MSINPUT05': element?['description_order'] ?? '',
-          // 'Técnico/Proveedor': element?['executor']?['providers']
-          //         ?['business_name'] ??
-          //     element?['executor']?['staff']?['fullname'] ??
-          //     '',
-          // 'Solicitante': element?['staff']?['fullname'] ?? '',
-          // 'gp_priority': element?['priority']?['name_priority'] ?? '',
-          // 'gp_type_maintenance_2':
-          //     element?['type']?['name_maintenancetype'] ?? '',
-          // // 'gp_priority': element['priority']['name_priority'] ?? '',
-          // 'Fecha de inicio estimada': element?['start_date'] ?? '',
-          // 'Fecha de inicio real': element?['start_date'] ?? '',
-          // 'Fecha de finalización real': element?['start_date'] ?? '',
+                        content: Container(
+                          constraints: box,
+                          child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              // crossAxisAlignment: CrossAxisAlignment.center,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                RepaintBoundary(
+                                  key: keyPaint,
+                                  child: Painter(
+                                    controller: painterController,
+                                    backgroundColor: Colors.white,
+                                    onDrawingEnded: (bytes) async {
+                                      setState(() {});
+                                    },
+                                    size: const Size(double.infinity, 250),
+                                    // child: Image.asset('assets/map.png', fit: BoxFit.cover),
+                                  ),
+                                ),
+                                Column(
+                                  children: [
+                                    ButtonElevatorComponent(
+                                      onPressed: () {
+                                        setState(() {
+                                          image = null;
+                                          painterController.clearContent();
+                                        });
+                                      },
+                                      child: 'Reiniciar firma',
+                                      colorBg: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface,
+                                      colorString:
+                                          Theme.of(context).colorScheme.surface,
+                                    ),
+                                    ButtonElevatorComponent(
+                                      onPressed: () async {
+                                        RenderRepaintBoundary boundary =
+                                            keyPaint.currentContext!
+                                                    .findRenderObject()
+                                                as RenderRepaintBoundary;
+                                        var image = await boundary.toImage(
+                                            pixelRatio:
+                                                3.0); // Ajusta el pixelRatio según sea necesario
+                                        var byteData = await image.toByteData(
+                                            format: ImageByteFormat.png);
+                                        setState(() {
+                                          painting01 =
+                                              byteData!.buffer.asUint8List();
+                                        });
+                                        handleUpDoc();
+                                      },
+                                      child: 'Enviar',
+                                      colorString:
+                                          Theme.of(context).colorScheme.surface,
+                                    ),
+                                  ],
+                                )
+                              ]),
+                        ));
+                  },
+                )
+              : const SizedBox.shrink()
         };
       },
     );

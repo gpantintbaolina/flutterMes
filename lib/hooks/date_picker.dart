@@ -6,6 +6,7 @@ datePickerCustom(BuildContext context, {DateTime? initialDate}) async {
       initialDate: initialDate ?? DateTime.now(),
       firstDate: DateTime(2000),
       lastDate: DateTime(21000),
+      // locale: const Locale('es', 'ES'),
       builder: (context, child) {
         return Theme(
             data: ThemeData.light().copyWith(

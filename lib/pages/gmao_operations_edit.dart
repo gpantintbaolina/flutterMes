@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/comments_component.dart';
 import 'package:flutter_application_1/components/expansion_tile_component.dart';
@@ -16,14 +17,14 @@ import 'package:flutter_application_1/components/text_button_with_icon_children.
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
+import 'package:flutter_application_1/config/routes.dart';
+import 'package:flutter_application_1/final/box_constraints.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/dialog_loader.dart';
 import 'package:flutter_application_1/hooks/list_flex.dart';
 import 'package:flutter_application_1/hooks/pickup_image.dart';
-import 'package:flutter_application_1/hooks/return_page.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
-import 'package:go_router/go_router.dart';
 
 class GmaoOperationsEditPage extends StatefulWidget {
   final int id;
@@ -219,7 +220,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           valueState = register?['status_id'];
           level.text = register?['severity']?['name'] ?? '';
           dateRequest.text = register?['start_date'] ?? '';
-          notes.text = register?['description_order'] ?? '';
+          notes.text = register?['comments'] ?? '';
           pauseTime = DateTime.tryParse(register['date_pause_time']);
           hs = register['hs'];
           idAssetGeneral = register['individual']['asset']['id'];
@@ -264,11 +265,12 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   handleSendComment(String message) async {
     try {
       // ignore: use_build_context_synchronously
-      await GetHttpClientCustom().postUrl(
+      await GetHttpClientCustom().postDio(
           context: context,
           // loader: false,
           urlPath: 'api/v1/gmao/message/create',
-          jsonData: {'order_id': widget.id, 'message': message});
+          jsonData:
+              FormData.fromMap({'order_id': widget.id, 'message': message}));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             snackBarFinalSuccessful('Comentario añadido correctamente'));
@@ -394,6 +396,14 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     }
   }
 
+  List<Widget> showTask(List element) {
+    return element.map((el) {
+      return TextSingleComponent(
+          colorString: Theme.of(context).colorScheme.onSecondary,
+          textContent: '- ${el['procedure']['description']}');
+    }).toList();
+  }
+
   List<Widget> tasks() {
     List<Widget> tasksToDo = [];
     if (taskss.isNotEmpty) {
@@ -423,12 +433,12 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                       textContent: 'Procedimientos:',
                       colorString: Theme.of(context).colorScheme.surface,
                     ),
-                    ...element['#Procedimientos'].map((el) {
-                      return TextSingleComponent(
-                          colorString:
-                              Theme.of(context).colorScheme.onSecondary,
-                          textContent: '- ${el['procedure']['description']}');
-                    }).toList()
+                    element['#Procedimientos'] is List
+                        ? Column(
+                            mainAxisAlignment: MainAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: showTask(element['#Procedimientos']))
+                        : const SizedBox.shrink()
                   ],
                 )
               ]),
@@ -469,20 +479,22 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         case 11:
           return null;
         case 10:
+        case 8:
+        case 1:
           return SizedBox(
               // padding: const EdgeInsets.all(16),
 
               width: MediaQuery.of(context).size.width,
               child: ButtonElevatorComponent(
-                  onPressed: () {
-                    showDialog(
+                  onPressed: () async {
+                    final Map? ab = await showDialog(
                       context: context,
                       builder: (context) {
                         return AlertDialog(
-                          content: SizedBox(
-                            width: 300,
-                            height: 224,
+                          content: Container(
+                            constraints: box,
                             child: Column(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
                                   Icons.sd_card_alert_rounded,
@@ -514,6 +526,52 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                           },
                                           child: 'Cancelar'),
                                       ButtonElevatorComponent(
+                                          colorBg: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
+                                          colorString: Theme.of(context)
+                                              .colorScheme
+                                              .surface,
+                                          onPressed: () async {
+                                            try {
+                                              // ignore: use_build_context_synchronously
+                                              await GetHttpClientCustom()
+                                                  .postDio(
+                                                      // loader: true,
+                                                      context: context,
+                                                      urlPath:
+                                                          'api/v1/gmao/order2/epis',
+                                                      jsonData:
+                                                          FormData.fromMap({
+                                                        'epis_approved': 0,
+                                                        'id': widget.id,
+                                                      }));
+                                              // await GetHttpClientCustom().putUrl(
+                                              //     context: context,
+                                              //     urlPath:
+                                              //         'api/v1/gmao/order2/${widget.id}',
+                                              //     jsonData: {
+                                              //       'date_start_time':
+                                              //           currentTime.toString(),
+                                              //       'date_pause_time':
+                                              //           currentTime.toString(),
+                                              //       'status_id': 7,
+                                              //       'hs': '0',
+                                              //     });
+                                              if (mounted) {
+                                                Navigator.pop(context,
+                                                    {'episCancel': true});
+                                              }
+                                            } on String catch (e) {
+                                              if (mounted) {
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                        snackBarFinalError(e));
+                                              }
+                                            }
+                                          },
+                                          child: 'Rechazar'),
+                                      ButtonElevatorComponent(
                                           colorString: Theme.of(context)
                                               .colorScheme
                                               .surface,
@@ -522,15 +580,17 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                 DateTime.timestamp();
                                             try {
                                               // ignore: use_build_context_synchronously
-                                              GetHttpClientCustom().postUrl(
-                                                  loader: false,
-                                                  context: context,
-                                                  urlPath:
-                                                      'api/v1/gmao/order2/epis',
-                                                  jsonData: {
-                                                    'epis_approved': 1,
-                                                    'id': widget.id,
-                                                  });
+                                              await GetHttpClientCustom()
+                                                  .postDio(
+                                                      loader: false,
+                                                      context: context,
+                                                      urlPath:
+                                                          'api/v1/gmao/order2/epis',
+                                                      jsonData:
+                                                          FormData.fromMap({
+                                                        'epis_approved': 1,
+                                                        'id': widget.id,
+                                                      }));
                                               await GetHttpClientCustom().putUrl(
                                                   context: context,
                                                   urlPath:
@@ -555,7 +615,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                               }
                                             }
                                           },
-                                          child: 'Enviar')
+                                          child: 'Aceptar')
                                     ],
                                   ),
                                 )
@@ -565,6 +625,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         );
                       },
                     );
+                    print(ab);
+                    if (ab is Map && mounted) {
+                      Navigator.pop(context, true);
+                    }
                   },
                   colorString: Theme.of(context).colorScheme.surface,
                   child: 'Iniciar'));
@@ -901,8 +965,9 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                           }
                         } else {
                           if (mounted) {
-                            context.go(
-                                '/auth/module/gmao_view_technical/list/request/replacements/${widget.id}');
+                            await RoutesV2()
+                                .gmaoOperationListRequestReplamentPage(
+                                    context: context, id: widget.id);
                           }
                         }
                       } on String catch (e) {
@@ -932,110 +997,147 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                 child: SingleChildScrollView(
                   child: Column(
                     children: [
-                      valueState == 14
-                          ? const SizedBox.shrink()
-                          : ButtonElevatorComponent(
-                              onPressed: () async {
-                                final DateTime currentTime =
-                                    DateTime.timestamp();
-                                try {
-                                  // ignore: use_build_context_synchronously
-                                  await GetHttpClientCustom().putUrl(
-                                      context: context,
-                                      urlPath:
-                                          'api/v1/gmao/order2/${widget.id}',
-                                      jsonData: {
-                                        'date_pause_time':
-                                            currentTime.toString(),
-                                        'status_id': 14,
-                                        'hs': hs ?? '0',
-                                      });
-                                  if (mounted) {
-                                    returnBack(context);
-                                  }
-                                } on String catch (e) {
-                                  if (mounted) {
-                                    ScaffoldMessenger.of(context)
-                                        .showSnackBar(snackBarFinalError(e));
-                                  }
-                                }
-                              },
-                              child: 'Pendiente por falta de recambios',
-                              colorBg: Theme.of(context).colorScheme.onSurface,
-                              colorString:
-                                  Theme.of(context).colorScheme.surface,
-                            ),
-                      handleFixedBtnWidget() ?? const SizedBox.shrink(),
-                      valueState != 11 && valueState != 14
-                          ? Container(
-                              margin: const EdgeInsets.only(top: 16),
-                              width: MediaQuery.of(context).size.width,
-                              // color: Colors.red,
-                              child: ButtonElevatorComponent(
-                                  colorBg:
-                                      Theme.of(context).colorScheme.onSurface,
-                                  colorString:
-                                      Theme.of(context).colorScheme.surface,
-                                  onPressed: () async {
-                                    final DateTime currentTime =
-                                        DateTime.timestamp();
-                                    try {
-                                      // ignore: use_build_context_synchronously
-                                      await GetHttpClientCustom().putUrl(
-                                          context: context,
-                                          urlPath:
-                                              'api/v1/gmao/order2/${widget.id}',
-                                          jsonData: {
-                                            'date_pause_time':
-                                                currentTime.toString(),
-                                            'status_id': 11,
-                                            'hs': hs ?? '0',
-                                          });
-                                      if (mounted) {
-                                        returnBack(context);
-                                      }
-                                    } on String catch (e) {
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                                snackBarFinalError(e));
-                                      }
-                                    }
-                                  },
-                                  child: 'Fin de jornada'),
-                            )
-                          : SizedBox(
-                              width: MediaQuery.of(context).size.width,
-                              child: ButtonElevatorComponent(
-                                  colorString:
-                                      Theme.of(context).colorScheme.surface,
-                                  onPressed: () async {
-                                    final DateTime currentTime =
-                                        DateTime.timestamp();
-                                    try {
-                                      // ignore: use_build_context_synchronously
-                                      await GetHttpClientCustom().putUrl(
-                                          context: context,
-                                          urlPath:
-                                              'api/v1/gmao/order2/${widget.id}',
-                                          jsonData: {
-                                            'date_pause_time':
-                                                currentTime.toString(),
-                                            'status_id': 7,
-                                            'hs': hs ?? '0',
-                                          });
-                                      if (mounted) {
-                                        handleRegister();
-                                      }
-                                    } on String catch (e) {
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                                snackBarFinalError(e));
-                                      }
-                                    }
-                                  },
-                                  child: 'Continuar'),
+                      valueState == 5 ||
+                              valueState == 3 ||
+                              valueState == 9 ||
+                              valueState == 12 ||
+                              valueState == 13 ||
+                              valueState == 15
+                          ? SizedBox.shrink()
+                          : Column(
+                              children: [
+                                valueState == 14
+                                    ? const SizedBox.shrink()
+                                    : ButtonElevatorComponent(
+                                        onPressed: () async {
+                                          final DateTime currentTime =
+                                              DateTime.timestamp();
+                                          try {
+                                            // ignore: use_build_context_synchronously
+                                            await GetHttpClientCustom().putUrl(
+                                                context: context,
+                                                urlPath:
+                                                    'api/v1/gmao/order2/${widget.id}',
+                                                jsonData: {
+                                                  'date_pause_time':
+                                                      currentTime.toString(),
+                                                  'status_id': 14,
+                                                  'hs': hs ?? '0',
+                                                });
+                                            if (mounted) {
+                                              Navigator.pop(context);
+                                            }
+                                          } on String catch (e) {
+                                            if (mounted) {
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                      snackBarFinalError(e));
+                                            }
+                                          }
+                                        },
+                                        child:
+                                            'Pendiente por falta de recambios',
+                                        colorBg: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface,
+                                        colorString: Theme.of(context)
+                                            .colorScheme
+                                            .surface,
+                                      ),
+                                handleFixedBtnWidget() ??
+                                    const SizedBox.shrink(),
+                                valueState != 11 &&
+                                        valueState != 14 &&
+                                        valueState != 8 &&
+                                        valueState != 10 &&
+                                        valueState != 1
+                                    ? Container(
+                                        margin: const EdgeInsets.only(top: 16),
+                                        width:
+                                            MediaQuery.of(context).size.width,
+                                        // color: Colors.red,
+                                        child: ButtonElevatorComponent(
+                                            colorBg: Theme.of(context)
+                                                .colorScheme
+                                                .onSurface,
+                                            colorString: Theme.of(context)
+                                                .colorScheme
+                                                .surface,
+                                            onPressed: () async {
+                                              final DateTime currentTime =
+                                                  DateTime.timestamp();
+                                              try {
+                                                // ignore: use_build_context_synchronously
+                                                await GetHttpClientCustom().putUrl(
+                                                    context: context,
+                                                    urlPath:
+                                                        'api/v1/gmao/order2/${widget.id}',
+                                                    jsonData: {
+                                                      'date_pause_time':
+                                                          currentTime
+                                                              .toString(),
+                                                      'status_id': 11,
+                                                      'hs': hs ?? '0',
+                                                    });
+                                                if (mounted) {
+                                                  Navigator.pop(context, true);
+                                                }
+                                              } on String catch (e) {
+                                                if (mounted) {
+                                                  ScaffoldMessenger.of(context)
+                                                      .showSnackBar(
+                                                          snackBarFinalError(
+                                                              e));
+                                                }
+                                              }
+                                            },
+                                            child: 'Fin de jornada'),
+                                      )
+                                    : valueState == 8 ||
+                                            valueState == 10 ||
+                                            valueState == 1
+                                        ? const SizedBox.shrink()
+                                        : SizedBox(
+                                            width: MediaQuery.of(context)
+                                                .size
+                                                .width,
+                                            child: ButtonElevatorComponent(
+                                                colorString: Theme.of(context)
+                                                    .colorScheme
+                                                    .surface,
+                                                onPressed: () async {
+                                                  final DateTime currentTime =
+                                                      DateTime.timestamp();
+                                                  try {
+                                                    // ignore: use_build_context_synchronously
+                                                    await GetHttpClientCustom()
+                                                        .putUrl(
+                                                            context: context,
+                                                            urlPath:
+                                                                'api/v1/gmao/order2/${widget.id}',
+                                                            jsonData: {
+                                                          'date_pause_time':
+                                                              currentTime
+                                                                  .toString(),
+                                                          'status_id': 7,
+                                                          'hs': hs ?? '0',
+                                                        });
+                                                    if (mounted) {
+                                                      handleRegister();
+                                                    }
+                                                  } on String catch (e) {
+                                                    if (mounted) {
+                                                      ScaffoldMessenger.of(
+                                                              context)
+                                                          .showSnackBar(
+                                                              snackBarFinalError(
+                                                                  e));
+                                                    }
+                                                  }
+                                                },
+                                                child: 'Continuar'),
+                                          )
+                              ],
                             )
                     ],
                   ),

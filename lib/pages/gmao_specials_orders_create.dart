@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/dialog_component.dart';
@@ -16,7 +17,6 @@ import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/date_picker.dart';
 import 'package:flutter_application_1/hooks/dialog_loader.dart';
 import 'package:flutter_application_1/hooks/list_flex.dart';
-import 'package:flutter_application_1/hooks/return_page.dart';
 import 'package:flutter_application_1/hooks/validators.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:qr_code_scanner/qr_code_scanner.dart';
@@ -127,23 +127,8 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
 
   handleSendForm() async {
     try {
-      // ignore: use_build_context_synchronously
-      print({
-        'priority_id': valuePriority,
-        'severity_level_id': serveryValue,
-        'individual_asset_id': valueAssets,
-        'speciality_id': valueSpecials,
-        'self_staff': 0,
-        'estimated_time': valueJobTime,
-        'start_date': dateRequest.text,
-        'maintenance_type_id': valueType,
-        'type_assigned': assigmentCurrent == assigment[0] ? 0 : 2,
-        'status_id': valueState,
-        'status_order': 0,
-        'description_order': description.text
-      });
-      await GetHttpClientCustom().postUrl(
-        jsonData: {
+      await GetHttpClientCustom().postDio(
+        jsonData: FormData.fromMap({
           'priority_id': valuePriority,
           'severity_level_id': serveryValue,
           'individual_asset_id': valueAssets,
@@ -156,12 +141,13 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
           'status_id': valueState,
           'status_order': 0,
           'description_order': description.text
-        },
+        }),
         context: context,
         urlPath: 'api/v1/gmao/order2/ordTec?uid=gmao_special_orders',
       );
+
       if (mounted) {
-        returnBack(context);
+        Navigator.pop(context);
         ScaffoldMessenger.of(context)
             .showSnackBar(snackBarFinalSuccessful('Orden Especial generada'));
       }

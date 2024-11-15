@@ -68,58 +68,60 @@ class _GmaoAsset2ListPageState extends State<GmaoAsset2ListPage> {
 
   @override
   Widget build(BuildContext context) {
-    return MesDataTablePage(
-      codeTitle: 'Activos',
-      urlGet: 'api/v1/gmao/asset2/individualList',
-      longstring: 30,
-      updateList: justListThis,
-      widgetsAppbar: [
-        TextButton(
-            onPressed: () async {
-              await showDialogComponent(context,
-                  content: SizedBox(
-                    width: 300,
-                    height: 300,
-                    child: QRView(
-                      key: qrKey,
-                      onQRViewCreated: (QRViewController qr) {
-                        _onQRViewCreated(qr, context);
-                      },
-                    ),
-                  ));
-            },
-            child: Icon(
-              Icons.qr_code,
-              color: Theme.of(context).colorScheme.surface,
-            ))
-      ],
-      format: (element) {
-        return {
-          'gp_id': element?['id'] ?? '',
-          'Nombre': element?['asset']?['name_asset'] ?? '',
-          'Tipo': element?['asset']?['asset_type']?['name'] ?? '',
-          'MSINPUT05': element?['asset']?['descrption_asset'] ?? '',
-          'Ubicación': element?['location']?['alternative_name'],
-          'Código QR': element?['codeCompanyQR'] ?? '',
-          'Marca': element?['asset']?['brand'] ?? '',
-          // 'gp_type': element?['type']?['name_maintenancetype'] ?? '',
-          // 'gp_state': element?['status']?['name_status'] ?? '',
-          // 'MSDRLS07': element?['individual']?['asset']?['name_asset'] ?? '',
-          // 'gp_hours_estimated': element?['estimated_time'] ?? '',
-          // 'Técnico/Proveedor': element?['executor']?['providers']
-          //         ?['business_name'] ??
-          //     element?['executor']?['staff']?['fullname'] ??
-          //     '',
-          // 'Solicitante': element?['staff']?['fullname'] ?? '',
-          // 'gp_priority': element?['priority']?['name_priority'] ?? '',
-          // 'gp_type_maintenance_2':
-          //     element?['type']?['name_maintenancetype'] ?? '',
-          // // 'gp_priority': element['priority']['name_priority'] ?? '',
-          // 'Fecha de inicio estimada': element?['start_date'] ?? '',
-          // 'Fecha de inicio real': element?['start_date'] ?? '',
-          // 'Fecha de finalización real': element?['start_date'] ?? '',
-        };
-      },
+    return PopScope(
+      child: MesDataTablePage(
+        codeTitle: 'Activos',
+        urlGet: 'api/v1/gmao/asset2/individualList',
+        longstring: 30,
+        updateList: justListThis,
+        widgetsAppbar: [
+          TextButton(
+              onPressed: () async {
+                await showDialogComponent(context,
+                    content: SizedBox(
+                      width: 300,
+                      height: 300,
+                      child: QRView(
+                        key: qrKey,
+                        onQRViewCreated: (QRViewController qr) {
+                          _onQRViewCreated(qr, context);
+                        },
+                      ),
+                    ));
+              },
+              child: Icon(
+                Icons.qr_code,
+                color: Theme.of(context).colorScheme.surface,
+              ))
+        ],
+        format: (element) {
+          return {
+            'gp_id': element?['id'] ?? '',
+            'Nombre': element?['asset']?['name_asset'] ?? '',
+            'Tipo': element?['asset']?['asset_type']?['name'] ?? '',
+            'MSINPUT05': element?['asset']?['descrption_asset'] ?? '',
+            'Ubicación': element?['location']?['alternative_name'],
+            'Código QR': element?['codeCompanyQR'] ?? '',
+            'Marca': element?['asset']?['brand'] ?? '',
+            // 'gp_type': element?['type']?['name_maintenancetype'] ?? '',
+            // 'gp_state': element?['status']?['name_status'] ?? '',
+            // 'MSDRLS07': element?['individual']?['asset']?['name_asset'] ?? '',
+            // 'gp_hours_estimated': element?['estimated_time'] ?? '',
+            // 'Técnico/Proveedor': element?['executor']?['providers']
+            //         ?['business_name'] ??
+            //     element?['executor']?['staff']?['fullname'] ??
+            //     '',
+            // 'Solicitante': element?['staff']?['fullname'] ?? '',
+            // 'gp_priority': element?['priority']?['name_priority'] ?? '',
+            // 'gp_type_maintenance_2':
+            //     element?['type']?['name_maintenancetype'] ?? '',
+            // // 'gp_priority': element['priority']['name_priority'] ?? '',
+            // 'Fecha de inicio estimada': element?['start_date'] ?? '',
+            // 'Fecha de inicio real': element?['start_date'] ?? '',
+            // 'Fecha de finalización real': element?['start_date'] ?? '',
+          };
+        },
+      ),
     );
   }
 }

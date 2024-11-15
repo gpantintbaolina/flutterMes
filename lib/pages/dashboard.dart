@@ -7,6 +7,7 @@ import 'package:flutter_application_1/components/scaffold_getassets_component.da
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/config/modules_actives.dart';
+import 'package:flutter_application_1/final/box_constraints.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/reduce_string.dart';
 import 'package:flutter_application_1/interfaces_frontend/menu_interface.dart';
@@ -133,8 +134,12 @@ class _DashboardPageState extends State<DashboardPage> {
         child: module.name,
         colorString: Theme.of(context).colorScheme.surface,
         onPressed: () {
-          final String tpye = modulesActives[module.key] ?? 'list';
-          context.go('/auth/module/${module.key}/$tpye');
+          final tpye = modulesActives[module.key] ?? 'list';
+          if (tpye is Function) {
+            tpye(context);
+          } else {
+            context.go('/auth/module/${module.key}/$tpye');
+          }
         },
       ));
     }
@@ -152,51 +157,54 @@ class _DashboardPageState extends State<DashboardPage> {
           padding: 0,
           listWidgetBaseAppBar: const [],
           widgetList: [
-            Container(
-              // height: MediaQuery.of(context).size.height - 48,
-              width: MediaQuery.of(context).size.width,
-              padding: const EdgeInsets.all(40),
-              decoration: BoxDecoration(color: background),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  user.justTenant == ''
-                      ? const SizedBox.shrink()
-                      : Center(
-                          child: Image.network(
-                            'https://api.admin.app.getassets-e.com/api/v1/company/${user.justTenant}/logo.png',
-                            scale: 1,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const SizedBox.shrink(),
+            Center(
+              child: Container(
+                // height: MediaQuery.of(context).size.height - 48,
+                width: MediaQuery.of(context).size.width,
+                constraints: box,
+                padding: const EdgeInsets.all(40),
+                decoration: BoxDecoration(color: background),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  children: [
+                    user.justTenant == ''
+                        ? const SizedBox.shrink()
+                        : Center(
+                            child: Image.network(
+                              'https://api.admin.app.getassets-e.com/api/v1/company/${user.justTenant}/logo.png',
+                              scale: 1,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const SizedBox.shrink(),
+                            ),
                           ),
-                        ),
-                  Center(
-                      child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16.0),
-                    child: TitleComponent(
-                      textContent:
-                          reduceString(user.user.username, longitudMaxima: 16),
-                      size: 20,
+                    Center(
+                        child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16.0),
+                      child: TitleComponent(
+                        textContent: reduceString(user.user.username,
+                            longitudMaxima: 16),
+                        size: 20,
+                      ),
+                    )),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 16.0),
+                      child: TextSingleComponent(
+                        textContent: 'Menu:',
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  )),
-                  const Padding(
-                    padding: EdgeInsets.only(top: 16.0),
-                    child: TextSingleComponent(
-                      textContent: 'Menu:',
-                      fontWeight: FontWeight.bold,
+                    ...handleModulesBtns(),
+                    ButtonElevatorComponent(
+                      colorBg: Theme.of(context).colorScheme.onSurface,
+                      colorString: Theme.of(context).colorScheme.surface,
+                      onPressed: () {
+                        handleLogOut(user);
+                      },
+                      child: 'Cerrar sesión',
                     ),
-                  ),
-                  ...handleModulesBtns(),
-                  ButtonElevatorComponent(
-                    colorBg: Theme.of(context).colorScheme.onSurface,
-                    colorString: Theme.of(context).colorScheme.surface,
-                    onPressed: () {
-                      handleLogOut(user);
-                    },
-                    child: 'Cerrar sesión',
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ]);

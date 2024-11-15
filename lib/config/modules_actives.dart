@@ -3,17 +3,35 @@
 //   'gmao_special_orders'
 // ];
 
+import 'package:flutter/material.dart';
+import 'package:flutter_application_1/config/routes.dart';
+
+ab() {}
 // Modulos desarrollados con su enlace por defecto
-final Map<String, String> modulesActives = {
-  'gmao_view_technical': 'list',
-  'gmao_special_orders': 'create',
+final Map<String, Function(BuildContext context)> modulesActives = {
+  'gmao_view_technical': (BuildContext context) {
+    RoutesV2().gmaoList(context: context);
+  },
+  'gmao_special_orders': (BuildContext context) {
+    RoutesV2().gmaoSpecialOperationCreate(context: context);
+  },
   // CAE
-  'workers': 'list',
-  'businesses': 'list',
-  'access': 'find',
+  'workers': (BuildContext context) {
+    RoutesV2().caeWorkerList(context: context);
+  },
+  'businesses': (BuildContext context) {
+    RoutesV2().businessesList(context: context);
+  },
+  'access': (BuildContext context) {
+    RoutesV2().accessFind(context: context);
+  },
   // EPIS
-  'epis_assignment': 'list',
+  'epis_assignment': (BuildContext context) {
+    RoutesV2().episAssignmentList(context: context);
+  },
   // ASSETS2
-  'gmao_assets2': 'list'
+  'gmao_assets2': (BuildContext context) {
+    RoutesV2().gmaoAsset2List(context: context);
+  }
 };
 // "gmao_assets2"

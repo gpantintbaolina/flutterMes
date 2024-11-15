@@ -6,6 +6,7 @@ import 'package:flutter_application_1/components/button_elevator_component.dart'
 import 'package:flutter_application_1/components/loader_component.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/config/domain.dart';
+import 'package:flutter_application_1/final/box_constraints.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
@@ -25,6 +26,7 @@ class _LoginPageState extends State<LoginPage> {
   bool loader = true;
   TextEditingController email = TextEditingController();
   TextEditingController password = TextEditingController();
+  bool visibilityPassword = true;
 
   handleInit() async {
     showDialog(
@@ -104,40 +106,56 @@ class _LoginPageState extends State<LoginPage> {
           padding: const EdgeInsets.all(32),
           child: Center(
             child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 250,
-                    padding: const EdgeInsets.symmetric(vertical: 32),
-                    child: Image.network(
-                        'https://i.ibb.co/tDB6Xbz/assets-e-version-original-fondo-transparente.png'),
-                  ),
-                  TextFieldComponent(
-                    label: 'Correo o Usuario',
-                    controller: email,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16.0),
-                    child: TextFieldComponent(
-                      label: 'MSINPUT02',
-                      putBorder: true,
-                      obscureText: true,
-                      controller: password,
-                      maxLines: 1,
+              child: Container(
+                constraints: box,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 250,
+                      padding: const EdgeInsets.symmetric(vertical: 32),
+                      child: Image.network(
+                          'https://i.ibb.co/tDB6Xbz/assets-e-version-original-fondo-transparente.png'),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16.0),
-                    child: ButtonElevatorComponent(
-                        colorString: Theme.of(context).colorScheme.surface,
-                        // labelText: traslate(context: context, code: ''),
-                        child: 'MSAUTH01',
-                        onPressed: () {
-                          handleInit();
-                        }),
-                  )
-                ],
+                    TextFieldComponent(
+                      label: 'Correo o Usuario',
+                      controller: email,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16.0),
+                      child: TextFieldComponent(
+                        label: 'MSINPUT02',
+                        putBorder: true,
+                        obscureText: visibilityPassword,
+                        controller: password,
+                        suffixIcon: IconButton(
+                          onPressed: () {
+                            setState(() {
+                              visibilityPassword = !visibilityPassword;
+                            });
+                          },
+                          icon: Icon(
+                            visibilityPassword == false
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                        maxLines: 1,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16.0),
+                      child: ButtonElevatorComponent(
+                          colorString: Theme.of(context).colorScheme.surface,
+                          // labelText: traslate(context: context, code: ''),
+                          child: 'MSAUTH01',
+                          onPressed: () {
+                            handleInit();
+                          }),
+                    )
+                  ],
+                ),
               ),
             ),
           ),

@@ -254,6 +254,7 @@ class GetHttpClientCustom {
     if (response.statusCode == 200 || response.statusCode == 201) {
       return map;
     } else {
+      print(map);
       throw map['errors']['description'] ?? map['data'] ?? 'Error Desconocido';
     }
   }

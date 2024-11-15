@@ -185,8 +185,10 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
       formatingData(
           listRaw: listRaw,
           scrolling: scrolling,
-          forCurrentPage: response['data']?['current_page'] ?? 1,
-          forLastPage: response['data']?['last_page'] ?? 1);
+          forCurrentPage:
+              response['data'] is List ? 1 : response['data']?['current_page'],
+          forLastPage:
+              response['data'] is List ? 1 : response['data']?['last_page']);
       if (mounted) {
         setState(() {
           empty = listCard.isEmpty ? true : false;

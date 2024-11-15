@@ -1,8 +1,12 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/config/domain.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_file_downloader/flutter_file_downloader.dart';
+import 'package:image_gallery_saver/image_gallery_saver.dart';
 import 'package:provider/provider.dart';
 
 downloadFile({required url, required context}) {
@@ -23,4 +27,16 @@ downloadFile({required url, required context}) {
           .showSnackBar(snackBarFinalError('Error al descargar'));
     },
   );
+}
+
+saveNetworkImage({required url, required context}) async {
+  final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
+  var response = await Dio().get(
+      'https://${user.justTenant}.tenant.$domainDefine$url',
+      options: Options(responseType: ResponseType.bytes));
+  final result = await ImageGallerySaver.saveImage(
+      Uint8List.fromList(response.data),
+      quality: 60,
+      name: "hello");
+  print(result);
 }

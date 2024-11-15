@@ -36,7 +36,11 @@ class MyApp extends StatelessWidget {
         builder: (context, theme, child) => MaterialApp.router(
           routerConfig: router,
           debugShowCheckedModeBanner: false,
-          title: 'Material App',
+          // title: 'Material App',
+          // localizationsDelegates: [
+          //   //  GlobalMaterialLocations.delegate
+          // ],
+          // supportedLocales: [const Locale('en'), const Locale('es')],
           theme: theme.themeData, // Aquí se utiliza el tema del ThemeProvider
         ),
       ),
