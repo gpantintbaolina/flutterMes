@@ -55,8 +55,6 @@ class _ReplacementListComponentGmaoOperationsState
             } else {
               // ignore: use_build_context_synchronously
               if (mounted) {
-                // context.go(
-                //     '/auth/module/gmao_view_technical/list/replacements/${widget.id}/order/${widget.idOrder}');
                 RoutesV2().gmaoRemplamentForOperationPage(
                     id: widget.id, idOrder: widget.idOrder, context: context);
               }

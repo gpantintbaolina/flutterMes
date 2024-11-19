@@ -102,6 +102,15 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
     });
   }
 
+  @override
+  void dispose() {
+    // Desregistrar listeners aquí
+    super.dispose();
+    if (controller != null) {
+      controller!.dispose();
+    }
+  }
+
   pauseQR() {
     if (Platform.isAndroid) {
       controller!.pauseCamera();

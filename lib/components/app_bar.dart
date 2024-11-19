@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/config/traslate.dart';
 import 'package:flutter_application_1/provider/history_provider.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 AppBar appBar = AppBar();
@@ -50,6 +49,7 @@ class BaseAppBar extends StatelessWidget implements PreferredSizeWidget {
             textContent: traslate(context: context, code: titleCode ?? '')),
         backgroundColor: backgroundColor,
         actions: widgets,
+        automaticallyImplyLeading: goBackBool != null && goBackBool == true,
         leading: goBack(value2, context2),
       );
     });

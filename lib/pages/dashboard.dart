@@ -12,10 +12,10 @@ import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/reduce_string.dart';
 import 'package:flutter_application_1/interfaces_frontend/menu_interface.dart';
 import 'package:flutter_application_1/lang/global.dart';
+import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_application_1/services/firebase_notifications.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 Future<void> handleBackgroundMessage(RemoteMessage message) async {
@@ -40,7 +40,7 @@ class _DashboardPageState extends State<DashboardPage> {
     final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
     if (mounted) {
       user.close();
-      context.go('/login');
+      Navigator.popAndPushNamed(context, '/introApp');
     }
   }
 
@@ -56,7 +56,7 @@ class _DashboardPageState extends State<DashboardPage> {
     if (Platform.isAndroid) {
       final pushProvider = NotificationFirebase();
       pushProvider.initNotifications().then((value) => {
-            GetHttpClientCustom().patchUrl(
+            GetHttpClientCustom().patchUrlDio(
                 context: context,
                 urlPath: 'api/v1/auths2/users/token',
                 jsonData: {'token': value}),
@@ -118,7 +118,12 @@ class _DashboardPageState extends State<DashboardPage> {
         // loader: false,
       );
       user.close();
-      if (mounted) context.go('/');
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const LoginPage()),
+        );
+      }
     } on String catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
@@ -134,12 +139,8 @@ class _DashboardPageState extends State<DashboardPage> {
         child: module.name,
         colorString: Theme.of(context).colorScheme.surface,
         onPressed: () {
-          final tpye = modulesActives[module.key] ?? 'list';
-          if (tpye is Function) {
-            tpye(context);
-          } else {
-            context.go('/auth/module/${module.key}/$tpye');
-          }
+          final Function tpye = modulesActives[module.key]!;
+          tpye(context);
         },
       ));
     }

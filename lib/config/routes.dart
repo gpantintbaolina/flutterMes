@@ -21,6 +21,29 @@ import 'package:flutter_application_1/pages/intro_app.dart';
 import 'package:go_router/go_router.dart';
 
 class RoutesV2 {
+  dashboardPage({required BuildContext context}) {
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/dashboardPage'),
+            builder: (context) => const DashboardPage()));
+  }
+
+  // DashboardPage
+
+  introApp({required BuildContext context}) {
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/introApp'),
+            builder: (context) => const IntroApp()));
+  }
+
+  logIn({required BuildContext context}) async {
+    await Navigator.push(
+        context, CupertinoPageRoute(builder: (context) => const LoginPage()));
+  }
+
   gmaoList({required BuildContext context}) {
     Navigator.push(context,
         CupertinoPageRoute(builder: (context) => const GmaoOperationsPage()));
@@ -100,8 +123,7 @@ final router = GoRouter(
   routes: [
     GoRoute(
       path: '/',
-      builder: (context, state) =>
-          pageBuilder(context, state, const IntroApp()),
+      builder: (context, state) => const IntroApp(),
     ),
     GoRoute(
       path: '/login',
@@ -121,7 +143,7 @@ final router = GoRouter(
         },
         routes: [
           GoRoute(
-              path: 'dashboard/:id',
+              path: 'dashboard',
               builder: (context, state) =>
                   pageBuilder(context, state, const DashboardPage())),
           GoRoute(
