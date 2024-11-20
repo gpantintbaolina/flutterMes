@@ -8,18 +8,20 @@ class TextFieldComponent extends StatelessWidget {
   final void Function(String)? onChanged;
   final bool? obscureText;
   final bool? enabled;
-  final bool? onlyNumbers;
+  final List<TextInputFormatter>? formattings;
   final Widget? suffixIcon;
   final Widget? prefixIcon;
   final Color? bgColor;
   final bool? putBorder;
   final void Function()? onTap;
   final int? maxLines;
+  final TextInputType? keyboardType;
   final String? Function(String?)? validator;
   const TextFieldComponent(
       {super.key,
+      this.keyboardType,
       this.validator,
-      this.onlyNumbers,
+      this.formattings,
       this.bgColor,
       this.enabled,
       this.onChanged,
@@ -41,10 +43,10 @@ class TextFieldComponent extends StatelessWidget {
       controller: controller,
       onChanged: onChanged,
       maxLines: maxLines,
+
+      keyboardType: keyboardType,
       validator: validator,
-      inputFormatters: onlyNumbers == true
-          ? <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly]
-          : null, // Only numbers can
+      inputFormatters: formattings, // Only numbers can
       // style: TextStyle(backgroundColor: Colors.blue),
       decoration: InputDecoration(
         suffixIcon: suffixIcon,

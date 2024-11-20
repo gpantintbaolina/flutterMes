@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/item_mes_data_table.dart';
@@ -86,6 +87,8 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
   final GlobalKey qrKey = GlobalKey(debugLabel: 'QR');
   Barcode? result;
   QRViewController? controller;
+  TextEditingController hoursEstimated = TextEditingController();
+  TextEditingController minutesEstimated = TextEditingController();
 
   @override
   void reassemble() {
@@ -143,7 +146,8 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
           'individual_asset_id': valueAssets,
           'speciality_id': valueSpecials,
           'self_staff': 0,
-          'estimated_time': valueJobTime,
+          'estimated_hour': hoursEstimated.text,
+          'estimated_min': minutesEstimated.text,
           'start_date': dateRequest.text,
           'maintenance_type_id': valueType,
           'type_assigned': assigmentCurrent == assigment[0] ? 0 : 2,
@@ -603,12 +607,13 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
   }
 
   handleHoursEstimated(a) {
-    setState(() {
-      valueJobTime = a;
-    });
-    if (assigmentCurrent == assigment[0]) {
-      handleCheckJobTime();
-    }
+    // setState(() {
+    //   valueJobTime = a;
+    // });
+    print('${hoursEstimated.text} ${minutesEstimated.text}');
+    // if (assigmentCurrent == assigment[0]) {
+    //   handleCheckJobTime();
+    // }
   }
 
   void _onQRViewCreated(QRViewController qr, BuildContext context) {
@@ -681,8 +686,12 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
                       enabled: true,
                       validator: Validators().noNullField,
                       onTap: () async {
-                        final DateTime? datePick =
-                            await datePickerCustom(context);
+                        final DateTime? datePick = await datePickerCustom(
+                            context, disabledDates: (DateTime day) {
+                          return day.isAfter(DateTime.now()
+                                  .subtract(const Duration(days: 1))) ||
+                              day.isAtSameMomentAs(DateTime.now());
+                        }, initialDate: DateTime.now());
                         if (datePick != null) {
                           setState(() {
                             dateRequest.text =
@@ -726,22 +735,57 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
                 ),
               )
             : const SizedBox.shrink(),
+        // Padding(
+        //   padding: const EdgeInsets.symmetric(vertical: 6),
+        //   child: SelectComponent(
+        //       items: jobTimeList,
+        //       value: valueJobTime,
+        //       onChanged: assigmentCurrent == assigment[0]
+        //           ? dateRequest.text == ''
+        //               ? null
+        //               : (a) {
+        //                   handleHoursEstimated(a);
+        //                 }
+        //           : (a) {
+        //               handleHoursEstimated(a);
+        //             },
+        //       validator: Validators().noNullField,
+        //       label: 'Horas estimadas'),
+        // ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
-          child: SelectComponent(
-              items: jobTimeList,
-              value: valueJobTime,
-              onChanged: assigmentCurrent == assigment[0]
-                  ? dateRequest.text == ''
-                      ? null
-                      : (a) {
-                          handleHoursEstimated(a);
-                        }
-                  : (a) {
-                      handleHoursEstimated(a);
-                    },
-              validator: Validators().noNullField,
-              label: 'Horas estimadas'),
+          child: Row(
+            children: [
+              Flexible(
+                  child: TextFieldComponent(
+                keyboardType: TextInputType.number,
+                label: 'Horas estimadas',
+                controller: hoursEstimated,
+                validator: Validators().noNullField,
+                onChanged: (a) {
+                  handleHoursEstimated(a);
+                },
+                formattings: [FilteringTextInputFormatter.digitsOnly],
+              )),
+              Flexible(
+                  child: Padding(
+                padding: const EdgeInsets.only(left: 6.0),
+                child: TextFieldComponent(
+                  label: 'Minutos estimados',
+                  controller: minutesEstimated,
+                  keyboardType: TextInputType.number,
+                  onChanged: (a) {
+                    handleHoursEstimated(a);
+                  },
+                  formattings: [
+                    FilteringTextInputFormatter.allow(
+                        RegExp(r'^(5[0-9]|[0-4][0-9]|[0-9])$')),
+                  ],
+                  validator: Validators().zeroToFifty,
+                ),
+              ))
+            ],
+          ),
         ),
         const Padding(
             padding: EdgeInsets.symmetric(vertical: 16), child: Divider()),
@@ -809,17 +853,23 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
                                       // element['codeCompany'] + '-' + element['asset']['name_asset']
                                       return assetsAll.where(
                                         (element) {
-                                          return (element['codeCompany'] +
-                                                  '-' +
-                                                  element['asset']
-                                                      ['name_asset'])
-                                              .toString()
-                                              .contains(textEditingValue.text);
+                                          final String combinedString =
+                                              (element['codeCompany'] +
+                                                      '-' +
+                                                      element['asset']
+                                                          ['name_asset'])
+                                                  .toString()
+                                                  .toLowerCase();
+                                          // Convertir el texto de búsqueda a minúsculas
+                                          final String searchText =
+                                              textEditingValue.text
+                                                  .toLowerCase();
+                                          return combinedString
+                                              .contains(searchText);
                                         },
                                       ).indexed;
                                     },
                                     onSelected: (a) {
-                                      print('aaaa ${a.$2} ${a} ${a.$1}');
                                       setState(() {
                                         valueAssets = a.$2['id'];
                                       });

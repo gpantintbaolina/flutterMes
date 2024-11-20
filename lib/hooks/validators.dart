@@ -14,6 +14,14 @@ class Validators {
     return null;
   }
 
+  String? zeroToFifty(value) {
+    if (value.length == null ||
+        !RegExp(r'^(5[0-9]|[0-4][0-9]|[0-9])$').hasMatch(value)) {
+      return 'Solo pude contener números del 0 al 59';
+    }
+    return null;
+  }
+
   String? emailField(value) {
     if (value == null ||
         value.isEmpty ||
