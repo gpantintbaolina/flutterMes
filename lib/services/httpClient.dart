@@ -11,7 +11,6 @@ import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/loader.dart';
 import 'package:flutter_application_1/hooks/user.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
-import 'package:go_router/go_router.dart';
 
 import 'package:provider/provider.dart';
 
@@ -23,7 +22,7 @@ class GetHttpClientCustom {
       {required int resStatus,
       required BuildContext context,
       required Map map}) async {
-    if (resStatus == 401) {
+    if (resStatus == 401 || resStatus == 302) {
       // ignore: use_build_context_synchronously
 
       // Navigator.popUntil(context, (a) {
@@ -113,13 +112,12 @@ class GetHttpClientCustom {
         // ignore: use_build_context_synchronously
         closeDialog(context);
       }
-      if (e.response!.statusCode != null &&
-          e.response!.statusCode is int &&
-          e.response!.statusCode == 401) {
+      final int statusCode = e.response!.statusCode ?? 500;
+      if (statusCode == 401 || statusCode == 302) {
         // ignore: use_build_context_synchronously
         await urlDioDie(context: context, requestOptions: e.requestOptions);
       }
-      return e;
+      rethrow;
     }
   }
 
@@ -155,12 +153,12 @@ class GetHttpClientCustom {
         // ignore: use_build_context_synchronously
         closeDialog(context);
       }
-      print('e.response.statusCode == 401 ${e.response!.statusCode}');
-      if (e.response!.statusCode != null &&
-          e.response!.statusCode is int &&
-          e.response!.statusCode == 401) {
+      final int statusCode = e.response!.statusCode ?? 500;
+      if (statusCode == 401 || statusCode == 302) {
         // ignore: use_build_context_synchronously
         await urlDioDie(context: context, requestOptions: e.requestOptions);
+      } else {
+        rethrow;
       }
     }
   }
@@ -196,13 +194,13 @@ class GetHttpClientCustom {
         // ignore: use_build_context_synchronously
         closeDialog(context);
       }
-      if (e.response!.statusCode != null &&
-          e.response!.statusCode is int &&
-          e.response!.statusCode == 401) {
+      final int statusCode = e.response!.statusCode ?? 500;
+      if (statusCode == 401 || statusCode == 302) {
         // ignore: use_build_context_synchronously
         await urlDioDie(context: context, requestOptions: e.requestOptions);
+      } else {
+        rethrow;
       }
-      return e.message;
     }
   }
 
@@ -237,13 +235,13 @@ class GetHttpClientCustom {
         // ignore: use_build_context_synchronously
         closeDialog(context);
       }
-      if (e.response!.statusCode != null &&
-          e.response!.statusCode is int &&
-          e.response!.statusCode == 401) {
+      final int statusCode = e.response!.statusCode ?? 500;
+      if (statusCode == 401 || statusCode == 302) {
         // ignore: use_build_context_synchronously
         await urlDioDie(context: context, requestOptions: e.requestOptions);
+      } else {
+        rethrow;
       }
-      return e;
     }
   }
 
@@ -371,9 +369,11 @@ class GetHttpClientCustom {
       if (response.statusCode == 302 || response.statusCode == 401) {
         await urlTokenDie(resStatus: 401, context: context, map: {});
       } else {
-        final Map map = jsonDecode(reply);
+        final map = jsonDecode(reply);
         await urlTokenDie(
-            resStatus: response.statusCode, context: context, map: map);
+            resStatus: response.statusCode,
+            context: context,
+            map: map is Map ? map : {});
       }
       // ignore: use_build_context_synchronously
     }

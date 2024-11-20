@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_1/config/routes.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 class IntroApp extends StatefulWidget {

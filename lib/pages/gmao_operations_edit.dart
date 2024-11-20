@@ -276,9 +276,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
             snackBarFinalSuccessful('Comentario añadido correctamente'));
       }
       await handleGetComments();
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -321,9 +322,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
             .showSnackBar(snackBarFinalSuccessful('Documento adjuntado'));
       }
       handleRegister();
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -562,11 +564,14 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                 Navigator.pop(context,
                                                     {'episCancel': true});
                                               }
-                                            } on String catch (e) {
+                                            } catch (e) {
                                               if (mounted) {
                                                 ScaffoldMessenger.of(context)
                                                     .showSnackBar(
-                                                        snackBarFinalError(e));
+                                                        snackBarFinalError(e
+                                                                is DioException
+                                                            ? e.message ?? ''
+                                                            : e.toString()));
                                               }
                                             }
                                           },
@@ -607,11 +612,14 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                 closeDialog(context);
                                                 handleRegister();
                                               }
-                                            } on String catch (e) {
+                                            } catch (e) {
                                               if (mounted) {
                                                 ScaffoldMessenger.of(context)
                                                     .showSnackBar(
-                                                        snackBarFinalError(e));
+                                                        snackBarFinalError(e
+                                                                is DioException
+                                                            ? e.message ?? ''
+                                                            : e.toString()));
                                               }
                                             }
                                           },

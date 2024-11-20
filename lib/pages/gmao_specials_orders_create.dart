@@ -160,9 +160,10 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
         ScaffoldMessenger.of(context)
             .showSnackBar(snackBarFinalSuccessful('Orden Especial generada'));
       }
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -780,56 +781,56 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
                             ),
                           ));
                     }),
-                // TextButton(
-                //     child: const Icon(Icons.search),
-                //     onPressed: () {
-                //       showDialogComponent(context,
-                //           title:
-                //               const TextSingleComponent(textContent: 'Buscar'),
-                //           content: SizedBox(
-                //               width: 300,
-                //               height: 100,
-                //               child: Column(
-                //                 children: [
-                //                   Autocomplete(
-                //                     // fieldViewBuilder: (context,
-                //                     //     textEditingController,
-                //                     //     focusNode,
-                //                     //     onFieldSubmitted) {
-                //                     //   return const TextFieldComponent(
-                //                     //       label: 'MSGNRL09');
-                //                     // },
-                //                     displayStringForOption: (option) {
-                //                       return option.$2['codeCompany'] +
-                //                           '-' +
-                //                           option.$2['asset']['name_asset'];
-                //                     },
-                //                     optionsBuilder: (textEditingValue) {
-                //                       // element['codeCompany'] + '-' + element['asset']['name_asset']
-                //                       return assetsAll.where(
-                //                         (element) {
-                //                           return (element['codeCompany'] +
-                //                                   '-' +
-                //                                   element['asset']
-                //                                       ['name_asset'])
-                //                               .toString()
-                //                               .contains(textEditingValue.text);
-                //                         },
-                //                       ).indexed;
-                //                     },
-                //                     onSelected: (a) {
-                //                       print('aaaa ${a.$2} ${a} ${a.$1}');
-                //                       setState(() {
-                //                         valueAssets = a.$2['id'];
-                //                       });
-                //                       handleLocation();
-                //                       handleTypeAsset();
-                //                       closeDialog(context);
-                //                     },
-                //                   )
-                //                 ],
-                //               )));
-                //     }),
+                TextButton(
+                    child: const Icon(Icons.search),
+                    onPressed: () {
+                      showDialogComponent(context,
+                          title:
+                              const TextSingleComponent(textContent: 'Buscar'),
+                          content: SizedBox(
+                              width: 300,
+                              height: 100,
+                              child: Column(
+                                children: [
+                                  Autocomplete(
+                                    // fieldViewBuilder: (context,
+                                    //     textEditingController,
+                                    //     focusNode,
+                                    //     onFieldSubmitted) {
+                                    //   return const TextFieldComponent(
+                                    //       label: 'MSGNRL09');
+                                    // },
+                                    displayStringForOption: (option) {
+                                      return option.$2['codeCompany'] +
+                                          '-' +
+                                          option.$2['asset']['name_asset'];
+                                    },
+                                    optionsBuilder: (textEditingValue) {
+                                      // element['codeCompany'] + '-' + element['asset']['name_asset']
+                                      return assetsAll.where(
+                                        (element) {
+                                          return (element['codeCompany'] +
+                                                  '-' +
+                                                  element['asset']
+                                                      ['name_asset'])
+                                              .toString()
+                                              .contains(textEditingValue.text);
+                                        },
+                                      ).indexed;
+                                    },
+                                    onSelected: (a) {
+                                      print('aaaa ${a.$2} ${a} ${a.$1}');
+                                      setState(() {
+                                        valueAssets = a.$2['id'];
+                                      });
+                                      handleLocation();
+                                      handleTypeAsset();
+                                      closeDialog(context);
+                                    },
+                                  )
+                                ],
+                              )));
+                    }),
               ],
             )
           ],

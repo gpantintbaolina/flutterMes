@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
@@ -49,21 +50,24 @@ class _DashboardPageState extends State<DashboardPage> {
     super.initState();
 
     handleModules();
-    handleNotification();
   }
 
   handleNotification() {
     if (Platform.isAndroid) {
       final pushProvider = NotificationFirebase();
-      pushProvider.initNotifications().then((value) => {
-            GetHttpClientCustom().patchUrlDio(
-                context: context,
-                urlPath: 'api/v1/auths2/users/token',
-                jsonData: {'token': value}),
-            FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage),
-            FirebaseMessaging.onMessage,
-            FirebaseMessaging.onMessageOpenedApp
-          });
+      pushProvider.initNotifications().then((value) async {
+        try {
+          await GetHttpClientCustom().patchUrlDio(
+              context: context,
+              urlPath: 'api/v1/auths2/users/token',
+              jsonData: {'token': value});
+          FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage);
+          FirebaseMessaging.onMessage;
+          FirebaseMessaging.onMessageOpenedApp;
+        } on DioException catch (e) {
+          print(e);
+        }
+      });
     }
   }
 
@@ -102,6 +106,7 @@ class _DashboardPageState extends State<DashboardPage> {
       setState(() {
         currentModules = listModulesActives;
       });
+      handleNotification();
     } on String catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));

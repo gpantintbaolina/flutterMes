@@ -76,6 +76,10 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
         snackBarFinalSuccessful('Se ha firmado el documento correctamente');
       }
     } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
+      }
       // final Map jsonRes = jsonDecode(e.message ?? '{}');
       // if (mounted) {
       //   ScaffoldMessenger.of(context)
@@ -143,7 +147,6 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
 
   @override
   void initState() {
-    // TODO: implement initState
     super.initState();
     painterController = PainterController();
     // WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -172,7 +175,6 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
       longstring: 50,
       reload: reloader,
       format: (element) {
-        print(element);
         return {
           'gp_id': element?['id'] ?? '',
           'Fecha de entrega': element['deliver'],

@@ -3,17 +3,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
-import 'package:flutter_application_1/components/loader_component.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/config/domain.dart';
 import 'package:flutter_application_1/config/routes.dart';
 import 'package:flutter_application_1/final/box_constraints.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
-import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/user.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -43,7 +40,7 @@ class _LoginPageState extends State<LoginPage> {
           // ignore: use_build_context_synchronously
           context: context,
           urlPath: 'api/v1/tenant/user2',
-          loader: false,
+          loader: true,
           jsonData: {'email': email.text});
       // api/v1/login
       if (response['data'] == null) {
@@ -56,7 +53,7 @@ class _LoginPageState extends State<LoginPage> {
               // ignore: use_build_context_synchronously
               context: context,
               urlPath: 'api/v1/login',
-              loader: false,
+              loader: true,
               jsonData: {
                 'email': email.text,
                 'password': password.text,
@@ -76,7 +73,6 @@ class _LoginPageState extends State<LoginPage> {
     final userC = currentUser(context: context);
     print('${userC.user.id} ${userC.tenant}');
     if (userC.user.id != -1 && userC.tenant != '') {
-      print('teest');
       handleDash();
     }
   }
