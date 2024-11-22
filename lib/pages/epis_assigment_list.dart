@@ -175,6 +175,7 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
       longstring: 50,
       reload: reloader,
       format: (element) {
+        print(element);
         return {
           'gp_id': element?['id'] ?? '',
           'Fecha de entrega': element['deliver'],
