@@ -182,7 +182,7 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
           'Fecha de expiración': element?['expiration'] ?? '',
           'Epi': element?['episepis']?['alt_name'] ?? '',
           'Firmado': element?['sign'] == null ? 'Sin Firmar' : 'Firmado',
-          'Acciones': element?['sign'] == null
+          'Acciones': element?['sign'] == null && element?['statusId'] == 2
               ? ButtonElevatorComponent(
                   child: 'Firmar Documento',
                   colorBg: Theme.of(context).colorScheme.surface,
