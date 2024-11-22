@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_application_1/components/button_elevator_component.dart';
+import 'package:flutter_application_1/components/button_filled_icon_text_component.dart';
+import 'package:flutter_application_1/components/button_icon_component.dart';
 import 'package:flutter_application_1/components/dialog_component.dart';
+import 'package:flutter_application_1/components/dialog_toggle_doc.dart';
 import 'package:flutter_application_1/components/item_mes_data_table.dart';
 import 'package:flutter_application_1/components/radio_button.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
@@ -12,12 +14,14 @@ import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/components/select_multiple_component.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
+import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/final/job_time.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/date_picker.dart';
 import 'package:flutter_application_1/hooks/dialog_loader.dart';
 import 'package:flutter_application_1/hooks/list_flex.dart';
+import 'package:flutter_application_1/hooks/pickup_image.dart';
 import 'package:flutter_application_1/hooks/validators.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:qr_code_scanner/qr_code_scanner.dart';
@@ -52,7 +56,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
   List<Map> replacement = [];
 
   List<Map> comments = [];
-  List<Map> files = [];
+  List<File> files = [];
   List<Map> taskss = [];
 
   int? valueAssets;
@@ -139,22 +143,27 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
 
   handleSendForm() async {
     try {
+      final formData = FormData.fromMap({
+        'priority_id': valuePriority,
+        'severity_level_id': serveryValue,
+        'individual_asset_id': valueAssets,
+        'speciality_id': valueSpecials,
+        'self_staff': 0,
+        'estimated_hour': hoursEstimated.text,
+        'estimated_min': minutesEstimated.text,
+        'start_date': dateRequest.text,
+        'maintenance_type_id': valueType,
+        'type_assigned': assigmentCurrent == assigment[0] ? 0 : 2,
+        'status_id': valueState,
+        'status_order': 0,
+        'description_order': description.text
+      });
+      // formData.('_method', 'put');
+      final FormData formDataFull =
+          await multipleFiles(images: files, formData: formData);
+
       await GetHttpClientCustom().postDio(
-        jsonData: FormData.fromMap({
-          'priority_id': valuePriority,
-          'severity_level_id': serveryValue,
-          'individual_asset_id': valueAssets,
-          'speciality_id': valueSpecials,
-          'self_staff': 0,
-          'estimated_hour': hoursEstimated.text,
-          'estimated_min': minutesEstimated.text,
-          'start_date': dateRequest.text,
-          'maintenance_type_id': valueType,
-          'type_assigned': assigmentCurrent == assigment[0] ? 0 : 2,
-          'status_id': valueState,
-          'status_order': 0,
-          'description_order': description.text
-        }),
+        jsonData: formDataFull,
         context: context,
         urlPath: 'api/v1/gmao/order2/ordTec?uid=gmao_special_orders',
       );
@@ -968,6 +977,59 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
               controller: description,
               label: 'MSINPUT05'),
         ),
+
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 16),
+          child: TitleComponent(
+            textContent: 'Documentos:',
+            size: 16,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: files
+                .map((e) => ButtonFilledIconTextComponent(
+                    styles:
+                        ButtonStyle(padding: WidgetStateProperty.resolveWith(
+                      (states) {
+                        return EdgeInsets.all(16);
+                      },
+                    )),
+                    // color: Theme.of(context).colorScheme.primary,
+                    iconAlignment: IconAlignment.start,
+                    textContent: routeUser(e),
+                    icon: Icons.document_scanner,
+                    onPressed: () async {
+                      final File? deleting = await showDialogComponent(context,
+                          title: const TitleComponent(
+                            textContent: 'Opciones',
+                            size: 16,
+                          ),
+                          content: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ButtonFilledIconTextComponent(
+                                  iconAlignment: IconAlignment.start,
+                                  textContent: 'Eliminar',
+                                  icon: Icons.delete,
+                                  onPressed: () {
+                                    Navigator.pop(context, e);
+                                  })
+                            ],
+                          ));
+                      if (deleting != null) {
+                        setState(() {
+                          files.remove(deleting);
+                        });
+                      }
+                    }))
+                .toList(),
+          ),
+        ),
+
         Padding(
           padding: const EdgeInsets.only(bottom: 200),
           child: Wrap(
@@ -988,22 +1050,34 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
       ],
       goBack: true,
       codeTitle: 'Crear Correctiva',
+      listWidgetBaseAppBar: [
+        ButtonIconComponent(
+            color: Theme.of(context).colorScheme.onSecondary,
+            icon: Icons.document_scanner,
+            onPressed: () async {
+              try {
+                final List img =
+                    await popUpChoiceCameraOrGallery(context: context);
+                if (img.first != null && img.isNotEmpty) {
+                  setState(() {
+                    files = [...files, ...img];
+                  });
+                }
+                // print(files);
+              } on DioException catch (e) {
+                print(e);
+              }
+            }),
+        ButtonIconComponent(
+            color: Theme.of(context).colorScheme.onSecondary,
+            icon: Icons.send,
+            onPressed: () async {
+              if (_formKey.currentState?.validate() == true) {
+                handleSendForm();
+              }
+            }),
+      ],
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      floatingActionButton: Container(
-        padding: const EdgeInsets.all(16),
-        width: MediaQuery.of(context).size.width,
-        height: 80,
-        decoration: const BoxDecoration(color: Colors.transparent),
-        child: ButtonElevatorComponent(
-          child: 'Enviar',
-          onPressed: () async {
-            if (_formKey.currentState?.validate() == true) {
-              handleSendForm();
-            }
-          },
-          colorString: Theme.of(context).colorScheme.surface,
-        ),
-      ),
     );
   }
 }

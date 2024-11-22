@@ -3,6 +3,10 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:image_picker/image_picker.dart';
 
+String routeUser(File e) {
+  return e.path.split('/').last;
+}
+
 Future<File?> imageCamera() async {
   try {
     final image = await ImagePicker().pickImage(source: ImageSource.camera);
@@ -19,6 +23,18 @@ Future<File?> docUp() async {
     final image = await ImagePicker().pickMedia();
     if (image == null) return null;
     final File imageTemporary = File(image.path);
+    return imageTemporary;
+    // ignore: empty_catches
+  } on String {}
+  return null;
+}
+
+Future<List<File>?> docUps() async {
+  try {
+    final image = await ImagePicker().pickMultipleMedia();
+    final List<File> imageTemporary = image.map((e) {
+      return File(e.path);
+    }).toList();
     return imageTemporary;
     // ignore: empty_catches
   } on String {}
