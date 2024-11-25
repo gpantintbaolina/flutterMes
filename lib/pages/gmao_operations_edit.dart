@@ -49,6 +49,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   List<Map> comments = [];
   List<Map> files = [];
   List<Map> taskss = [];
+  List<Map> taskToBackend = [];
 
   TextEditingController assetIndividual = TextEditingController();
   TextEditingController location = TextEditingController();
@@ -204,12 +205,12 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
             '#type_id': element['maintenance_task_type']['id'],
             'Tipo': element['maintenance_task_type']['name'],
             'Tarea': element['description_task'],
-            '#select': element['#select'] ?? false,
-            '#Procedimientos': element['task_procedures']
+            '#select': element['execute'] ?? false,
+            '#Procedimientos': element['task_procedures'],
+            '#register_backend': element
           });
         }
       }
-
       if (mounted) {
         setState(() {
           formRaw = response;
@@ -225,6 +226,15 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           hs = register['hs'];
           idAssetGeneral = register['individual']['asset']['id'];
           taskss = normalize;
+          taskToBackend = normalize.map(
+            (e) {
+              final Map registeBack = e['#register_backend'];
+              return {
+                ...registeBack,
+                ...{'execute': e['#select']}
+              };
+            },
+          ).toList();
 
           // valueReplacement?.addAll(listRaw);
           // status = register?['status_id']?['name'] ?? '';
@@ -410,7 +420,6 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     List<Widget> tasksToDo = [];
     if (taskss.isNotEmpty) {
       for (var element in taskss) {
-        print('elementelement $element');
         tasksToDo.add(Padding(
           padding: const EdgeInsets.all(8.0),
           child: ItemMesDataTable(
@@ -418,7 +427,18 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
               element: element,
               listCard: taskss,
               select: true,
-              selectHandler: (List<Map<dynamic, dynamic>> a) {},
+              selectHandler: (List<Map<dynamic, dynamic>> a) {
+                print(a);
+                setState(() {
+                  taskToBackend = a.map((e) {
+                    final Map registeBack = e['#register_backend'];
+                    return {
+                      ...registeBack,
+                      ...{'execute': e['#select']}
+                    };
+                  }).toList();
+                });
+              },
               rowRaw: [
                 ...listFlex(
                     keys: element.keys.toList(),
@@ -633,7 +653,6 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         );
                       },
                     );
-                    print(ab);
                     if (ab is Map && mounted) {
                       Navigator.pop(context, true);
                     }
@@ -651,19 +670,23 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         final DateTime currentTime = DateTime.timestamp();
                         try {
                           // ignore: use_build_context_synchronously
-                          await GetHttpClientCustom().putUrl(
+                          await GetHttpClientCustom().postDio(
                               context: context,
                               urlPath: 'api/v1/gmao/order2/${widget.id}',
-                              jsonData: {
-                                'date_pause_time': currentTime.toString(),
-                                'status_id': 7,
-                                'hs': hs,
-                              });
+                              jsonData: FormData.fromMap(
+                                {
+                                  'date_pause_time': currentTime.toString(),
+                                  'tasks': jsonEncode(taskToBackend),
+                                  'status_id': 7,
+                                  'hs': hs,
+                                  '_method': 'PUT'
+                                },
+                              ));
                           handleRegister();
-                        } on String catch (e) {
+                        } on DioException catch (e) {
                           if (mounted) {
-                            ScaffoldMessenger.of(context)
-                                .showSnackBar(snackBarFinalError(e));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                snackBarFinalError(e.message ?? ''));
                           }
                         }
                       },
@@ -679,20 +702,22 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                             currentTime.difference(pauseTime!).inSeconds;
                         try {
                           // ignore: use_build_context_synchronously
-                          await GetHttpClientCustom().putUrl(
+                          await GetHttpClientCustom().postDio(
                               context: context,
                               // loader: false,
                               urlPath: 'api/v1/gmao/order2/${widget.id}',
-                              jsonData: {
+                              jsonData: FormData.fromMap({
                                 'date_pause_time': currentTime.toString(),
                                 'status_id': 6,
-                                'hs': difference.toString()
-                              });
+                                'hs': difference.toString(),
+                                'tasks': jsonEncode(taskToBackend),
+                                '_method': 'PUT'
+                              }));
                           await handleRegister();
-                        } on String catch (e) {
+                        } on DioException catch (e) {
                           if (mounted) {
-                            ScaffoldMessenger.of(context)
-                                .showSnackBar(snackBarFinalError(e));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                snackBarFinalError(e.message ?? ''));
                           }
                         }
                       },
@@ -722,25 +747,27 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                 currentTime.difference(pauseTime!).inSeconds;
                             try {
                               // ignore: use_build_context_synchronously
-                              await GetHttpClientCustom().putUrl(
+                              await GetHttpClientCustom().postDio(
                                   context: context,
                                   // loader: false,
                                   urlPath: 'api/v1/gmao/order2/${widget.id}',
-                                  jsonData: {
+                                  jsonData: FormData.fromMap({
                                     'date_pause_time': currentTime.toString(),
                                     'date_end_time': currentTime.toString(),
                                     'status_id': 4,
                                     'comments': notes.text,
+                                    'tasks': jsonEncode(taskToBackend),
+                                    '_method': 'PUT',
                                     'hs': difference.toString()
-                                  });
+                                  }));
                               if (mounted) {
                                 closeDialog(context);
                               }
                               await handleRegister();
-                            } on String catch (e) {
+                            } on DioException catch (e) {
                               if (mounted) {
-                                ScaffoldMessenger.of(context)
-                                    .showSnackBar(snackBarFinalError(e));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                    snackBarFinalError(e.message ?? ''));
                               }
                             }
                           }
@@ -1022,24 +1049,28 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                               DateTime.timestamp();
                                           try {
                                             // ignore: use_build_context_synchronously
-                                            await GetHttpClientCustom().putUrl(
+                                            await GetHttpClientCustom().postDio(
                                                 context: context,
                                                 urlPath:
                                                     'api/v1/gmao/order2/${widget.id}',
-                                                jsonData: {
+                                                jsonData: FormData.fromMap({
                                                   'date_pause_time':
                                                       currentTime.toString(),
+                                                  'tasks':
+                                                      jsonEncode(taskToBackend),
+                                                  '_method': 'PUT',
                                                   'status_id': 14,
                                                   'hs': hs ?? '0',
-                                                });
+                                                }));
                                             if (mounted) {
                                               Navigator.pop(context);
                                             }
-                                          } on String catch (e) {
+                                          } on DioException catch (e) {
                                             if (mounted) {
                                               ScaffoldMessenger.of(context)
                                                   .showSnackBar(
-                                                      snackBarFinalError(e));
+                                                      snackBarFinalError(
+                                                          e.message ?? ''));
                                             }
                                           }
                                         },
@@ -1076,26 +1107,31 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                   DateTime.timestamp();
                                               try {
                                                 // ignore: use_build_context_synchronously
-                                                await GetHttpClientCustom().putUrl(
-                                                    context: context,
-                                                    urlPath:
-                                                        'api/v1/gmao/order2/${widget.id}',
-                                                    jsonData: {
-                                                      'date_pause_time':
-                                                          currentTime
-                                                              .toString(),
-                                                      'status_id': 11,
-                                                      'hs': hs ?? '0',
-                                                    });
+                                                await GetHttpClientCustom()
+                                                    .postDio(
+                                                        context: context,
+                                                        urlPath:
+                                                            'api/v1/gmao/order2/${widget.id}',
+                                                        jsonData:
+                                                            FormData.fromMap({
+                                                          'date_pause_time':
+                                                              currentTime
+                                                                  .toString(),
+                                                          'status_id': 11,
+                                                          '_method': 'PUT',
+                                                          'tasks': jsonEncode(
+                                                              taskToBackend),
+                                                          'hs': hs ?? '0',
+                                                        }));
                                                 if (mounted) {
                                                   Navigator.pop(context, true);
                                                 }
-                                              } on String catch (e) {
+                                              } on DioException catch (e) {
                                                 if (mounted) {
                                                   ScaffoldMessenger.of(context)
                                                       .showSnackBar(
                                                           snackBarFinalError(
-                                                              e));
+                                                              e.message ?? ''));
                                                 }
                                               }
                                             },
@@ -1119,27 +1155,32 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                   try {
                                                     // ignore: use_build_context_synchronously
                                                     await GetHttpClientCustom()
-                                                        .putUrl(
+                                                        .postDio(
                                                             context: context,
                                                             urlPath:
                                                                 'api/v1/gmao/order2/${widget.id}',
-                                                            jsonData: {
-                                                          'date_pause_time':
-                                                              currentTime
-                                                                  .toString(),
-                                                          'status_id': 7,
-                                                          'hs': hs ?? '0',
-                                                        });
+                                                            jsonData: FormData
+                                                                .fromMap({
+                                                              'date_pause_time':
+                                                                  currentTime
+                                                                      .toString(),
+                                                              'status_id': 7,
+                                                              '_method': 'PUT',
+                                                              'tasks': jsonEncode(
+                                                                  taskToBackend),
+                                                              'hs': hs ?? '0',
+                                                            }));
                                                     if (mounted) {
                                                       handleRegister();
                                                     }
-                                                  } on String catch (e) {
+                                                  } on DioException catch (e) {
                                                     if (mounted) {
                                                       ScaffoldMessenger.of(
                                                               context)
                                                           .showSnackBar(
                                                               snackBarFinalError(
-                                                                  e));
+                                                                  e.message ??
+                                                                      ''));
                                                     }
                                                   }
                                                 },

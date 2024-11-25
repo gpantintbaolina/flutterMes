@@ -199,7 +199,9 @@ class GetHttpClientCustom {
         // ignore: use_build_context_synchronously
         await urlDioDie(context: context, requestOptions: e.requestOptions);
       } else {
-        rethrow;
+        print('${e.response!.data}');
+        // ignore: use_rethrow_when_possible
+        throw e;
       }
     }
   }
