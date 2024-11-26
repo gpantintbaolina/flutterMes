@@ -623,6 +623,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                   jsonData: {
                                                     'date_start_time':
                                                         currentTime.toString(),
+                                                    'tasks': jsonEncode(
+                                                        taskToBackend),
                                                     'date_pause_time':
                                                         currentTime.toString(),
                                                     'status_id': 7,
