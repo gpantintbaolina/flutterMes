@@ -1,8 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/comments_component.dart';
 import 'package:flutter_application_1/components/expansion_tile_component.dart';
@@ -60,7 +60,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   // TextEditingController replacement = TextEditingController();
   TextEditingController notes = TextEditingController();
   DateTime? pauseTime;
-  String? hs;
+  int hs = 0;
+  Timer? timer;
   Map formRaw = {};
   int? idAssetGeneral;
 
@@ -71,6 +72,49 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
       // getAssets();
       config();
     });
+  }
+
+  @override
+  void dispose() {
+    // TODO: implement dispose
+    super.dispose();
+    detenerTimer();
+  }
+
+  void diferenciaEnSegundos(String fechaString) {
+    DateTime fechaActual = DateTime.now();
+    DateTime fechaDada =
+        DateTime.parse(fechaString); // Convierte la cadena a DateTime
+
+    // Calcula la diferencia en segundos
+    int diferencia = fechaActual.difference(fechaDada).inSeconds;
+
+    // Actualiza hs con la diferencia calculada
+    hs += diferencia;
+
+    // Inicia el temporizador para incrementar hs cada segundo
+    timer?.cancel(); // Cancela cualquier temporizador existente
+    timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() {
+        hs++;
+      });
+      print(hs);
+    });
+  }
+
+  void detenerTimer() {
+    timer?.cancel(); // Método para detener el temporizador si es necesario
+  }
+
+  handleHs() {
+    //     response.date_pause_time &&
+    // response.date_pause_time !== '0000-00-00 00:00:00' &&
+    // response.status_id === 7
+    if (valueState == 7 &&
+        formRaw['data']['date_pause_time'] != null &&
+        formRaw['data']['date_pause_time'] != '0000-00-00 00:00:00') {
+      diferenciaEnSegundos(formRaw['data']['date_pause_time']);
+    }
   }
 
   config() async {
@@ -223,7 +267,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           dateRequest.text = register?['start_date'] ?? '';
           notes.text = register?['comments'] ?? '';
           pauseTime = DateTime.tryParse(register['date_pause_time']);
-          hs = register['hs'];
+          hs = int.tryParse(register['hs']) ?? 0;
           idAssetGeneral = register['individual']['asset']['id'];
           taskss = normalize;
           taskToBackend = normalize.map(
@@ -241,6 +285,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           // assetIndividual.text = register['individual']['asset']['name_asset'];
         });
       }
+      handleHs();
       await handleLocation();
       await handleTypeAsset();
     } on String catch (e) {
@@ -700,8 +745,6 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                   ? ButtonElevatorComponent(
                       onPressed: () async {
                         final DateTime currentTime = DateTime.timestamp();
-                        final difference =
-                            currentTime.difference(pauseTime!).inSeconds;
                         try {
                           // ignore: use_build_context_synchronously
                           await GetHttpClientCustom().postDio(
@@ -711,10 +754,11 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                               jsonData: FormData.fromMap({
                                 'date_pause_time': currentTime.toString(),
                                 'status_id': 6,
-                                'hs': difference.toString(),
+                                'hs': hs,
                                 'tasks': jsonEncode(taskToBackend),
                                 '_method': 'PUT'
                               }));
+                          detenerTimer();
                           await handleRegister();
                         } on DioException catch (e) {
                           if (mounted) {
@@ -745,8 +789,6 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         } else {
                           handleSend() async {
                             final DateTime currentTime = DateTime.timestamp();
-                            final difference =
-                                currentTime.difference(pauseTime!).inSeconds;
                             try {
                               // ignore: use_build_context_synchronously
                               await GetHttpClientCustom().postDio(
@@ -760,7 +802,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                     'comments': notes.text,
                                     'tasks': jsonEncode(taskToBackend),
                                     '_method': 'PUT',
-                                    'hs': difference.toString()
+                                    'hs': hs
                                   }));
                               if (mounted) {
                                 closeDialog(context);
@@ -1065,6 +1107,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                   'hs': hs ?? '0',
                                                 }));
                                             if (mounted) {
+                                              detenerTimer();
                                               Navigator.pop(context);
                                             }
                                           } on DioException catch (e) {
@@ -1126,6 +1169,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                           'hs': hs ?? '0',
                                                         }));
                                                 if (mounted) {
+                                                  detenerTimer();
                                                   Navigator.pop(context, true);
                                                 }
                                               } on DioException catch (e) {
@@ -1173,6 +1217,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                               'hs': hs ?? '0',
                                                             }));
                                                     if (mounted) {
+                                                      detenerTimer();
                                                       handleRegister();
                                                     }
                                                   } on DioException catch (e) {
