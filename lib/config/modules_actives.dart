@@ -15,6 +15,9 @@ final Map<String, Function(BuildContext context)> modulesActives = {
   'gmao_special_orders': (BuildContext context) {
     RoutesV2().gmaoSpecialOperationCreate(context: context);
   },
+  'gmao_report_merma': (BuildContext context) {
+    RoutesV2().gmaoReportMerma(context: context);
+  },
   // CAE
   'workers': (BuildContext context) {
     RoutesV2().caeWorkerList(context: context);
