@@ -18,6 +18,9 @@ final Map<String, Function(BuildContext context)> modulesActives = {
   'gmao_report_merma': (BuildContext context) {
     RoutesV2().gmaoReportMerma(context: context);
   },
+  'gmao_requests': (BuildContext context) {
+    RoutesV2().gmaoRequestList(context: context);
+  },
   // CAE
   'workers': (BuildContext context) {
     RoutesV2().caeWorkerList(context: context);

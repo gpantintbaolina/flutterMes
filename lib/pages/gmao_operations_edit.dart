@@ -1104,7 +1104,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                       jsonEncode(taskToBackend),
                                                   '_method': 'PUT',
                                                   'status_id': 14,
-                                                  'hs': hs ?? '0',
+                                                  'hs': hs,
                                                 }));
                                             if (mounted) {
                                               detenerTimer();
@@ -1166,7 +1166,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                           '_method': 'PUT',
                                                           'tasks': jsonEncode(
                                                               taskToBackend),
-                                                          'hs': hs ?? '0',
+                                                          'hs': hs,
                                                         }));
                                                 if (mounted) {
                                                   detenerTimer();
@@ -1214,7 +1214,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                               '_method': 'PUT',
                                                               'tasks': jsonEncode(
                                                                   taskToBackend),
-                                                              'hs': hs ?? '0',
+                                                              'hs': hs,
                                                             }));
                                                     if (mounted) {
                                                       detenerTimer();

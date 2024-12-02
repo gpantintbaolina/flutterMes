@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_file_downloader/flutter_file_downloader.dart';
 import 'package:image_gallery_saver/image_gallery_saver.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 downloadFile({required url, required context}) {
@@ -44,4 +46,27 @@ saveNetworkImage({required url, required context}) async {
     snackBarFinalErrorFull(
         context: context, e: 'Ups, Error al descarga el documento');
   }
+}
+
+Future<List<File>> convertLinksToFiles(List<String> links) async {
+  List<File> files = [];
+  String path = await getLocalPath();
+
+  for (String link in links) {
+    // Aquí puedes usar http para descargar el contenido del enlace
+    // Suponiendo que ya tienes el contenido descargado como `data`
+    // String data = await downloadData(link);
+
+    // Creando un archivo
+    File file = File('$path/${link.split('/').last}');
+    // Escribir datos en el archivo (aquí deberías usar el contenido real)
+    await file.writeAsString('Contenido del archivo'); // Reemplaza con `data`
+    files.add(file);
+  }
+  return files;
+}
+
+Future<String> getLocalPath() async {
+  final directory = await getApplicationDocumentsDirectory();
+  return directory.path;
 }

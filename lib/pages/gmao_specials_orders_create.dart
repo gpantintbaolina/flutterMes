@@ -27,7 +27,6 @@ import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:qr_code_scanner/qr_code_scanner.dart';
 
 class GmaoSpecialsOrderCrudPage extends StatefulWidget {
-  final int id = 187;
   const GmaoSpecialsOrderCrudPage({
     super.key,
   });
@@ -309,37 +308,6 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
     }
   }
 
-  handleGetComments() async {
-    try {
-      // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
-        context: context,
-        mounted: mounted,
-        loader: false,
-        urlPath: 'api/v1/gmao/message/order/${widget.id}',
-      );
-      final register = response['data'];
-      final List<Map> listRaw = [];
-      for (var element in register) {
-        listRaw.add({
-          'id': element['id'],
-          'message': element['message'],
-          'username': element['user']['name'] +
-              ' ' +
-              element['user']['first_last_name'],
-          'create_at': element['date_time']
-        });
-      }
-      setState(() {
-        comments = listRaw;
-      });
-    } on String catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
-      }
-    }
-  }
-
   handleFiles(Map register) {
     setState(() {
       files = [];
@@ -376,26 +344,6 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
     }
   }
 
-  handleSendComment(String message) async {
-    try {
-      // ignore: use_build_context_synchronously
-      await GetHttpClientCustom().postUrl(
-          context: context,
-          // loader: false,
-          urlPath: 'api/v1/gmao/message/create',
-          jsonData: {'order_id': widget.id, 'message': message});
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            snackBarFinalSuccessful('Comentario añadido correctamente'));
-      }
-      await handleGetComments();
-    } on String catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
-      }
-    }
-  }
-
   handleLocation() async {
     try {
       // ignore: use_build_context_synchronously
@@ -409,43 +357,6 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
       setState(() {
         location.text = register;
       });
-    } on String catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
-      }
-    }
-  }
-
-  handleUpDoc(File? file) async {
-    try {
-      final File fileOfc = file ?? File('');
-      // await GetHttpClientCustom().upImage(
-      //     context: context,
-      //     loader: false,
-      //     // isFormData: true,
-      //     imageFile: file ?? File(''),
-      //     method: 'PUT',
-      //     key: 'file',
-      //     urlPath: 'api/v1/gmao/order2/${widget.id}',
-      //     jsonData: {
-      //       ...formRaw['data'],
-      //       ...{
-      //         'status_order': 7,
-      //       }
-      //     });
-
-      await GetHttpClientCustom().putUrl(
-          context: context,
-          urlPath: 'api/v1/gmao/order2/${widget.id}',
-          jsonData: {'file': fileOfc.openRead()});
-
-      // await GetHttpClientCustom().postImage(
-      //     context: context,
-      //     urlPath: 'api/v1/gmao/order2/${widget.id}',
-      //     formData: FormData.fromMap({
-      //       ...formRaw,
-      //       ...{'file[]': await MultipartFile.fromFile(file!.path)}
-      //     }));
     } on String catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
