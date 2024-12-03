@@ -19,6 +19,7 @@ import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/final/job_time.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
+import 'package:flutter_application_1/hooks/date_picker.dart';
 import 'package:flutter_application_1/hooks/dialog_loader.dart';
 import 'package:flutter_application_1/hooks/download_file.dart';
 import 'package:flutter_application_1/hooks/list_flex.dart';
@@ -100,6 +101,7 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
   TextEditingController hoursEstimated = TextEditingController();
   TextEditingController minutesEstimated = TextEditingController();
   TextEditingController descriptionOrder = TextEditingController();
+  List staffsRaw = [];
   // api/v1/personal/staff/list
   @override
   void reassemble() {
@@ -122,6 +124,7 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
           mounted: mounted);
 
       final register = response['data'];
+      final registerOrder = response['data']?['order'] ?? {};
       final List filesUrls =
           register['file'] == null ? [] : jsonDecode(register['file']);
       final List<Map> filesRaw = filesUrls.map((e) {
@@ -140,6 +143,9 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
         serveryValue = register['severity_level_id'];
         description.text = register['description_request'];
         filesRequest = filesRaw;
+        descriptionOrder.text = registerOrder?['description_order'] ?? '';
+        dateRequest.text = registerOrder?['start_date'] ?? '';
+        valueStaff = registerOrder?['executor']?['staff_id'];
       });
     } on String catch (e) {
       if (mounted) {
@@ -345,6 +351,7 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
         ));
       }
       setState(() {
+        staffsRaw = register;
         staffs = listRaw;
       });
     } on String catch (e) {
@@ -733,76 +740,74 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
           textContent: 'Ejecucción  de mantenimiento',
           size: 16,
         ),
-        //     TextButton(
-        // child: const Icon(Icons.search),
-        // onPressed: () {
-        //   showDialogComponent(context,
-        //       title:
-        //           const TextSingleComponent(textContent: 'Buscar'),
-        //       content: SizedBox(
-        //           width: 300,
-        //           height: 100,
-        //           child: Column(
-        //             children: [
-        //               Autocomplete(
-        //                 // fieldViewBuilder: (context,
-        //                 //     textEditingController,
-        //                 //     focusNode,
-        //                 //     onFieldSubmitted) {
-        //                 //   return const TextFieldComponent(
-        //                 //       label: 'MSGNRL09');
-        //                 // },
-        //                 displayStringForOption: (option) {
-        //                   return option.$2['codeCompany'] +
-        //                       '-' +
-        //                       option.$2['asset']['name_asset'];
-        //                 },
-        //                 optionsBuilder: (textEditingValue) {
-        //                   // element['codeCompany'] + '-' + element['asset']['name_asset']
-        //                   return assetsAll.where(
-        //                     (element) {
-        //                       final String combinedString =
-        //                           (element['codeCompany'] +
-        //                                   '-' +
-        //                                   element['asset']
-        //                                       ['name_asset'])
-        //                               .toString()
-        //                               .toLowerCase();
-        //                       // Convertir el texto de búsqueda a minúsculas
-        //                       final String searchText =
-        //                           textEditingValue.text
-        //                               .toLowerCase();
-        //                       return combinedString
-        //                           .contains(searchText);
-        //                     },
-        //                   ).indexed;
-        //                 },
-        //                 onSelected: (a) {
-        //                   setState(() {
-        //                     valueAssets = a.$2['id'];
-        //                   });
-        //                   handleLocation();
-        //                   handleTypeAsset();
-        //                   closeDialog(context);
-        //                 },
-        //               )
-        //             ],
-        //           )));
-        // }),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8.0),
-          child: SelectComponent(
-            validator: Validators().noNullField,
-            value: valueStaff,
-            items: staffs,
-            onChanged: (p0) {
-              setState(() {
-                valueStaff = p0;
-              });
-            },
-            label: 'Personal',
+          child: Row(
+            children: [
+              Flexible(
+                child: SelectComponent(
+                  validator: Validators().noNullField,
+                  value: valueStaff,
+                  items: staffs,
+                  onChanged: (p0) {
+                    setState(() {
+                      valueStaff = p0;
+                    });
+                  },
+                  label: 'Personal',
+                ),
+              ),
+              TextButton(
+                  child: const Icon(Icons.search),
+                  onPressed: () {
+                    showDialogComponent(context,
+                        title: const TextSingleComponent(textContent: 'Buscar'),
+                        content: SizedBox(
+                            width: 300,
+                            height: 100,
+                            child: Column(
+                              children: [
+                                Autocomplete(
+                                  // fieldViewBuilder: (context,
+                                  //     textEditingController,
+                                  //     focusNode,
+                                  //     onFieldSubmitted) {
+                                  //   return const TextFieldComponent(
+                                  //       label: 'MSGNRL09');
+                                  // },
+                                  displayStringForOption: (option) {
+                                    return option.$2['fullname'];
+                                  },
+                                  optionsBuilder: (textEditingValue) {
+                                    // element['codeCompany'] + '-' + element['asset']['name_asset']
+                                    return staffsRaw.where(
+                                      (element) {
+                                        final String combinedString =
+                                            (element['fullname'])
+                                                .toString()
+                                                .toLowerCase();
+                                        // Convertir el texto de búsqueda a minúsculas
+                                        final String searchText =
+                                            textEditingValue.text.toLowerCase();
+                                        return combinedString
+                                            .contains(searchText);
+                                      },
+                                    ).indexed;
+                                  },
+                                  onSelected: (a) {
+                                    setState(() {
+                                      valueStaff = a.$2['id'];
+                                    });
+                                    closeDialog(context);
+                                  },
+                                )
+                              ],
+                            )));
+                  }),
+            ],
           ),
         ),
+
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
@@ -837,6 +842,27 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
               ))
             ],
           ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: TextFieldComponent(
+              controller: dateRequest,
+              enabled: true,
+              validator: Validators().noNullField,
+              onTap: () async {
+                final DateTime? datePick = await datePickerCustom(context,
+                    disabledDates: (DateTime day) {
+                  return day.isAfter(
+                          DateTime.now().subtract(const Duration(days: 1))) ||
+                      day.isAtSameMomentAs(DateTime.now());
+                }, initialDate: DateTime.now());
+                if (datePick != null) {
+                  setState(() {
+                    dateRequest.text = datePick.toString().split(' ')[0];
+                  });
+                }
+              },
+              label: 'Fecha de inicio estimado'),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
@@ -973,7 +999,7 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
         // if (_formKey.currentState?.validate() == true) {
         //   handleSendForm();
         // }
-        widget.status != 5
+        widget.status == 9 || widget.status == 1
             ? ButtonIconComponent(
                 color: Theme.of(context).colorScheme.onSecondary,
                 icon: Icons.document_scanner,
@@ -992,7 +1018,7 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
                   }
                 })
             : const SizedBox.shrink(),
-        widget.status != 5
+        widget.status == 9 || widget.status == 1
             ? ButtonIconComponent(
                 color: Theme.of(context).colorScheme.onSecondary,
                 icon: Icons.close,
@@ -1036,7 +1062,7 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
                       ]));
                 })
             : const SizedBox.shrink(),
-        widget.status != 5
+        widget.status == 9 || widget.status == 1
             ? ButtonIconComponent(
                 color: Theme.of(context).colorScheme.onSecondary,
                 icon: Icons.check,
@@ -1057,6 +1083,7 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
                             'estimated_min': minutesEstimated.text,
                             'priority_id': valuePriority,
                             'severity_level_id': serveryValue,
+                            'start_date': dateRequest.text,
                             'bill': 0
                           }));
                       await GetHttpClientCustom().postDio(
@@ -1077,7 +1104,7 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
             : Padding(
                 padding: const EdgeInsets.only(right: 16.0),
                 child: TextSingleComponent(
-                  textContent: 'Rechazado',
+                  textContent: widget.id == 5 ? 'Rechazado' : 'Aprobado',
                   colorString: Theme.of(context).colorScheme.onSecondary,
                 ),
               ),

@@ -71,12 +71,16 @@ class RoutesV2 {
         CupertinoPageRoute(builder: (context) => const GmaoReportMermaList()));
   }
 
-  gmaoRequestsCrud({required BuildContext context, required int idForm}) async {
+  gmaoRequestsCrud(
+      {required BuildContext context,
+      required int idForm,
+      required String statusText}) async {
     await Navigator.push(
         context,
         CupertinoPageRoute(
             builder: (context) => GmaoRequestCrud(
                   formUpdate: idForm,
+                  statusText: statusText,
                 )));
   }
   // GmaoRequestList
@@ -91,9 +95,12 @@ class RoutesV2 {
         CupertinoPageRoute(builder: (context) => const GmaoRequestAdminList()));
   }
 
-  gmaoRequestAdminForm(
-      {required BuildContext context, required id, required status}) {
-    Navigator.push(
+  gmaoRequestAdminForm({
+    required BuildContext context,
+    required id,
+    required status,
+  }) async {
+    await Navigator.push(
         context,
         CupertinoPageRoute(
             builder: (context) =>

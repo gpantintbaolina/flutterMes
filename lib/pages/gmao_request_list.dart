@@ -26,6 +26,7 @@ class _GmaoRequestListState extends State<GmaoRequestList> {
             onPressed: () async {
               await RoutesV2().gmaoRequestsCrud(
                 context: context,
+                statusText: '',
                 idForm: -1,
               );
               setState(() {
@@ -35,9 +36,9 @@ class _GmaoRequestListState extends State<GmaoRequestList> {
       ],
       onClick: (element) async {
         await RoutesV2().gmaoRequestsCrud(
-          context: context,
-          idForm: element['gp_id'],
-        );
+            context: context,
+            idForm: element['gp_id'],
+            statusText: element['gp_state']);
         setState(() {
           reloder = !reloder;
         });

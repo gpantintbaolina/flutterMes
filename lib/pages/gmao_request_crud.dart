@@ -26,7 +26,9 @@ import 'package:qr_code_scanner/qr_code_scanner.dart';
 
 class GmaoRequestCrud extends StatefulWidget {
   final int formUpdate;
-  const GmaoRequestCrud({super.key, required this.formUpdate});
+  final String statusText;
+  const GmaoRequestCrud(
+      {super.key, required this.formUpdate, required this.statusText});
 
   @override
   State<GmaoRequestCrud> createState() => _GmaoRequestCrudState();
@@ -50,6 +52,7 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
 
   List<Map> comments = [];
   List<File> files = [];
+  List<Map> filesUrlsG = [];
   List<Map> taskss = [];
 
   int? valueAssets;
@@ -104,11 +107,12 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
           mounted: mounted);
 
       final register = response['data'];
-      final List filesRaw =
+      final List filesUrls =
           register['file'] == null ? [] : jsonDecode(register['file']);
-      final filesDone = await convertLinksToFiles(filesRaw.map((e) {
-        return e['url'] as String;
-      }).toList());
+      final List<Map> filesRaw = filesUrls.map((e) {
+        final Map a = e;
+        return {...a};
+      }).toList();
       setState(() {
         formRaw = register;
         valueAssets = register['individual']['id'];
@@ -117,7 +121,7 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
         valuePriority = register['priority_id'];
         serveryValue = register['severity_level_id'];
         description.text = register['description_request'];
-        files = filesDone;
+        filesUrlsG = filesRaw;
       });
     } on String catch (e) {
       if (mounted) {
@@ -172,6 +176,39 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
     await handleGetReplacement();
     if (mounted) {
       closeDialog(context);
+    }
+  }
+
+  handleSendFormUpdate() async {
+    try {
+      final formData = FormData.fromMap({
+        'individual_asset_id': valueAssets,
+        'maintenance_type_id': valueType,
+        'description_request': description.text,
+        'priority_id': valuePriority,
+        'severity_level_id': serveryValue,
+        '_method': 'PUT'
+      });
+      // formData.('_method', 'put');
+      final FormData formDataFull =
+          await multipleFiles(images: files, formData: formData);
+
+      await GetHttpClientCustom().postDio(
+        jsonData: formDataFull,
+        context: context,
+        urlPath: 'api/v1/gmao/main2/${widget.formUpdate}?uid=gmao_requests',
+      );
+
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalSuccessful('Solicitud actualizada'));
+      }
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
+      }
     }
   }
 
@@ -594,6 +631,16 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
       keyForm: _formKey,
       crossAxisAlignment: CrossAxisAlignment.start,
       widgetList: [
+        widget.formUpdate != -1
+            ? Padding(
+                padding: const EdgeInsets.only(top: 8.0),
+                child: TextFieldComponent(
+                  label: 'gp_state',
+                  enabled: false,
+                  controller: TextEditingController(text: widget.statusText),
+                ),
+              )
+            : const SizedBox.shrink(),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -763,11 +810,62 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
               controller: description,
               label: 'MSINPUT05'),
         ),
-
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 16),
           child: TitleComponent(
-            textContent: 'Documentos:',
+            textContent: 'Documentos (Enviados):',
+            size: 16,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: filesUrlsG
+                .map((e) => ButtonFilledIconTextComponent(
+                    styles:
+                        ButtonStyle(padding: WidgetStateProperty.resolveWith(
+                      (states) {
+                        return EdgeInsets.all(16);
+                      },
+                    )),
+                    // color: Theme.of(context).colorScheme.primary,
+                    iconAlignment: IconAlignment.start,
+                    textContent: routeUserString(e['name']),
+                    icon: Icons.document_scanner,
+                    onPressed: () async {
+                      final File? deleting = await showDialogComponent(context,
+                          title: const TitleComponent(
+                            textContent: 'Opciones',
+                            size: 16,
+                          ),
+                          content: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ButtonFilledIconTextComponent(
+                                  iconAlignment: IconAlignment.start,
+                                  textContent: 'Descargar',
+                                  icon: Icons.download,
+                                  onPressed: () {
+                                    saveNetworkImage(
+                                        url: e['url'], context: context);
+                                  })
+                            ],
+                          ));
+                      if (deleting != null) {
+                        setState(() {
+                          files.remove(deleting);
+                        });
+                      }
+                    }))
+                .toList(),
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 16),
+          child: TitleComponent(
+            textContent: 'Documentos (Sin enviar):',
             size: 16,
           ),
         ),
@@ -789,31 +887,28 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
                     textContent: routeUser(e),
                     icon: Icons.document_scanner,
                     onPressed: () async {
-                      if (widget.formUpdate == -1) {
-                        final File? deleting =
-                            await showDialogComponent(context,
-                                title: const TitleComponent(
-                                  textContent: 'Opciones',
-                                  size: 16,
-                                ),
-                                content: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    ButtonFilledIconTextComponent(
-                                        iconAlignment: IconAlignment.start,
-                                        textContent: 'Eliminar',
-                                        icon: Icons.delete,
-                                        onPressed: () {
-                                          Navigator.pop(context, e);
-                                        })
-                                  ],
-                                ));
-                        if (deleting != null) {
-                          setState(() {
-                            files.remove(deleting);
-                          });
-                        }
-                      } else {}
+                      final File? deleting = await showDialogComponent(context,
+                          title: const TitleComponent(
+                            textContent: 'Opciones',
+                            size: 16,
+                          ),
+                          content: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ButtonFilledIconTextComponent(
+                                  iconAlignment: IconAlignment.start,
+                                  textContent: 'Eliminar',
+                                  icon: Icons.delete,
+                                  onPressed: () {
+                                    Navigator.pop(context, e);
+                                  })
+                            ],
+                          ));
+                      if (deleting != null) {
+                        setState(() {
+                          files.remove(deleting);
+                        });
+                      }
                     }))
                 .toList(),
           ),
@@ -862,7 +957,9 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
             icon: Icons.send,
             onPressed: () async {
               if (_formKey.currentState?.validate() == true) {
-                handleSendForm();
+                widget.formUpdate == -1
+                    ? handleSendForm()
+                    : handleSendFormUpdate();
               }
             }),
       ],

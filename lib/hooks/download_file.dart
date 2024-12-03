@@ -30,6 +30,7 @@ downloadFile({required url, required context}) {
 
 saveNetworkImage({required url, required context}) async {
   final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
+  print('https://${user.justTenant}.tenant.$domainDefine$url');
   try {
     var response = await Dio().get(
         'https://${user.justTenant}.tenant.$domainDefine$url',
