@@ -15,6 +15,8 @@ import 'package:flutter_application_1/pages/gmao_operations_list.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list_request_replament.dart';
 import 'package:flutter_application_1/pages/gmao_replament_for_operation_list.dart';
 import 'package:flutter_application_1/pages/gmao_report_merma_list.dart';
+import 'package:flutter_application_1/pages/gmao_request_admin_form.dart';
+import 'package:flutter_application_1/pages/gmao_request_admin_list.dart';
 import 'package:flutter_application_1/pages/gmao_request_crud.dart';
 import 'package:flutter_application_1/pages/gmao_request_list.dart';
 import 'package:flutter_application_1/pages/gmao_specials_orders_create.dart';
@@ -82,6 +84,20 @@ class RoutesV2 {
   gmaoRequestList({required BuildContext context}) {
     Navigator.push(context,
         CupertinoPageRoute(builder: (context) => const GmaoRequestList()));
+  }
+
+  gmaoRequestAdminList({required BuildContext context}) {
+    Navigator.push(context,
+        CupertinoPageRoute(builder: (context) => const GmaoRequestAdminList()));
+  }
+
+  gmaoRequestAdminForm(
+      {required BuildContext context, required id, required status}) {
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) =>
+                GmaoRequestAdminForm(id: id, status: status)));
   }
 
   businessesList({required BuildContext context}) {

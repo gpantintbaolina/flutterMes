@@ -7,6 +7,10 @@ String routeUser(File e) {
   return e.path.split('/').last;
 }
 
+String routeUserString(String e) {
+  return e.split('/').last;
+}
+
 Future<File?> imageCamera() async {
   try {
     final image = await ImagePicker().pickImage(source: ImageSource.camera);

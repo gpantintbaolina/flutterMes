@@ -55,6 +55,7 @@ class _GmaoRequestListState extends State<GmaoRequestList> {
           'gp_type_maintenance_2':
               element?['maintype']?['name_maintenancetype'] ?? '',
           'Notas': element?['description_request'] ?? '',
+          'Motivo': element?['rejection_reason'] ?? ''
           // 'gp_priority': element['priority']['name_priority'] ?? '',
         };
       },

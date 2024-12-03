@@ -104,7 +104,8 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
           mounted: mounted);
 
       final register = response['data'];
-      final List filesRaw = jsonDecode(register['file']);
+      final List filesRaw =
+          register['file'] == null ? [] : jsonDecode(register['file']);
       final filesDone = await convertLinksToFiles(filesRaw.map((e) {
         return e['url'] as String;
       }).toList());

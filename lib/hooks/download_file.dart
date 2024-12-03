@@ -16,11 +16,8 @@ downloadFile({required url, required context}) {
   print('DOWNLOAD https://${user.justTenant}.tenant.$domainDefine$url');
   return FileDownloader.downloadFile(
     url: 'https://${user.justTenant}.tenant.$domainDefine$url',
-    onProgress: (fileName, progress) {
-      print('aaaaa');
-    },
+    onProgress: (fileName, progress) {},
     onDownloadCompleted: (path) {
-      print('qlqlq');
       ScaffoldMessenger.of(context)
           .showSnackBar(snackBarFinalSuccessful('Descarga realizada'));
     },
@@ -39,6 +36,19 @@ saveNetworkImage({required url, required context}) async {
         options: Options(responseType: ResponseType.bytes));
     await ImageGallerySaver.saveImage(Uint8List.fromList(response.data),
         quality: 60, name: "getAssetsDoc");
+    Navigator.pop(context);
+    snackBarFinalSucessFull(
+        context: context, e: 'Documento descargado correctamente');
+  } catch (e) {
+    snackBarFinalErrorFull(
+        context: context, e: 'Ups, Error al descarga el documento');
+  }
+}
+
+saveFileImage({required File file, required context}) async {
+  try {
+    final bytes = file.readAsBytesSync();
+    await ImageGallerySaver.saveImage(bytes, quality: 60, name: "getAssetsDoc");
     Navigator.pop(context);
     snackBarFinalSucessFull(
         context: context, e: 'Documento descargado correctamente');
