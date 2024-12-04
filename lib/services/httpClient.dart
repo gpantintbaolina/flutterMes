@@ -286,7 +286,9 @@ class GetHttpClientCustom {
         await urlTokenDie(resStatus: 401, context: context, map: {});
       } else {
         final reply = await response.transform(utf8.decoder).join();
-        final Map map = jsonDecode(reply);
+        print(reply);
+        final Map map =
+            reply.contains('<!DOCTYPE html>') ? {} : jsonDecode(reply);
         await urlTokenDie(
             resStatus: response.statusCode, context: context, map: map);
       }

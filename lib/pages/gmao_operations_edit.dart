@@ -613,18 +613,6 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                         'epis_approved': 0,
                                                         'id': widget.id,
                                                       }));
-                                              // await GetHttpClientCustom().putUrl(
-                                              //     context: context,
-                                              //     urlPath:
-                                              //         'api/v1/gmao/order2/${widget.id}',
-                                              //     jsonData: {
-                                              //       'date_start_time':
-                                              //           currentTime.toString(),
-                                              //       'date_pause_time':
-                                              //           currentTime.toString(),
-                                              //       'status_id': 7,
-                                              //       'hs': '0',
-                                              //     });
                                               if (mounted) {
                                                 Navigator.pop(context,
                                                     {'episCancel': true});

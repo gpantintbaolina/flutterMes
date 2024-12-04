@@ -12,6 +12,7 @@ import 'package:flutter_application_1/pages/epis_assigment_list.dart';
 import 'package:flutter_application_1/pages/gmao_asset2_list_page.dart';
 import 'package:flutter_application_1/pages/gmao_maintenance_order_form.dart';
 import 'package:flutter_application_1/pages/gmao_maintenance_order_list.dart';
+import 'package:flutter_application_1/pages/gmao_maintenance_order_form_create.dart';
 import 'package:flutter_application_1/pages/gmao_operations_edit.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list_request_replament.dart';
@@ -72,6 +73,14 @@ class RoutesV2 {
                   id: id,
                 )));
   }
+
+  gmaoMaintenanceOrdersFormCreate({required BuildContext context}) async {
+    await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => const GmaoMaintenanceOrderFormCreate()));
+  }
+  // GmaoMmaintenanceOrderFormCreate
 
   gmaoSpecialOperationCreate({required BuildContext context}) {
     Navigator.push(
