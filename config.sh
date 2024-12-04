@@ -31,7 +31,7 @@ flutter build appbundle --release &&
 
 # Continúa con el resto de las tareas solo si el build fue exitoso
 echo "String domainDefine = 'preprod-dynamic.getassets-e.com/';
-    //'preprod-dynamic.getassets-e.com/'" > lib/config/domain.dart
+    //'app.getassets-e.com/'" > lib/config/domain.dart
 
 git add .
 git commit -m "new Feature"

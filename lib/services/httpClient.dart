@@ -275,16 +275,17 @@ class GetHttpClientCustom {
       // ignore: use_build_context_synchronously
       closeDialog(context);
     }
-    final reply = await response.transform(utf8.decoder).join();
-    final Map map = jsonDecode(reply);
 
     if (response.statusCode == 200) {
+      final reply = await response.transform(utf8.decoder).join();
+      final Map map = jsonDecode(reply);
       return map;
     } else {
       // ignore: use_build_context_synchronously
       if (response.statusCode == 302 || response.statusCode == 401) {
         await urlTokenDie(resStatus: 401, context: context, map: {});
       } else {
+        final reply = await response.transform(utf8.decoder).join();
         final Map map = jsonDecode(reply);
         await urlTokenDie(
             resStatus: response.statusCode, context: context, map: map);

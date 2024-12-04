@@ -99,12 +99,27 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
     super.didUpdateWidget(oldWidget);
     if (widget.urlGet != oldWidget.urlGet) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        setState(() {
+          listCard = [];
+        });
         getList();
       });
     }
 
     if (widget.reload != oldWidget.reload) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        setState(() {
+          listCard = [];
+        });
+        getList();
+      });
+    }
+
+    if (widget.moreFilters != oldWidget.moreFilters) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        setState(() {
+          listCard = [];
+        });
         getList();
       });
     }

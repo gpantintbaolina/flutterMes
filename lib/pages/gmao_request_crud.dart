@@ -752,19 +752,28 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
         //   child: TextFieldComponent(
         //       enabled: false, controller: typeAsset, label: 'MSDRLS12'),
         // ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: SelectComponent(
-              value: valueType,
-              validator: Validators().noNullField,
-              onChanged: (a) {
-                setState(() {
-                  valueType = a;
-                });
-              },
-              items: type,
-              label: 'Tipo de mantenimiento'),
-        ),
+        valueType == 2
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: TextFieldComponent(
+                  label: 'Tipo de mantenimiento',
+                  controller: TextEditingController(text: 'Preventiva'),
+                  enabled: false,
+                ),
+              )
+            : Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: SelectComponent(
+                    value: valueType,
+                    validator: Validators().noNullField,
+                    onChanged: (a) {
+                      setState(() {
+                        valueType = a;
+                      });
+                    },
+                    items: type,
+                    label: 'Tipo de mantenimiento'),
+              ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Flex(

@@ -10,6 +10,8 @@ import 'package:flutter_application_1/pages/cae_workers_tc2.dart';
 import 'package:flutter_application_1/pages/dashboard.dart';
 import 'package:flutter_application_1/pages/epis_assigment_list.dart';
 import 'package:flutter_application_1/pages/gmao_asset2_list_page.dart';
+import 'package:flutter_application_1/pages/gmao_maintenance_order_form.dart';
+import 'package:flutter_application_1/pages/gmao_maintenance_order_list.dart';
 import 'package:flutter_application_1/pages/gmao_operations_edit.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list_request_replament.dart';
@@ -52,6 +54,23 @@ class RoutesV2 {
   gmaoList({required BuildContext context}) {
     Navigator.push(context,
         CupertinoPageRoute(builder: (context) => const GmaoOperationsPage()));
+  }
+
+  gmaoMaintenanceOrders({required BuildContext context}) {
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => const GmaoMaintenanceOrderList()));
+  }
+
+  gmaoMaintenanceOrdersForm(
+      {required BuildContext context, required int id}) async {
+    await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => GmaoMaintenanceOrderForm(
+                  id: id,
+                )));
   }
 
   gmaoSpecialOperationCreate({required BuildContext context}) {
