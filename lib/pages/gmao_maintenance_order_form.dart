@@ -11,7 +11,6 @@ import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/expansion_tile_component.dart';
 import 'package:flutter_application_1/components/files_list_component.dart';
 import 'package:flutter_application_1/components/item_mes_data_table.dart';
-import 'package:flutter_application_1/components/replacement_list_component_gmao_operation.dart';
 
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
@@ -77,6 +76,9 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
   int? valueStaff;
   List<DropdownMenuItem> staffs = [];
 
+  int? valueType;
+  List<DropdownMenuItem> type = [];
+
   @override
   void initState() {
     super.initState();
@@ -88,11 +90,16 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
 
   config() async {
     dialogLoader(context);
-    handleGetPriority();
-    handleGetStatus();
-    handleGetStaff();
-    handleGetComments();
-    await handleGetReplacement();
+    final httpGets = [
+      handleGetPriority(),
+      handleGetStatus(),
+      handleGetStaff(),
+      handleGetComments(),
+      handleGetReplacement(),
+      handleGetype()
+    ];
+    await Future.wait(httpGets);
+
     await handleRegister();
     if (mounted) {
       closeDialog(context);
@@ -100,7 +107,7 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
   }
 
   // api/v1/gmao/status/list
-  handleGetStatus() async {
+  Future<void> handleGetStatus() async {
     try {
       // ignore: use_build_context_synchronously
       final response = await GetHttpClientCustom().getUrl(
@@ -133,7 +140,7 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
     }
   }
 
-  handleGetComments() async {
+  Future<void> handleGetComments() async {
     try {
       // ignore: use_build_context_synchronously
       final response = await GetHttpClientCustom().getUrl(
@@ -159,6 +166,37 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
           comments = listRaw;
         });
       }
+    } on String catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
+  Future<void> handleGetype() async {
+    try {
+      // ignore: use_build_context_synchronously
+      final response = await GetHttpClientCustom().getUrl(
+        context: context,
+        mounted: mounted,
+        loader: false,
+        urlPath: 'api/v1/gmao/maintenance/list2',
+      );
+      final register = response['data'];
+      final List<DropdownMenuItem> listRaw = [];
+      for (var element in register) {
+        listRaw.add(DropdownMenuItem(
+          value: element['id'],
+          child: TextSingleComponent(
+            textContent: element['name_maintenancetype'],
+            // ignore: use_build_context_synchronously
+            colorString: Theme.of(context).colorScheme.onSurface,
+          ),
+        ));
+      }
+      setState(() {
+        type = listRaw;
+      });
     } on String catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
@@ -237,6 +275,7 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
           requestPerson.text = register?['staff']?['fullname'] ?? '';
           valuePriority = register?['priority_id'];
           valueState = register?['status_id'];
+          valueType = register['maintenance_type_id'];
           level.text = register?['severity']?['name'] ?? '';
           dateRequest.text = register?['start_date'] ?? '';
           notes.text = register?['comments'] ?? '';
@@ -363,7 +402,7 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
     }
   }
 
-  handleGetPriority() async {
+  Future<void> handleGetPriority() async {
     try {
       // ignore: use_build_context_synchronously
       final response = await GetHttpClientCustom().getUrl(
@@ -396,7 +435,7 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
     }
   }
 
-  handleGetReplacement() async {
+  Future<void> handleGetReplacement() async {
     try {
       // ignore: use_build_context_synchronously
       final response = await GetHttpClientCustom().getUrl(
@@ -611,6 +650,7 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
                     'executor_staff_inner_id': valueStaff,
                     'priority_id': valuePriority,
                     'start_date': dateRequest.text,
+                    'maintenance_type_id': valueType,
                     'description_order': notes.text,
                     'estimated_time':
                         '${hoursEstimated.text}:${minutesEstimated.text}',
@@ -668,14 +708,14 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
         ));
   }
 
-  handleGetStaff() async {
+  Future handleGetStaff() async {
     try {
       // ignore: use_build_context_synchronously
       final response = await GetHttpClientCustom().getUrl(
         context: context,
         mounted: mounted,
         loader: false,
-        urlPath: 'api/v1/personal/staff/list',
+        urlPath: 'api/v1/personal/staff/gmaoTec',
       );
       final register = response['data'];
       final List<DropdownMenuItem> listRaw = [];
@@ -824,11 +864,28 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
           child: TextFieldComponent(
               enabled: false, controller: location, label: 'gp_location'),
         ),
-        // Padding(
-        //   padding: const EdgeInsets.symmetric(vertical: 6),
-        //   child: TextFieldComponent(
-        //       enabled: false, controller: typeAsset, label: 'MSDRLS12'),
-        // ),
+        valueType == 2
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: TextFieldComponent(
+                  label: 'Tipo de mantenimiento',
+                  controller: TextEditingController(text: 'Preventiva'),
+                  enabled: false,
+                ),
+              )
+            : Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: SelectComponent(
+                    value: valueType,
+                    validator: Validators().noNullField,
+                    onChanged: (a) {
+                      setState(() {
+                        valueType = a;
+                      });
+                    },
+                    items: type,
+                    label: 'Tipo de mantenimiento'),
+              ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Flex(
@@ -969,13 +1026,13 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
                       label: 'Documentos',
                       onChanged: (a) {},
                     ),
-              ReplacementListComponentGmaoOperations(
-                id: idAssetGeneral ?? 0,
-                idOrder: widget.id,
-                sendComment: handleSendComment,
-                label: 'Solicitar Recambios',
-                onChanged: (a) {},
-              ),
+              // ReplacementListComponentGmaoOperations(
+              //   id: idAssetGeneral ?? 0,
+              //   idOrder: widget.id,
+              //   sendComment: handleSendComment,
+              //   label: 'Solicitar Recambios',
+              //   onChanged: (a) {},
+              // ),
               Padding(
                 padding: const EdgeInsets.only(bottom: 16.0),
                 child: TextButtonWithIcon(

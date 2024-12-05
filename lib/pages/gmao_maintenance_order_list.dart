@@ -3,6 +3,7 @@ import 'package:flutter_application_1/components/button_icon_component.dart';
 import 'package:flutter_application_1/components/select_child_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/config/routes.dart';
+import 'package:flutter_application_1/hooks/date_picker.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 import 'package:flutter_application_1/provider/mes_data_table_tools.dart';
 import 'package:provider/provider.dart';
@@ -138,6 +139,10 @@ class _GmaoMaintenanceOrderListState extends State<GmaoMaintenanceOrderList> {
               'Fecha de inicio': element['start_date'] ?? '',
               'MSDRLS07': element['individual']?['asset']?['name_asset'] ?? '',
               'gp_hours_estimated': element['estimated_time'] ?? '',
+              'Horas dedicadas': convertSecondsToHoursAndMinutes(element['hs']),
+              'Técnico': element['executor']?['staff']?['fullname'] ?? '',
+              'Hora de fin':
+                  element['date_end_time']?.toString().split(' ')[1] ?? '',
               'Solicitante': element['staff']?['fullname'] ?? '',
               'gp_priority': element['priority']?['name_priority'] ?? '',
               'MSINPUT05': element['description_order'] ?? '',

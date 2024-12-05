@@ -19,3 +19,15 @@ datePickerCustom(BuildContext context,
             child: child ?? const Text(''));
       });
 }
+
+String convertSecondsToHoursAndMinutes(String secondsString) {
+  // Convertir el string a un entero
+  int totalSeconds = int.parse(secondsString);
+
+  // Calcular horas y minutos
+  int hours = totalSeconds ~/ 3600; // División entera para obtener horas
+  int minutes = (totalSeconds % 3600) ~/ 60; // Obtener minutos restantes
+
+  // Formatear la salida como "horas:minutos"
+  return '$hours:$minutes';
+}
