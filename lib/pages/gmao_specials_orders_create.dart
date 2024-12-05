@@ -147,26 +147,28 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
         'severity_level_id': serveryValue,
         'individual_asset_id': valueAssets,
         'speciality_id': valueSpecials,
-        'self_staff': 0,
+        'self_staff': 1,
         'estimated_hour': hoursEstimated.text,
         'estimated_min': minutesEstimated.text,
+        'estimated_time': '${hoursEstimated.text}:${minutesEstimated.text}',
         'start_date': dateRequest.text,
         'maintenance_type_id': valueType,
         'type_assigned': assigmentCurrent == assigment[0] ? 0 : 2,
         'status_id': valueState,
         'status_order': 0,
+        'executor_staff_inner_id': '',
         'description_order': description.text
       });
       // formData.('_method', 'put');
       final FormData formDataFull =
           await multipleFiles(images: files, formData: formData);
 
-      await GetHttpClientCustom().postDio(
+      final a = await GetHttpClientCustom().postDio(
         jsonData: formDataFull,
         context: context,
         urlPath: 'api/v1/gmao/order2/ordTec?uid=gmao_special_orders',
       );
-
+      print(a);
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context)

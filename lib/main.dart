@@ -1,4 +1,4 @@
-import 'package:firebase_core/firebase_core.dart';
+// import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flutter_application_1/pages/intro_app.dart';
@@ -12,9 +12,9 @@ import 'package:provider/provider.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const MyApp());
-  await Firebase.initializeApp(
-      // options: DefaultFirebaseOptions.currentPlatform,
-      );
+  // await Firebase.initializeApp(
+  //     options: FirebaseOptions(
+  //         apiKey: '', appId: '', messagingSenderId: '', projectId: ''));
 }
 
 class MyApp extends StatelessWidget {

@@ -1,6 +1,3 @@
-import 'dart:io';
-
-import 'package:dio/dio.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
@@ -15,7 +12,6 @@ import 'package:flutter_application_1/interfaces_frontend/menu_interface.dart';
 import 'package:flutter_application_1/lang/global.dart';
 import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
-import 'package:flutter_application_1/services/firebase_notifications.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:provider/provider.dart';
 
@@ -53,22 +49,22 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   handleNotification() {
-    if (Platform.isAndroid) {
-      final pushProvider = NotificationFirebase();
-      pushProvider.initNotifications().then((value) async {
-        try {
-          await GetHttpClientCustom().patchUrlDio(
-              context: context,
-              urlPath: 'api/v1/auths2/users/token',
-              jsonData: {'token': value});
-          FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage);
-          FirebaseMessaging.onMessage;
-          FirebaseMessaging.onMessageOpenedApp;
-        } on DioException catch (e) {
-          print(e);
-        }
-      });
-    }
+    // if (Platform.isAndroid) {
+    //   final pushProvider = NotificationFirebase();
+    //   pushProvider.initNotifications().then((value) async {
+    //     try {
+    //       await GetHttpClientCustom().patchUrlDio(
+    //           context: context,
+    //           urlPath: 'api/v1/auths2/users/token',
+    //           jsonData: {'token': value});
+    //       FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage);
+    //       FirebaseMessaging.onMessage;
+    //       FirebaseMessaging.onMessageOpenedApp;
+    //     } on DioException catch (e) {
+    //       print(e);
+    //     }
+    //   });
+    // }
   }
 
   handleModules() async {
