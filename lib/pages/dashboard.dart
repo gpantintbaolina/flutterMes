@@ -1,6 +1,7 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
+import 'package:flutter_application_1/components/button_icon_component.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
@@ -16,6 +17,7 @@ import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:in_app_update/in_app_update.dart';
 import 'package:provider/provider.dart';
+import 'package:store_redirect/store_redirect.dart';
 
 Future<void> handleBackgroundMessage(RemoteMessage message) async {
   //
@@ -181,14 +183,14 @@ class _DashboardPageState extends State<DashboardPage> {
           goBack: false,
           padding: 0,
           listWidgetBaseAppBar: [
-            // ButtonIconComponent(
-            //     color: Theme.of(context).colorScheme.onSecondary,
-            //     icon: Icons.update,
-            //     onPressed: () {
-            //       StoreRedirect.redirect(
-            //         androidAppId: "com.get.assets",
-            //       );
-            //     }),
+            ButtonIconComponent(
+                color: Theme.of(context).colorScheme.onSecondary,
+                icon: Icons.update,
+                onPressed: () {
+                  StoreRedirect.redirect(
+                      // androidAppId: "com.get.assets",
+                      );
+                }),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
               child: TextSingleComponent(
