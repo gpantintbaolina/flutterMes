@@ -1,10 +1,12 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
+import 'package:flutter_application_1/components/button_icon_component.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/config/modules_actives.dart';
+import 'package:flutter_application_1/config/version.dart';
 import 'package:flutter_application_1/final/box_constraints.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/reduce_string.dart';
@@ -13,6 +15,7 @@ import 'package:flutter_application_1/lang/global.dart';
 import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:in_app_update/in_app_update.dart';
 import 'package:provider/provider.dart';
 
 Future<void> handleBackgroundMessage(RemoteMessage message) async {
@@ -29,6 +32,7 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   // DashboardPage _player = DashboardPage();
+  AppUpdateInfo? _updateInfo;
   double currentSeg = 0;
   List<Module> currentModules = [];
   Set<int> aa = {};
@@ -65,6 +69,22 @@ class _DashboardPageState extends State<DashboardPage> {
     //     }
     //   });
     // }
+  }
+
+  update() async {
+    await InAppUpdate.startFlexibleUpdate();
+    InAppUpdate.completeFlexibleUpdate().then((value) {}).catchError((a) {});
+  }
+
+  Future<void> checkForUpdate() async {
+    print('qlqlq');
+    InAppUpdate.checkForUpdate().then((info) {
+      setState(() {
+        _updateInfo = info;
+      });
+    }).catchError((e) {
+      snackBarFinalErrorFull(context: context, e: e.toString());
+    });
   }
 
   handleModules() async {
@@ -157,7 +177,20 @@ class _DashboardPageState extends State<DashboardPage> {
           codeTitle: 'MSDRL01',
           goBack: false,
           padding: 0,
-          listWidgetBaseAppBar: const [],
+          listWidgetBaseAppBar: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8.0),
+              child: TextSingleComponent(
+                textContent: currentVersion,
+                fontWeight: FontWeight.bold,
+                colorString: Theme.of(context).colorScheme.onSecondary,
+              ),
+            ),
+            ElevatedButton(
+              child: Text('Check for Update'),
+              onPressed: () => checkForUpdate(),
+            ),
+          ],
           widgetList: [
             Center(
               child: Container(

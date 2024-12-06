@@ -26,6 +26,8 @@ fi
 
 echo "Versión actualizada a $new_version"
 
+echo "String currentVersion = '$new_version';" > lib/config/version.dart
+
 # Ejecuta el comando de Flutter y espera a que termine
 flutter build appbundle --release &&
 
