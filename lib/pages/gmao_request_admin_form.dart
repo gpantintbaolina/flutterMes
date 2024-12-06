@@ -562,7 +562,8 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
       await GetHttpClientCustom().postUrl(
         context: context,
         jsonData: {
-          'estimated_time': valueJobTime,
+          'executor_staff_inner_id': valueStaff,
+          'estimated_time': '${hoursEstimated.text}:${minutesEstimated.text}',
           'start_date': dateRequest.text
         },
         urlPath: 'api/v1/gmao/order2/time?uid=gmao_special_orders',
@@ -571,6 +572,8 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
       if (mounted) {
         setState(() {
           valueJobTime = null;
+          minutesEstimated.text = '0';
+          hoursEstimated.text = '0';
         });
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
       }
@@ -677,18 +680,28 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
         //   child: TextFieldComponent(
         //       enabled: false, controller: typeAsset, label: 'MSDRLS12'),
         // ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: SelectComponent(
-              value: valueType,
-              onChanged: (a) {
-                setState(() {
-                  valueType = a;
-                });
-              },
-              items: type,
-              label: 'Tipo de mantenimiento'),
-        ),
+        valueType == 2
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: TextFieldComponent(
+                  label: 'Tipo de mantenimiento',
+                  controller: TextEditingController(text: 'Preventiva'),
+                  enabled: false,
+                ),
+              )
+            : Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: SelectComponent(
+                    value: valueType,
+                    validator: Validators().noNullField,
+                    onChanged: (a) {
+                      setState(() {
+                        valueType = a;
+                      });
+                    },
+                    items: type,
+                    label: 'Tipo de mantenimiento'),
+              ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Flex(
@@ -816,10 +829,13 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
                   child: TextFieldComponent(
                 keyboardType: TextInputType.number,
                 label: 'Horas estimadas',
+                enabled: dateRequest.text.isNotEmpty && valueStaff != null
+                    ? true
+                    : false,
                 controller: hoursEstimated,
                 validator: Validators().noNullField,
                 onChanged: (a) {
-                  handleHoursEstimated(a);
+                  handleCheckJobTime();
                 },
                 formattings: [FilteringTextInputFormatter.digitsOnly],
               )),
@@ -829,9 +845,12 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
                 child: TextFieldComponent(
                   label: 'Minutos estimados',
                   controller: minutesEstimated,
+                  enabled: dateRequest.text.isNotEmpty && valueStaff != null
+                      ? true
+                      : false,
                   keyboardType: TextInputType.number,
                   onChanged: (a) {
-                    handleHoursEstimated(a);
+                    handleCheckJobTime();
                   },
                   formattings: [
                     FilteringTextInputFormatter.allow(

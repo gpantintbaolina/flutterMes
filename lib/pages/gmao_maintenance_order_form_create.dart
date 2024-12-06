@@ -512,7 +512,8 @@ class _GmaoMaintenanceOrderFormCreateState
       await GetHttpClientCustom().postUrl(
         context: context,
         jsonData: {
-          'estimated_time': valueJobTime,
+          'executor_staff_inner_id': valueStaff,
+          'estimated_time': '${hoursEstimated.text}:${minutesEstimated.text}',
           'start_date': dateRequest.text
         },
         urlPath: 'api/v1/gmao/order2/time?uid=gmao_special_orders',
@@ -521,6 +522,8 @@ class _GmaoMaintenanceOrderFormCreateState
       if (mounted) {
         setState(() {
           valueJobTime = null;
+          minutesEstimated.text = '0';
+          hoursEstimated.text = '0';
         });
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
       }
@@ -733,23 +736,6 @@ class _GmaoMaintenanceOrderFormCreateState
                 ),
               )
             : const SizedBox.shrink(),
-        // Padding(
-        //   padding: const EdgeInsets.symmetric(vertical: 6),
-        //   child: SelectComponent(
-        //       items: jobTimeList,
-        //       value: valueJobTime,
-        //       onChanged: assigmentCurrent == assigment[0]
-        //           ? dateRequest.text == ''
-        //               ? null
-        //               : (a) {
-        //                   handleHoursEstimated(a);
-        //                 }
-        //           : (a) {
-        //               handleHoursEstimated(a);
-        //             },
-        //       validator: Validators().noNullField,
-        //       label: 'Horas estimadas'),
-        // ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
@@ -758,10 +744,13 @@ class _GmaoMaintenanceOrderFormCreateState
                   child: TextFieldComponent(
                 keyboardType: TextInputType.number,
                 label: 'Horas estimadas',
+                enabled: dateRequest.text.isNotEmpty && valueStaff != null
+                    ? true
+                    : false,
                 controller: hoursEstimated,
                 validator: Validators().noNullField,
                 onChanged: (a) {
-                  handleHoursEstimated(a);
+                  handleCheckJobTime();
                 },
                 formattings: [FilteringTextInputFormatter.digitsOnly],
               )),
@@ -770,10 +759,13 @@ class _GmaoMaintenanceOrderFormCreateState
                 padding: const EdgeInsets.only(left: 6.0),
                 child: TextFieldComponent(
                   label: 'Minutos estimados',
+                  enabled: dateRequest.text.isNotEmpty && valueStaff != null
+                      ? true
+                      : false,
                   controller: minutesEstimated,
                   keyboardType: TextInputType.number,
                   onChanged: (a) {
-                    handleHoursEstimated(a);
+                    handleCheckJobTime();
                   },
                   formattings: [
                     FilteringTextInputFormatter.allow(

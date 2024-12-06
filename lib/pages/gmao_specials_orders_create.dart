@@ -477,7 +477,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
       await GetHttpClientCustom().postUrl(
         context: context,
         jsonData: {
-          'estimated_time': valueJobTime,
+          'estimated_time': '${hoursEstimated.text}:${minutesEstimated.text}',
           'start_date': dateRequest.text
         },
         urlPath: 'api/v1/gmao/order2/time?uid=gmao_special_orders',
@@ -486,6 +486,8 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
       if (mounted) {
         setState(() {
           valueJobTime = null;
+          minutesEstimated.text = '0';
+          hoursEstimated.text = '0';
         });
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
       }
@@ -526,16 +528,6 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
 
     // ItemMesDataTable(setState: setState, element: element, listCard: listCard, rowRaw: rowRaw)
     return tasksToDo;
-  }
-
-  handleHoursEstimated(a) {
-    // setState(() {
-    //   valueJobTime = a;
-    // });
-    print('${hoursEstimated.text} ${minutesEstimated.text}');
-    // if (assigmentCurrent == assigment[0]) {
-    //   handleCheckJobTime();
-    // }
   }
 
   void _onQRViewCreated(QRViewController qr, BuildContext context) {
@@ -657,23 +649,6 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
                 ),
               )
             : const SizedBox.shrink(),
-        // Padding(
-        //   padding: const EdgeInsets.symmetric(vertical: 6),
-        //   child: SelectComponent(
-        //       items: jobTimeList,
-        //       value: valueJobTime,
-        //       onChanged: assigmentCurrent == assigment[0]
-        //           ? dateRequest.text == ''
-        //               ? null
-        //               : (a) {
-        //                   handleHoursEstimated(a);
-        //                 }
-        //           : (a) {
-        //               handleHoursEstimated(a);
-        //             },
-        //       validator: Validators().noNullField,
-        //       label: 'Horas estimadas'),
-        // ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
@@ -682,10 +657,11 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
                   child: TextFieldComponent(
                 keyboardType: TextInputType.number,
                 label: 'Horas estimadas',
+                enabled: dateRequest.text == '' ? false : true,
                 controller: hoursEstimated,
                 validator: Validators().noNullField,
                 onChanged: (a) {
-                  handleHoursEstimated(a);
+                  handleCheckJobTime();
                 },
                 formattings: [FilteringTextInputFormatter.digitsOnly],
               )),
@@ -695,9 +671,10 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
                 child: TextFieldComponent(
                   label: 'Minutos estimados',
                   controller: minutesEstimated,
+                  enabled: dateRequest.text == '' ? false : true,
                   keyboardType: TextInputType.number,
                   onChanged: (a) {
-                    handleHoursEstimated(a);
+                    handleCheckJobTime();
                   },
                   formattings: [
                     FilteringTextInputFormatter.allow(

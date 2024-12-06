@@ -539,7 +539,7 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
       await GetHttpClientCustom().postUrl(
         context: context,
         jsonData: {
-          'estimated_time': valueJobTime,
+          'estimated_time': '${hoursEstimated.text}:${minutesEstimated.text}',
           'start_date': dateRequest.text
         },
         urlPath: 'api/v1/gmao/order2/time?uid=gmao_special_orders',
@@ -548,6 +548,8 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
       if (mounted) {
         setState(() {
           valueJobTime = null;
+          minutesEstimated.text = '0';
+          hoursEstimated.text = '0';
         });
         ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
       }

@@ -478,6 +478,30 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
     }).toList();
   }
 
+  handleCheckJobTime() async {
+    try {
+      // ignore: use_build_context_synchronously
+
+      await GetHttpClientCustom().postUrl(
+        context: context,
+        jsonData: {
+          'executor_staff_inner_id': valueStaff,
+          'estimated_time': '${hoursEstimated.text}:${minutesEstimated.text}',
+          'start_date': dateRequest.text
+        },
+        urlPath: 'api/v1/gmao/order2/time?uid=gmao_special_orders',
+      );
+    } on String catch (e) {
+      if (mounted) {
+        setState(() {
+          minutesEstimated.text = '0';
+          hoursEstimated.text = '0';
+        });
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+      }
+    }
+  }
+
   List<Widget> tasks() {
     List<Widget> tasksToDo = [];
     if (taskss.isNotEmpty) {
@@ -832,8 +856,17 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
                 keyboardType: TextInputType.number,
                 label: 'Horas estimadas',
                 controller: hoursEstimated,
+                enabled: dateRequest.text.isNotEmpty && valueStaff != null
+                    ? true
+                    : false,
                 validator: Validators().noNullField,
-                onChanged: (a) {},
+                onChanged: (a) {
+                  if (hoursEstimated.text.isEmpty ||
+                      hoursEstimated.text == '0') {
+                  } else {
+                    handleCheckJobTime();
+                  }
+                },
                 formattings: [FilteringTextInputFormatter.digitsOnly],
               )),
               Flexible(
@@ -842,8 +875,17 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
                 child: TextFieldComponent(
                   label: 'Minutos estimados',
                   controller: minutesEstimated,
+                  enabled: dateRequest.text.isNotEmpty && valueStaff != null
+                      ? true
+                      : false,
                   keyboardType: TextInputType.number,
-                  onChanged: (a) {},
+                  onChanged: (a) {
+                    if (minutesEstimated.text.isEmpty ||
+                        minutesEstimated.text == '0') {
+                    } else {
+                      handleCheckJobTime();
+                    }
+                  },
                   formattings: [
                     FilteringTextInputFormatter.allow(
                         RegExp(r'^(5[0-9]|[0-4][0-9]|[0-9])$')),
