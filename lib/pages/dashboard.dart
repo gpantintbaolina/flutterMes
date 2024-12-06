@@ -190,7 +190,7 @@ class _DashboardPageState extends State<DashboardPage> {
             //       );
             //     }),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
               child: TextSingleComponent(
                 textContent: currentVersion,
                 fontWeight: FontWeight.bold,
