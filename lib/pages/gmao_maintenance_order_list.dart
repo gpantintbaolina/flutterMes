@@ -148,6 +148,7 @@ class _GmaoMaintenanceOrderListState extends State<GmaoMaintenanceOrderList> {
               'MSINPUT05': element['description_order'] ?? '',
               'Tipo de mantenimiento':
                   element['type']?['name_maintenancetype'] ?? '',
+              'Comentarios': element['comments'] ?? '',
               'gp_state': element['status']?['name_status'] ?? '',
             };
           },
