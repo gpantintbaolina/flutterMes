@@ -284,11 +284,13 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
           hs = int.tryParse(register['hs']) ?? 0;
           idAssetGeneral = register['individual']['asset']['id'];
           taskss = normalize;
-          hoursEstimated.text =
-              register['estimated_time'].toString().split(':').firstOrNull ??
-                  '';
-          minutesEstimated.text =
-              register['estimated_time'].toString().split(':').lastOrNull ?? '';
+          hoursEstimated.text = register['estimated_time'] == null
+              ? ''
+              : register['estimated_time'].toString().split(':').first;
+          '';
+          minutesEstimated.text = register['estimated_time'] == null
+              ? ''
+              : register['estimated_time'].toString().split(':').last;
           taskToBackend = normalize.map(
             (e) {
               final Map registeBack = e['#register_backend'];
@@ -575,6 +577,7 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
                 'hs': hs,
               }));
           if (mounted) {
+            snackBarFinalSucessFull(context: context, e: 'Orden actualizada');
             Navigator.pop(context);
             Navigator.pop(context);
           }
@@ -607,6 +610,7 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
                 'status_id': 13,
               }));
           if (mounted) {
+            snackBarFinalSucessFull(context: context, e: 'Orden anulada');
             Navigator.pop(context);
             Navigator.pop(context);
           }
@@ -638,6 +642,7 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
                 '_method': 'PUT',
               }));
           if (mounted) {
+            snackBarFinalSucessFull(context: context, e: 'Orden actualizada');
             Navigator.pop(context);
             Navigator.pop(context);
           }
@@ -660,10 +665,6 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
         if (keyForm.currentState?.validate() == true) {
           try {
             // ignore: use_build_context_synchronously
-            print('${{
-              'estimated_time':
-                  '${hoursEstimated.text}:${minutesEstimated.text}'
-            }}');
             await GetHttpClientCustom().postDio(
                 context: context,
                 urlPath:
@@ -681,10 +682,12 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
                         '${hoursEstimated.text}:${minutesEstimated.text}',
                     'estimated_hour': hoursEstimated.text,
                     'estimated_min': minutesEstimated.text,
+                    'tasks': jsonEncode(formRaw['tasks']),
                     '_method': 'PUT',
                   }
                 }));
             if (mounted) {
+              snackBarFinalSucessFull(context: context, e: 'Orden actualizada');
               Navigator.pop(context);
               Navigator.pop(context);
             }

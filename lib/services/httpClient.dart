@@ -62,8 +62,8 @@ class GetHttpClientCustom {
         },
         onError: (options, handler) async {
           final int statusCode = options.response!.statusCode ?? 500;
-          // final errorBack = utf8.decode(options.response?.data);
-          // print(errorBack);
+          final errorBack = utf8.decode(options.response?.data);
+          print(errorBack);
           if (statusCode >= 500) {
             return handler.reject(
               DioException(
