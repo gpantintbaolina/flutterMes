@@ -66,6 +66,7 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
   TextEditingController hoursEstimated = TextEditingController();
   TextEditingController minutesEstimated = TextEditingController();
   // TextEditingController replacement = TextEditingController();
+  TextEditingController description = TextEditingController();
   TextEditingController notes = TextEditingController();
   DateTime? pauseTime;
   int hs = 0;
@@ -268,17 +269,17 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
       }
       if (mounted) {
         setState(() {
-          valueStaff = register?['executor']?['staff_id'];
+          valueStaff = register?['executor']?['staff_id'] ?? null;
           formRaw = register;
           idAssetInidivual = register['individual']['id'];
           assetIndividual.text = register['individual']['asset']['name_asset'];
           requestPerson.text = register?['staff']?['fullname'] ?? '';
-          valuePriority = register?['priority_id'];
-          valueState = register?['status_id'];
+          valuePriority = register?['priority_id'] ?? null;
+          valueState = register?['status_id'] ?? null;
           valueType = register['maintenance_type_id'];
           level.text = register?['severity']?['name'] ?? '';
           dateRequest.text = register?['start_date'] ?? '';
-          notes.text = register?['comments'] ?? '';
+          description.text = register?['description_order'] ?? '';
           pauseTime = DateTime.tryParse(register['date_pause_time']);
           hs = int.tryParse(register['hs']) ?? 0;
           idAssetGeneral = register['individual']['asset']['id'];
@@ -675,7 +676,7 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
                     'priority_id': valuePriority,
                     'start_date': dateRequest.text,
                     'maintenance_type_id': valueType,
-                    'description_order': notes.text,
+                    'description_order': description.text,
                     'estimated_time':
                         '${hoursEstimated.text}:${minutesEstimated.text}',
                     'estimated_hour': hoursEstimated.text,
@@ -1007,7 +1008,8 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
-          child: TextFieldComponent(controller: notes, label: 'MSINPUT05'),
+          child:
+              TextFieldComponent(controller: description, label: 'MSINPUT05'),
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 200),

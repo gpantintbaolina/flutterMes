@@ -37,7 +37,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
           urlGet: urlGetDynamic,
           simpleFilter: simpleFilter,
           reload: reloader,
-          longstring: 50,
+          longstring: 500,
           coloring: ColorsCards(key: 'gp_state', colors: {
             'Completada': Colors.green,
             'En Ejecución': Colors.purple,
@@ -52,7 +52,6 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
           onClick: (element) async {
             await RoutesV2().gmaoViewTechnicalTimers(
                 id: element['gp_id'], context: context);
-            print(reloader);
             setState(() {
               reloader = !reloader;
             });

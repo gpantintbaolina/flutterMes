@@ -58,6 +58,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   TextEditingController level = TextEditingController();
   TextEditingController dateRequest = TextEditingController();
   // TextEditingController replacement = TextEditingController();
+  TextEditingController description = TextEditingController();
   TextEditingController notes = TextEditingController();
   DateTime? pauseTime;
   int hs = 0;
@@ -265,7 +266,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           valueState = register?['status_id'];
           level.text = register?['severity']?['name'] ?? '';
           dateRequest.text = register?['start_date'] ?? '';
-          notes.text = register?['comments'] ?? '';
+          description.text = register?['description_order'] ?? '';
           pauseTime = DateTime.tryParse(register['date_pause_time']);
           hs = int.tryParse(register['hs']) ?? 0;
           idAssetGeneral = register['individual']['asset']['id'];
@@ -939,7 +940,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: TextFieldComponent(
-                enabled: false, controller: notes, label: 'MSINPUT05'),
+                enabled: false, controller: description, label: 'MSINPUT05'),
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: 200),

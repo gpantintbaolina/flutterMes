@@ -60,7 +60,8 @@ class _FilesListDocumentsState extends State<FilesListDocuments> {
               children: [
                 ElevatedButton(
                     onPressed: () async {
-                      saveNetworkImage(url: element['url'], context: context);
+                      await downloadFile(url: element['url'], context: context);
+                      Navigator.pop(context);
                     },
                     child: const Icon(Icons.download)),
               ],

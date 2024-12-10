@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
+import 'package:flutter_application_1/components/button_filled_icon_text_component.dart';
 import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/item_mes_data_table.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
@@ -278,6 +279,26 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
           body: Column(
             children: [
               ...widget.listHeadersWidgets ?? [],
+              searchController.text.isEmpty
+                  ? SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 32),
+                      child: SizedBox(
+                        width: MediaQuery.of(context).size.width,
+                        height: 40,
+                        child: ButtonFilledIconTextComponent(
+                            iconAlignment: IconAlignment.start,
+                            textContent: 'Borrar filtro',
+                            // color: Theme.of(context).colorScheme.primary,
+                            icon: Icons.clear,
+                            onPressed: () {
+                              setState(() {
+                                searchController.text = '';
+                              });
+                              getList();
+                            }),
+                      ),
+                    ),
               empty == true
                   ? Expanded(
                       child: Padding(

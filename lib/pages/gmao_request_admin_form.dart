@@ -928,9 +928,10 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
                                   iconAlignment: IconAlignment.start,
                                   textContent: 'Descargar',
                                   icon: Icons.download,
-                                  onPressed: () {
-                                    saveNetworkImage(
+                                  onPressed: () async {
+                                    await downloadFile(
                                         url: e['url'], context: context);
+                                    Navigator.pop(context);
                                   })
                             ],
                           ));
@@ -1024,9 +1025,9 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
                 icon: Icons.document_scanner,
                 onPressed: () async {
                   try {
-                    final List img =
+                    final List? img =
                         await popUpChoiceCameraOrGallery(context: context);
-                    if (img.first != null && img.isNotEmpty) {
+                    if (img != null && img.first != null && img.isNotEmpty) {
                       setState(() {
                         files = [...files, ...img];
                       });
@@ -1100,6 +1101,8 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
                             'executor_staff_inner_id': valueStaff,
                             'estimated_hour': hoursEstimated.text,
                             'estimated_min': minutesEstimated.text,
+                            'estimated_time':
+                                '${hoursEstimated.text}:${minutesEstimated.text}',
                             'priority_id': valuePriority,
                             'severity_level_id': serveryValue,
                             'start_date': dateRequest.text,

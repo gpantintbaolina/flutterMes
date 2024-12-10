@@ -268,6 +268,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
       setState(() {
         type = listRaw;
         valueType = 8;
+        dateRequest.text = DateTime.now().toString().split(' ')[0];
       });
     } on String catch (e) {
       if (mounted) {
@@ -597,7 +598,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: TextFieldComponent(
                       controller: dateRequest,
-                      enabled: true,
+                      enabled: valueType == 8 ? false : true,
                       validator: Validators().noNullField,
                       onTap: () async {
                         final DateTime? datePick = await datePickerCustom(
@@ -821,6 +822,11 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
               onChanged: (a) {
                 setState(() {
                   valueType = a;
+                  if (a == 8) {
+                    dateRequest.text = DateTime.now().toString().split(' ')[0];
+                    hoursEstimated.text = '';
+                    minutesEstimated.text = '';
+                  }
                 });
               },
               items: type,
@@ -946,9 +952,9 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
             icon: Icons.document_scanner,
             onPressed: () async {
               try {
-                final List img =
+                final List? img =
                     await popUpChoiceCameraOrGallery(context: context);
-                if (img.first != null && img.isNotEmpty) {
+                if (img != null && img.first != null && img.isNotEmpty) {
                   setState(() {
                     files = [...files, ...img];
                   });

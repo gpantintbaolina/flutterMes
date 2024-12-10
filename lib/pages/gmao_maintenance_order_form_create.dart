@@ -1037,9 +1037,9 @@ class _GmaoMaintenanceOrderFormCreateState
             icon: Icons.document_scanner,
             onPressed: () async {
               try {
-                final List img =
+                final List? img =
                     await popUpChoiceCameraOrGallery(context: context);
-                if (img.first != null && img.isNotEmpty) {
+                if (img != null && img.first != null && img.isNotEmpty) {
                   setState(() {
                     files = [...files, ...img];
                   });
