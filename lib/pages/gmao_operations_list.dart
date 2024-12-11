@@ -33,7 +33,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
         builder: (context2, mesDataTableTools, child) {
       return PopScope(
         child: MesDataTablePage(
-          codeTitle: 'Operaciones',
+          codeTitle: 'Órdenes pendientes',
           urlGet: urlGetDynamic,
           simpleFilter: simpleFilter,
           reload: reloader,
