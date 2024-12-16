@@ -532,30 +532,6 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
     }
   }
 
-  handleCheckJobTime() async {
-    try {
-      // ignore: use_build_context_synchronously
-
-      await GetHttpClientCustom().postUrl(
-        context: context,
-        jsonData: {
-          'estimated_time': '${hoursEstimated.text}:${minutesEstimated.text}',
-          'start_date': dateRequest.text
-        },
-        urlPath: 'api/v1/gmao/order2/time?uid=gmao_special_orders',
-      );
-    } on String catch (e) {
-      if (mounted) {
-        setState(() {
-          valueJobTime = null;
-          minutesEstimated.text = '0';
-          hoursEstimated.text = '0';
-        });
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
-      }
-    }
-  }
-
   List<Widget> tasks() {
     List<Widget> tasksToDo = [];
     if (formRaw['data']?['tasks'] != null) {

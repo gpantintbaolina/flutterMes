@@ -485,22 +485,23 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
     try {
       // ignore: use_build_context_synchronously
 
-      await GetHttpClientCustom().postUrl(
+      await GetHttpClientCustom().postDio(
         context: context,
-        jsonData: {
+        jsonData: FormData.fromMap({
           'executor_staff_inner_id': valueStaff,
           'estimated_time': '${hoursEstimated.text}:${minutesEstimated.text}',
           'start_date': dateRequest.text
-        },
+        }),
         urlPath: 'api/v1/gmao/order2/time?uid=gmao_special_orders',
       );
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
         setState(() {
           minutesEstimated.text = '0';
           hoursEstimated.text = '0';
         });
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -630,26 +631,30 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
   Widget btnReabrir() {
     return ButtonElevatorComponent(
       onPressed: () async {
-        try {
-          // ignore: use_build_context_synchronously
-          await GetHttpClientCustom().postDio(
-              context: context,
-              urlPath:
-                  'api/v1/gmao/order2/${widget.id}?uid=gmao_maintenance_orders',
-              jsonData: FormData.fromMap({
-                'status_id': 6,
-                'comments': '',
-                '_method': 'PUT',
-              }));
-          if (mounted) {
-            snackBarFinalSucessFull(context: context, e: 'Orden actualizada');
-            Navigator.pop(context);
-            Navigator.pop(context);
-          }
-        } on DioException catch (e) {
-          if (mounted) {
-            ScaffoldMessenger.of(context)
-                .showSnackBar(snackBarFinalError(e.message ?? ''));
+        if (keyForm.currentState?.validate() == true) {
+          try {
+            // ignore: use_build_context_synchronously
+            await GetHttpClientCustom().postDio(
+                context: context,
+                urlPath:
+                    'api/v1/gmao/order2/${widget.id}?uid=gmao_maintenance_orders',
+                jsonData: FormData.fromMap({
+                  'type_assigned': 0,
+                  'executor_staff_inner_id': valueStaff,
+                  'status_id': 6,
+                  'comments': '',
+                  '_method': 'PUT',
+                }));
+            if (mounted) {
+              snackBarFinalSucessFull(context: context, e: 'Orden actualizada');
+              Navigator.pop(context);
+              Navigator.pop(context);
+            }
+          } on DioException catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(snackBarFinalError(e.message ?? ''));
+            }
           }
         }
       },

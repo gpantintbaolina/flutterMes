@@ -650,20 +650,25 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                         'epis_approved': 1,
                                                         'id': widget.id,
                                                       }));
-                                              await GetHttpClientCustom().putUrl(
-                                                  context: context,
-                                                  urlPath:
-                                                      'api/v1/gmao/order2/${widget.id}',
-                                                  jsonData: {
-                                                    'date_start_time':
-                                                        currentTime.toString(),
-                                                    'tasks': jsonEncode(
-                                                        taskToBackend),
-                                                    'date_pause_time':
-                                                        currentTime.toString(),
-                                                    'status_id': 7,
-                                                    'hs': '0',
-                                                  });
+                                              await GetHttpClientCustom()
+                                                  .postDio(
+                                                      context: context,
+                                                      urlPath:
+                                                          'api/v1/gmao/order2/${widget.id}',
+                                                      jsonData:
+                                                          FormData.fromMap({
+                                                        'date_start_time':
+                                                            currentTime
+                                                                .toString(),
+                                                        'tasks': jsonEncode(
+                                                            taskToBackend),
+                                                        'date_pause_time':
+                                                            currentTime
+                                                                .toString(),
+                                                        'status_id': 7,
+                                                        'hs': '0',
+                                                        '_method': 'PUT'
+                                                      }));
                                               if (mounted) {
                                                 closeDialog(context);
                                                 handleRegister();

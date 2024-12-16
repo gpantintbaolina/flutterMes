@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/text_button_with_icon.dart';
@@ -71,15 +72,15 @@ class _GmaoRemplamentForOperationPageState
                             });
                           }
                           try {
-                            await GetHttpClientCustom().postUrl(
+                            await GetHttpClientCustom().postDio(
                                 context: context,
                                 urlPath: 'api/v1/gmao/spDemand/create',
-                                jsonData: {
+                                jsonData: FormData.fromMap({
                                   'mo_id': widget.idOrder.toString(),
                                   'retirement_date':
                                       dateSelect.toString().split(' ')[0],
                                   'sp_array': jsonEncode(forBackend)
-                                });
+                                }));
                             if (mounted) {
                               // ignore: use_build_context_synchronously
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -88,10 +89,10 @@ class _GmaoRemplamentForOperationPageState
                               // ignore: use_build_context_synchronously
                               Navigator.pop(context);
                             }
-                          } on String catch (e) {
+                          } on DioException catch (e) {
                             if (mounted) {
-                              ScaffoldMessenger.of(context)
-                                  .showSnackBar(snackBarFinalError(e));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  snackBarFinalError(e.message ?? ''));
                             }
                           }
                         }

@@ -559,23 +559,24 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
     try {
       // ignore: use_build_context_synchronously
 
-      await GetHttpClientCustom().postUrl(
+      await GetHttpClientCustom().postDio(
         context: context,
-        jsonData: {
+        jsonData: FormData.fromMap({
           'executor_staff_inner_id': valueStaff,
           'estimated_time': '${hoursEstimated.text}:${minutesEstimated.text}',
           'start_date': dateRequest.text
-        },
+        }),
         urlPath: 'api/v1/gmao/order2/time?uid=gmao_special_orders',
       );
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
         setState(() {
           valueJobTime = null;
           minutesEstimated.text = '0';
           hoursEstimated.text = '0';
         });
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
