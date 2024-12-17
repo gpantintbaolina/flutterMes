@@ -39,15 +39,15 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
           reload: reloader,
           longstring: 500,
           coloring: ColorsCards(key: 'gp_state', colors: {
-            'Completada': Colors.green,
-            'En Ejecución': Colors.purple,
+            'En Ejecución': Colors.orange,
             'En Pausa': Colors.purple,
-            'Fin de Jornada': Colors.purple,
-            'Pendiente por falta de Recambios': Colors.purple,
-            'Anulada': Colors.redAccent,
-            'Rechazo Epis': Colors.redAccent,
-            'Por iniciar': Colors.blue,
-            'Finalizado': Colors.blueGrey,
+            'Fin de Jornada': Colors.green,
+            'Por iniciar': Theme.of(context).colorScheme.primary,
+            // 'Completada': Colors.green,
+            // 'Pendiente por falta de Recambios': Colors.red,
+            // 'Anulada': Colors.redAccent,
+            // 'Rechazo Epis': Colors.redAccent,
+            // 'Finalizado': Colors.blueGrey,
           }),
           onClick: (element) async {
             await RoutesV2().gmaoViewTechnicalTimers(

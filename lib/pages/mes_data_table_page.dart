@@ -224,6 +224,42 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
         widget.listHeadersWidgets!.isNotEmpty;
   }
 
+  Widget coloringHistory() {
+    // final List<Map<String,Color>> listMaps = [widget.coloring!.colors];
+    final keys = widget.coloring!.colors.keys.toList();
+    final values = widget.coloring!.colors.values.toList();
+
+    final List<Widget> mapper = List.generate(
+      values.length,
+      (index) {
+        final currentKey = keys.elementAt(index);
+        final currentValue = values.elementAt(index);
+
+        return Row(children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(color: currentValue),
+          ),
+          TextSingleComponent(
+            fontWeight: FontWeight.bold,
+            textContent: currentKey,
+            // colorString: Theme.of(context).colorScheme.onSecondary,
+          ),
+        ]);
+      },
+    );
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: mapper,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<MesDataTableToolsProvider>(
@@ -321,6 +357,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                       ),
                     ))
                   : const SizedBox.shrink(),
+              widget.coloring != null ? coloringHistory() : SizedBox.shrink(),
               Expanded(
                 child: Padding(
                     padding: widget.padding ?? const EdgeInsets.all(32),

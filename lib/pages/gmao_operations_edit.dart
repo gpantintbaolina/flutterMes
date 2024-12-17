@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
+import 'package:flutter_application_1/components/button_icon_component.dart';
 import 'package:flutter_application_1/components/comments_component.dart';
+import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/expansion_tile_component.dart';
 import 'package:flutter_application_1/components/files_list_component.dart';
 import 'package:flutter_application_1/components/item_mes_data_table.dart';
@@ -22,8 +24,11 @@ import 'package:flutter_application_1/final/box_constraints.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/dialog_loader.dart';
+import 'package:flutter_application_1/hooks/download_file.dart';
 import 'package:flutter_application_1/hooks/list_flex.dart';
 import 'package:flutter_application_1/hooks/pickup_image.dart';
+import 'package:flutter_application_1/interfaces_frontend/general_doc_interface.dart';
+import 'package:flutter_application_1/interfaces_frontend/gmao_asset_interface.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 
 class GmaoOperationsEditPage extends StatefulWidget {
@@ -37,6 +42,8 @@ class GmaoOperationsEditPage extends StatefulWidget {
 class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   // // /api/v1/gmao/order2/213
   late int idAssetInidivual;
+  GmaoAssetInterface generalDocInterface =
+      GmaoAssetInterface(id: -1, others: {}, docs: [], manuals: []);
 
   int? valuePriority;
   List<DropdownMenuItem> priority = [];
@@ -256,8 +263,40 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           });
         }
       }
+      final asset01 = register['individual']['asset'];
+      final List<GeneralDocInterface> docs = asset01['documents'] is String &&
+              asset01['documents'].toString().contains('url')
+          ? List.generate(
+              jsonDecode(asset01['documents']).length,
+              (index) {
+                final actual =
+                    jsonDecode(asset01['documents']).elementAt(index);
+                return GeneralDocInterface(
+                    name: actual['name'], url: actual['url']);
+              },
+            )
+          : [];
+
+      final List<GeneralDocInterface> manuals = asset01['manual'] is String &&
+              asset01['manual'].toString().contains('url')
+          ? List.generate(
+              jsonDecode(asset01['manual']).length,
+              (index) {
+                final actual = jsonDecode(asset01['manual']).elementAt(index);
+                return GeneralDocInterface(
+                    name: actual['name'], url: actual['url']);
+              },
+            )
+          : [];
+
       if (mounted) {
         setState(() {
+          generalDocInterface = GmaoAssetInterface(
+              id: asset01['id'],
+              others: asset01,
+              docs: docs,
+              manuals: manuals,
+              photo: asset01['photo']);
           formRaw = response;
           idAssetInidivual = register['individual']['id'];
           assetIndividual.text = register['individual']['asset']['name_asset'];
@@ -472,9 +511,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
               setState: setState,
               element: element,
               listCard: taskss,
-              select: true,
+              select: valueState == 10 ? null : true,
               selectHandler: (List<Map<dynamic, dynamic>> a) {
-                print(a);
                 setState(() {
                   taskToBackend = a.map((e) {
                     final Map registeBack = e['#register_backend'];
@@ -863,15 +901,109 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     }
   }
 
+  boolColor(bool bolean) {
+    return bolean
+        ? Theme.of(context).colorScheme.outline
+        : Theme.of(context).colorScheme.primary;
+  }
+
   @override
   Widget build(BuildContext context) {
     return ScaffoldGetAssetsComponent(
         crossAxisAlignment: CrossAxisAlignment.center,
         widgetList: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              ButtonIconComponent(
+                  color: boolColor(generalDocInterface.photo == null ||
+                      generalDocInterface.photo!.isEmpty),
+                  icon: Icons.photo,
+                  onPressed: () async {
+                    if (generalDocInterface.photo == null ||
+                        generalDocInterface.photo!.isEmpty) {
+                      snackBarFinalErrorFull(
+                          context: context, e: 'No contiene foto dicho activo');
+                    } else {
+                      await downloadFile(
+                          url: generalDocInterface.photo, context: context);
+                    }
+                  }),
+              ButtonIconComponent(
+                  color: boolColor(generalDocInterface.docs.isEmpty),
+                  icon: Icons.description,
+                  onPressed: () {
+                    if (generalDocInterface.docs.isEmpty) {
+                      snackBarFinalErrorFull(
+                          context: context,
+                          e: 'No contiene documentos dicho activo');
+                    } else {
+                      showDialogComponent(context,
+                          title: TitleComponent(
+                            textContent: 'Documentos',
+                            size: 16,
+                          ),
+                          content: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: generalDocInterface.docs.map(
+                              (e) {
+                                return ButtonElevatorComponent(
+                                    colorString: Theme.of(context)
+                                        .colorScheme
+                                        .onSecondary,
+                                    onPressed: () async {
+                                      await downloadFile(
+                                          url: e.url, context: context);
+                                      Navigator.pop(context);
+                                    },
+                                    child: e.name);
+                              },
+                            ).toList(),
+                          ));
+                    }
+                  }),
+              ButtonIconComponent(
+                  color: boolColor(generalDocInterface.manuals.isEmpty),
+                  icon: Icons.book,
+                  onPressed: () {
+                    if (generalDocInterface.manuals.isEmpty) {
+                      snackBarFinalErrorFull(
+                          context: context,
+                          e: 'No contiene manuales dicho activo');
+                    } else {
+                      showDialogComponent(context,
+                          title: TitleComponent(
+                            textContent: 'Manuales',
+                            size: 16,
+                          ),
+                          content: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: generalDocInterface.manuals.map(
+                              (e) {
+                                return ButtonElevatorComponent(
+                                    colorString: Theme.of(context)
+                                        .colorScheme
+                                        .onSecondary,
+                                    onPressed: () async {
+                                      await downloadFile(
+                                          url: e.url, context: context);
+                                      Navigator.pop(context);
+                                    },
+                                    child: e.name);
+                              },
+                            ).toList(),
+                          ));
+                    }
+                  }),
+            ],
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: TextFieldComponent(
-                enabled: false, controller: assetIndividual, label: 'MSGNRL09'),
+              enabled: false,
+              controller: assetIndividual,
+              label: 'MSGNRL09',
+            ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),

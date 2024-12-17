@@ -598,29 +598,97 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
   Widget btnAnular() {
     return ButtonElevatorComponent(
       onPressed: () async {
-        try {
-          // ignore: use_build_context_synchronously
-          await GetHttpClientCustom().postDio(
-              context: context,
-              urlPath: 'api/v1/gmao/order2/${widget.id}',
-              jsonData: FormData.fromMap({
-                'date_pause_time': '0000-00-00 00:00:00',
-                'date_end_time': '0000-00-00 00:00:00',
-                'end_date': '',
-                '_method': 'PUT',
-                'status_id': 13,
-              }));
-          if (mounted) {
-            snackBarFinalSucessFull(context: context, e: 'Orden anulada');
-            Navigator.pop(context);
-            Navigator.pop(context);
-          }
-        } on DioException catch (e) {
-          if (mounted) {
-            ScaffoldMessenger.of(context)
-                .showSnackBar(snackBarFinalError(e.message ?? ''));
+        Navigator.pop(context);
+        // try {
+        //   // ignore: use_build_context_synchronously
+        //   await GetHttpClientCustom().postDio(
+        //       context: context,
+        //       urlPath: 'api/v1/gmao/order2/${widget.id}',
+        //       jsonData: FormData.fromMap({
+        //         'date_pause_time': '0000-00-00 00:00:00',
+        //         'date_end_time': '0000-00-00 00:00:00',
+        //         'end_date': '',
+        //         '_method': 'PUT',
+        //         'status_id': 13,
+        //       }));
+        //   if (mounted) {
+        //     snackBarFinalSucessFull(context: context, e: 'Orden anulada');
+        //     Navigator.pop(context);
+        //     Navigator.pop(context);
+        //   }
+        // } on DioException catch (e) {
+        //   if (mounted) {
+        //     ScaffoldMessenger.of(context)
+        //         .showSnackBar(snackBarFinalError(e.message ?? ''));
+        //   }
+        // }
+        handleSend() async {
+          try {
+            // ignore: use_build_context_synchronously
+            await GetHttpClientCustom().postDio(
+                context: context,
+                // loader: false,
+                urlPath: 'api/v1/gmao/order2/${widget.id}',
+                jsonData: FormData.fromMap({
+                  'date_pause_time': '0000-00-00 00:00:00',
+                  'date_end_time': '0000-00-00 00:00:00',
+                  'end_date': '',
+                  '_method': 'PUT',
+                  'comments': notes.text,
+                  'status_id': 13,
+                }));
+            if (mounted) {
+              snackBarFinalSucessFull(context: context, e: 'Orden anulada');
+
+              Navigator.pop(context);
+              Navigator.pop(context);
+            }
+          } on DioException catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(snackBarFinalError(e.message ?? ''));
+            }
           }
         }
+
+        showDialog(
+            context: context,
+            builder: (context) {
+              return AlertDialog(
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFieldComponent(
+                      label: 'Notas',
+                      controller: notes,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8.0),
+                      child: Column(
+                        // mainAxisAlignment:
+                        //     MainAxisAlignment.spaceBetween,
+                        children: [
+                          ButtonElevatorComponent(
+                              colorBg: Theme.of(context).colorScheme.onSurface,
+                              colorString:
+                                  Theme.of(context).colorScheme.surface,
+                              onPressed: () {
+                                closeDialog(context);
+                              },
+                              child: 'Cancelar'),
+                          ButtonElevatorComponent(
+                              colorBg: Theme.of(context).colorScheme.error,
+                              colorString:
+                                  Theme.of(context).colorScheme.onSecondary,
+                              onPressed: handleSend,
+                              child: 'Anular'),
+                        ],
+                      ),
+                    )
+                  ],
+                ),
+              );
+            });
       },
       child: 'Anular',
       colorBg: Theme.of(context).colorScheme.error,
