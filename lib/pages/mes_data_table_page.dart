@@ -235,7 +235,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
         final currentKey = keys.elementAt(index);
         final currentValue = values.elementAt(index);
 
-        return Row(children: [
+        return Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
           Container(
             width: 10,
             height: 10,
@@ -250,8 +250,8 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
       },
     );
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
