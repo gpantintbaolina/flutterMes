@@ -58,9 +58,8 @@ class _CaeWorkersTc2State extends State<CaeWorkersTc2> {
 
   httpQuestionUsers() async {
     try {
-      final respose = await GetHttpClientCustom().getUrl(
+      final respose = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         urlPath:
             'api/v1/prl/cae/business/list?filter=%7B%7D&paginate=9999&uid=workers',
       );
@@ -80,9 +79,8 @@ class _CaeWorkersTc2State extends State<CaeWorkersTc2> {
 
   httpQuestionGETtc2Company() async {
     try {
-      final respose = await GetHttpClientCustom().getUrl(
+      final respose = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         urlPath: 'api/v1/prl/cae/$companySelected/tc2',
       );
       final Map res = respose['data'];

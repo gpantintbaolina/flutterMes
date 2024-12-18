@@ -90,9 +90,8 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
 
   httpEpisAssigments() async {
     try {
-      final respose = await GetHttpClientCustom().getUrl(
+      final respose = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         urlPath: 'api/v1/personal/epis/assignment/list',
       );
       final List res = respose['data'];
@@ -111,9 +110,8 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
 
   httpQuestionGETtc2Company() async {
     try {
-      final respose = await GetHttpClientCustom().getUrl(
+      final respose = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         urlPath: 'api/v1/prl/cae/$companySelected/tc2',
       );
       final Map res = respose['data'];

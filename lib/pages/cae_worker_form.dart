@@ -44,10 +44,9 @@ class _CaeWorkerFormState extends State<CaeWorkerForm> {
   handleGetWorker() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
         loader: false,
-        mounted: mounted,
         urlPath: 'api/v1/prl/cae/workers/${widget.id}',
       );
       final register = response['data'];
@@ -75,9 +74,8 @@ class _CaeWorkerFormState extends State<CaeWorkerForm> {
     try {
       // ignore: use_build_context_synchronously
 
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath:
             'api/v1/prl/cae/documents/types?paginate=100000&active=1&down_at=true&origin_id[]=3&origin_id[]=5&worker_id=${widget.id}&uid=workers',
@@ -146,9 +144,8 @@ class _CaeWorkerFormState extends State<CaeWorkerForm> {
   handleGetDocuments() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: true,
         urlPath: 'api/v1/prl/cae/workers/documents/${widget.id}',
       );

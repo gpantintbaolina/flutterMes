@@ -141,9 +141,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   handleGetStatus() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/status/list',
       );
@@ -174,9 +173,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   handleGetComments() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/message/order/${widget.id}',
       );
@@ -227,9 +225,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   handleRegister() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/order2/${widget.id}',
       );
@@ -338,9 +335,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   handleTypeAsset() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/asset2/individual/$idAssetInidivual',
       );
@@ -382,9 +378,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   handleLocation() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/individual/location/$idAssetInidivual',
       );
@@ -428,9 +423,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   handleGetPriority() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/priority/list',
       );
@@ -461,9 +455,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   handleGetReplacement() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/spareparts',
       );
@@ -1153,9 +1146,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                     onClick: () async {
                       try {
                         // ignore: use_build_context_synchronously
-                        final response = await GetHttpClientCustom().getUrl(
+                        final response = await GetHttpClientCustom().getDio(
                           context: context,
-                          mounted: mounted,
                           urlPath: 'api/v1/gmao/spDemand/order/${widget.id}',
                         );
                         final register = response['data'];

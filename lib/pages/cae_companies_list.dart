@@ -35,11 +35,8 @@ class _CaeCompaniesListState extends State<CaeCompaniesList> {
   handleGetTypeCompanies() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
-          context: context,
-          // loader: false,
-          mounted: mounted,
-          urlPath: 'api/v1/prl/cae/businesses/types');
+      final response = await GetHttpClientCustom()
+          .getDio(context: context, urlPath: 'api/v1/prl/cae/businesses/types');
       final List data = response['data'];
       setState(() {
         caeTypeCompany = data.map((e) => CaeTypeCompany.fromJson(e)).toList();

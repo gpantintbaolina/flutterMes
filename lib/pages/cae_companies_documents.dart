@@ -44,10 +44,9 @@ class _CaeCompaniesDocumentsListState extends State<CaeCompaniesDocumentsList> {
   handleGetWorker() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
         loader: false,
-        mounted: mounted,
         urlPath: 'api/v1/prl/cae/workers/${widget.id}',
       );
       final register = response['data'];
@@ -73,10 +72,9 @@ class _CaeCompaniesDocumentsListState extends State<CaeCompaniesDocumentsList> {
 
   handleGetType() async {
     try {
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
         loader: false,
-        mounted: mounted,
         urlPath:
             'api/v1/prl/cae/documents/types?paginate=100000&active=1&down_at=true&origin_id[]=1&origin_id[]=2&origin_id[]=4&business_id=${widget.id}&uid=businesses',
       );
@@ -144,10 +142,9 @@ class _CaeCompaniesDocumentsListState extends State<CaeCompaniesDocumentsList> {
   handleGetDocuments() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
         loader: true,
-        mounted: mounted,
         // api/v1/prl/cae/businesses/19/documents/list
         urlPath: 'api/v1/prl/cae/businesses/${widget.id}/documents/list',
       );

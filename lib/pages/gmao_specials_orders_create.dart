@@ -186,11 +186,11 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
   handleGetStatus() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
-          context: context,
-          loader: false,
-          urlPath: 'api/v1/gmao/status/list',
-          mounted: mounted);
+      final response = await GetHttpClientCustom().getDio(
+        context: context,
+        loader: false,
+        urlPath: 'api/v1/gmao/status/list',
+      );
       final register = response['data'];
       final List<DropdownMenuItem> listRaw = [];
       for (var element in register) {
@@ -216,10 +216,9 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
   handleGetLevel() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
         loader: false,
-        mounted: mounted,
         urlPath: 'api/v1/gmao/severity',
       );
       final register = response['data'];
@@ -247,9 +246,8 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
   handleGetype() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/maintenance/list2',
       );
@@ -280,9 +278,8 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
   handleGetAssets() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath:
             'api/v1/gmao/asset2/individualList?mode=asset&paginate=10000&uid=gmao_special_orders&down_at=true',
@@ -330,9 +327,8 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
   handleTypeAsset() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/asset2/individual/$valueAssets',
       );
@@ -350,9 +346,8 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
   handleLocation() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/individual/location/$valueAssets',
       );
@@ -370,9 +365,8 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
   handleGetPriority() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/priority/list',
       );
@@ -401,9 +395,8 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
   handleGetSpecialtys() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/personal/speciality/list',
       );
@@ -449,9 +442,8 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
   handleGetReplacement() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/spareparts',
       );

@@ -25,10 +25,9 @@ class _IntroAppState extends State<IntroApp> {
     // ignore: use_build_context_synchronously
     try {
       if (mounted) {
-        await GetHttpClientCustom().getUrl(
+        await GetHttpClientCustom().getDio(
           // ignore: use_build_context_synchronously
           context: context,
-          mounted: mounted,
           urlPath: 'api/v1/auths2/config/modules?auth_user=true',
           // loader: false,
         );

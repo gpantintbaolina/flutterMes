@@ -2,6 +2,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/button_icon_component.dart';
+import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
@@ -95,10 +96,9 @@ class _DashboardPageState extends State<DashboardPage> {
   handleModules() async {
     await Provider.of<SharedPreferencesProvider>(context, listen: false).init();
     try {
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         // ignore: use_build_context_synchronously
         context: context,
-        mounted: mounted,
         urlPath: 'api/v1/auths2/config/modules?auth_user=true',
         // loader: false,
       );
@@ -137,9 +137,8 @@ class _DashboardPageState extends State<DashboardPage> {
 
   handleLogOut(SharedPreferencesProvider user) async {
     try {
-      await GetHttpClientCustom().getUrl(
+      await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         urlPath: 'api/v1/logout',
         // loader: false,
       );
@@ -198,7 +197,31 @@ class _DashboardPageState extends State<DashboardPage> {
                 fontWeight: FontWeight.bold,
                 colorString: Theme.of(context).colorScheme.onSecondary,
               ),
-            )
+            ),
+            ButtonIconComponent(
+                color: Theme.of(context).colorScheme.onSecondary,
+                icon: Icons.settings,
+                onPressed: () {
+                  showDialogComponent(context,
+                      title: TitleComponent(
+                        textContent: 'Opciones',
+                        size: 15,
+                      ),
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ButtonElevatorComponent(
+                              colorString:
+                                  Theme.of(context).colorScheme.onSecondary,
+                              onPressed: () async {
+                                Navigator.pop(context);
+                                await handleModules();
+                                await checkForUpdate();
+                              },
+                              child: 'Recargar Menu')
+                        ],
+                      ));
+                }),
           ],
           widgetList: [
             Center(

@@ -32,6 +32,7 @@ class MesDataTablePage extends StatefulWidget {
   final bool? baseApp;
   final bool? showSearch;
   final bool? loader;
+  final bool? resetPage;
   final String? moreFilters;
   final EdgeInsets? padding;
   final Function? selectHandler;
@@ -45,6 +46,7 @@ class MesDataTablePage extends StatefulWidget {
       this.widgetsAppbar,
       this.reload,
       this.simpleFilter,
+      this.resetPage,
       this.coloring,
       this.listHeadersWidgets,
       this.moreFilters,
@@ -103,6 +105,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
     if (widget.urlGet != oldWidget.urlGet) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         setState(() {
+          currentPage = 1;
           listCard = [];
         });
         getList();
@@ -118,9 +121,18 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
       });
     }
 
+    if (widget.resetPage != oldWidget.resetPage) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        setState(() {
+          currentPage = 1;
+        });
+      });
+    }
+
     if (widget.moreFilters != oldWidget.moreFilters) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         setState(() {
+          currentPage = 1;
           listCard = [];
         });
         getList();
@@ -191,12 +203,12 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
       final String filters = widget.listAll == null
           ? '${widget.urlGet}?isList=true${widget.moreFilters ?? ''}&search=$filterLog&paginate=10&page=$currentPage'
           : widget.urlGet;
-      final response = await GetHttpClientCustom().getUrl(
+      print(filters);
+      final response = await GetHttpClientCustom().getDio(
         context: context,
         urlPath: filters,
         // loader: false,
         loader: widget.loader ?? true,
-        mounted: mounted,
       );
       final List listRaw =
           widget.listAll == null ? response['data']['data'] : response['data'];
@@ -316,15 +328,20 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
           resizeToAvoidBottomInset: true,
           body: Column(
             children: [
-              Row(
-                // runAlignment: WrapAlignment.end,
-                // alignment: WrapAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  searchController.text.isEmpty
-                      ? SizedBox.shrink()
-                      : Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
+              searchController.text.isEmpty
+                  ? SizedBox.shrink()
+                  : Row(
+                      // runAlignment: WrapAlignment.end,
+                      // alignment: WrapAlignment.end,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextSingleComponent(textContent: 'Filtrado por:'),
+                        TextSingleComponent(
+                          textContent: ' ${searchController.text}',
+                          fontWeight: FontWeight.bold,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8.0),
                           child: ButtonIconComponent(
                               color: Theme.of(context).colorScheme.primary,
                               icon: Icons.clear,
@@ -335,15 +352,15 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                                 getList();
                               }),
                         ),
-                  // Padding(
-                  //   padding: const EdgeInsets.only(right: 8.0),
-                  //   child: ButtonIconComponent(
-                  //       color: Theme.of(context).colorScheme.primary,
-                  //       icon: Icons.filter_alt,
-                  //       onPressed: () {}),
-                  // ),
-                ],
-              ),
+                        // Padding(
+                        //   padding: const EdgeInsets.only(right: 8.0),
+                        //   child: ButtonIconComponent(
+                        //       color: Theme.of(context).colorScheme.primary,
+                        //       icon: Icons.filter_alt,
+                        //       onPressed: () {}),
+                        // ),
+                      ],
+                    ),
               ...widget.listHeadersWidgets ?? [],
               empty == true
                   ? Expanded(

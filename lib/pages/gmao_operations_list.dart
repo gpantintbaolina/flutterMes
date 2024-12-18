@@ -26,6 +26,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
   String simpleFilter = '';
   String urlGetDynamic = 'api/v1/gmao/order2/app/list';
   bool reloader = true;
+  bool reset = true;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +39,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
           simpleFilter: simpleFilter,
           reload: reloader,
           longstring: 500,
+          // resetPage: reset,
           coloring: ColorsCards(key: 'gp_state', colors: {
             'En Ejecución': Colors.orange,
             'En Pausa': Colors.purple,
@@ -67,6 +69,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                       setState(() {});
                       urlGetDynamic = 'api/v1/gmao/order2/app/list';
                       all = labels[0];
+
                       // handleReload(mesDataTableTools);
                     },
                     enable: all == labels[0]),

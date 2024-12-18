@@ -31,8 +31,7 @@ class _GmaoAsset2ListPageState extends State<GmaoAsset2ListPage> {
 
   getAssetByQr(code) async {
     try {
-      return await GetHttpClientCustom().getUrl(
-        mounted: true,
+      return await GetHttpClientCustom().getDio(
         context: context,
         urlPath: 'api/v1/gmao/asset2/qr/$code',
       );

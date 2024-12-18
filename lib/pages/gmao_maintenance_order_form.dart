@@ -111,9 +111,8 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
   Future<void> handleGetStatus() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/status/list',
       );
@@ -144,9 +143,8 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
   Future<void> handleGetComments() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/message/order/${widget.id}',
       );
@@ -177,9 +175,8 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
   Future<void> handleGetype() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/maintenance/list2',
       );
@@ -228,9 +225,8 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
   handleRegister() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/order2/${widget.id}',
       );
@@ -318,9 +314,8 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
   handleTypeAsset() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/asset2/individual/$idAssetInidivual',
       );
@@ -362,9 +357,8 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
   handleLocation() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/individual/location/$idAssetInidivual',
       );
@@ -408,9 +402,8 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
   Future<void> handleGetPriority() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/priority/list',
       );
@@ -441,9 +434,8 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
   Future<void> handleGetReplacement() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/gmao/spareparts',
       );
@@ -812,9 +804,8 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
   Future handleGetStaff() async {
     try {
       // ignore: use_build_context_synchronously
-      final response = await GetHttpClientCustom().getUrl(
+      final response = await GetHttpClientCustom().getDio(
         context: context,
-        mounted: mounted,
         loader: false,
         urlPath: 'api/v1/personal/staff/gmaoTec',
       );
@@ -1161,9 +1152,8 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
                   onClick: () async {
                     try {
                       // ignore: use_build_context_synchronously
-                      final response = await GetHttpClientCustom().getUrl(
+                      final response = await GetHttpClientCustom().getDio(
                         context: context,
-                        mounted: mounted,
                         urlPath: 'api/v1/gmao/spDemand/order/${widget.id}',
                       );
                       final register = response['data'];

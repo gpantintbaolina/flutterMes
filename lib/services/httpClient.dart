@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_application_1/config/domain.dart';
 import 'package:flutter_application_1/config/routes.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
+import 'package:flutter_application_1/hooks/is_json.dart';
 import 'package:flutter_application_1/hooks/loader.dart';
 import 'package:flutter_application_1/hooks/user.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
@@ -108,7 +109,7 @@ class GetHttpClientCustom {
         // ignore: use_build_context_synchronously
         closeDialog(context);
       }
-      return a;
+      return isJSON(a.data) ?? [];
     } on DioException catch (e) {
       if (loader == true) {
         // ignore: use_build_context_synchronously
