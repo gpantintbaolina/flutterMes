@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/config/routes.dart';
@@ -57,9 +58,10 @@ class _ReplacementListComponentGmaoOperationsState
                     id: widget.id, idOrder: widget.idOrder, context: context);
               }
             }
-          } on String catch (e) {
+          } on DioException catch (e) {
             if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(snackBarFinalError(e.message ?? ''));
             }
           }
         },

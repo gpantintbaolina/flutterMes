@@ -62,9 +62,10 @@ class _CaeCompaniesDocumentsListState extends State<CaeCompaniesDocumentsList> {
         valueState = caeRawWoker.status;
         initValueState = caeRawWoker.status;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -83,9 +84,10 @@ class _CaeCompaniesDocumentsListState extends State<CaeCompaniesDocumentsList> {
         caeTypeDocument =
             register.map((e) => CaeTypeDocument.fromJson(e)).toList();
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -154,9 +156,10 @@ class _CaeCompaniesDocumentsListState extends State<CaeCompaniesDocumentsList> {
             .map((e) => CaeDocumentCompanyInterface.fromJson(e))
             .toList();
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }

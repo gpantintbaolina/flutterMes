@@ -101,9 +101,9 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
       setState(() {
         episAssigment = data;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        snackBarFinalErrorFull(context: context, e: e);
+        snackBarFinalErrorFull(context: context, e: e.message ?? '');
       }
     }
   }
@@ -136,9 +136,9 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
           });
         }
       }
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        snackBarFinalErrorFull(context: context, e: e);
+        snackBarFinalErrorFull(context: context, e: e.message ?? '');
       }
     }
   }

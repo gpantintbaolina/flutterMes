@@ -168,9 +168,10 @@ class _GmaoMaintenanceOrderFormCreateState
         staffsRaw = register;
         staffs = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -240,9 +241,10 @@ class _GmaoMaintenanceOrderFormCreateState
       setState(() {
         state = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -270,9 +272,10 @@ class _GmaoMaintenanceOrderFormCreateState
       setState(() {
         severity = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -301,9 +304,10 @@ class _GmaoMaintenanceOrderFormCreateState
         type = listRaw;
         valueType = 8;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -334,9 +338,10 @@ class _GmaoMaintenanceOrderFormCreateState
         assetsAll = register;
         assets = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -369,9 +374,10 @@ class _GmaoMaintenanceOrderFormCreateState
       setState(() {
         typeAsset.text = register;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -388,9 +394,10 @@ class _GmaoMaintenanceOrderFormCreateState
       setState(() {
         location.text = register;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -418,9 +425,10 @@ class _GmaoMaintenanceOrderFormCreateState
       setState(() {
         priority = listPriorityRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -448,9 +456,10 @@ class _GmaoMaintenanceOrderFormCreateState
       setState(() {
         specials = raw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -489,9 +498,10 @@ class _GmaoMaintenanceOrderFormCreateState
       setState(() {
         replacement = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }

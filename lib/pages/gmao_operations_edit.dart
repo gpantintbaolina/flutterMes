@@ -163,9 +163,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           state = listRaw;
         });
       }
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -195,9 +196,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           comments = listRaw;
         });
       }
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -325,9 +327,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
       handleHs();
       await handleLocation();
       await handleTypeAsset();
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -346,9 +349,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           typeAsset.text = register;
         });
       }
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -389,9 +393,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           location.text = register;
         });
       }
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -445,9 +450,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           priority = listPriorityRaw;
         });
       }
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -471,9 +477,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           replacement = listRaw;
         });
       }
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -1167,10 +1174,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                     context: context, id: widget.id);
                           }
                         }
-                      } on String catch (e) {
+                      } on DioException catch (e) {
                         if (mounted) {
-                          ScaffoldMessenger.of(context)
-                              .showSnackBar(snackBarFinalError(e));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                              snackBarFinalError(e.message ?? ''));
                         }
                       }
                     },

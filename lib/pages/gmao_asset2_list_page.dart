@@ -2,6 +2,7 @@
 
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
@@ -35,7 +36,7 @@ class _GmaoAsset2ListPageState extends State<GmaoAsset2ListPage> {
         context: context,
         urlPath: 'api/v1/gmao/asset2/qr/$code',
       );
-    } on String {
+    } on DioException {
       rethrow;
     }
   }

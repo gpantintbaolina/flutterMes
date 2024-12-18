@@ -18,7 +18,7 @@ Future<File?> imageCamera() async {
     final File imageTemporary = File(image.path);
     return imageTemporary;
     // ignore: empty_catches
-  } on String {}
+  } on DioException {}
   return null;
 }
 
@@ -29,7 +29,7 @@ Future<File?> docUp() async {
     final File imageTemporary = File(image.path);
     return imageTemporary;
     // ignore: empty_catches
-  } on String {}
+  } on DioException {}
   return null;
 }
 
@@ -41,7 +41,7 @@ Future<List<File>?> docUps() async {
     }).toList();
     return imageTemporary;
     // ignore: empty_catches
-  } on String {}
+  } on DioException {}
   return null;
 }
 

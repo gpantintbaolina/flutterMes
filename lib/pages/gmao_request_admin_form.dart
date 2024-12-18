@@ -147,9 +147,10 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
         dateRequest.text = registerOrder?['start_date'] ?? '';
         valueStaff = registerOrder?['executor']?['staff_id'];
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -260,9 +261,10 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
       setState(() {
         state = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -290,9 +292,10 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
       setState(() {
         severity = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -320,9 +323,10 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
       setState(() {
         type = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -351,9 +355,10 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
         staffsRaw = register;
         staffs = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -384,9 +389,10 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
         assetsAll = register;
         assets = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -419,9 +425,10 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
       setState(() {
         typeAsset.text = register;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -438,9 +445,10 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
       setState(() {
         location.text = register;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -468,9 +476,10 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
       setState(() {
         priority = listPriorityRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -498,9 +507,10 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
       setState(() {
         specials = raw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -539,9 +549,10 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
       setState(() {
         replacement = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }

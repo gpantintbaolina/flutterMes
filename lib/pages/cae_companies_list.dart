@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/dialog_component.dart';
@@ -41,9 +42,9 @@ class _CaeCompaniesListState extends State<CaeCompaniesList> {
       setState(() {
         caeTypeCompany = data.map((e) => CaeTypeCompany.fromJson(e)).toList();
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        snackBarFinalErrorFull(context: context, e: e);
+        snackBarFinalErrorFull(context: context, e: e.message ?? '');
       }
     }
   }
@@ -69,9 +70,9 @@ class _CaeCompaniesListState extends State<CaeCompaniesList> {
           reloader = !reloader;
         });
       }
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        snackBarFinalErrorFull(context: context, e: e);
+        snackBarFinalErrorFull(context: context, e: e.message ?? '');
       }
     }
   }

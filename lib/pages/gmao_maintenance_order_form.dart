@@ -133,9 +133,10 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
           state = listRaw;
         });
       }
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -165,9 +166,10 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
           comments = listRaw;
         });
       }
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -195,9 +197,10 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
       setState(() {
         type = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -304,9 +307,10 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
       }
       await handleLocation();
       await handleTypeAsset();
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -325,9 +329,10 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
           typeAsset.text = register;
         });
       }
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -368,9 +373,10 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
           location.text = register;
         });
       }
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -424,9 +430,10 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
           priority = listPriorityRaw;
         });
       }
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -450,9 +457,10 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
           replacement = listRaw;
         });
       }
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -825,9 +833,10 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
         staffsRaw = register;
         staffs = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -1173,10 +1182,10 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
                                   context: context, id: widget.id);
                         }
                       }
-                    } on String catch (e) {
+                    } on DioException catch (e) {
                       if (mounted) {
                         ScaffoldMessenger.of(context)
-                            .showSnackBar(snackBarFinalError(e));
+                            .showSnackBar(snackBarFinalError(e.message ?? ''));
                       }
                     }
                   },

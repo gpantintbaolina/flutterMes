@@ -123,9 +123,10 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
         description.text = register['description_request'];
         filesUrlsG = filesRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -268,9 +269,10 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
       setState(() {
         state = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -298,9 +300,10 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
       setState(() {
         severity = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -329,9 +332,10 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
         type = listRaw;
         valueType = 8;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -362,9 +366,10 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
         assetsAll = register;
         assets = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -397,9 +402,10 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
       setState(() {
         typeAsset.text = register;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -416,9 +422,10 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
       setState(() {
         location.text = register;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -446,9 +453,10 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
       setState(() {
         priority = listPriorityRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -476,9 +484,10 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
       setState(() {
         specials = raw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
@@ -517,9 +526,10 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
       setState(() {
         replacement = listRaw;
       });
-    } on String catch (e) {
+    } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.message ?? ''));
       }
     }
   }
