@@ -20,6 +20,7 @@ import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:in_app_update/in_app_update.dart';
 import 'package:provider/provider.dart';
 import 'package:store_redirect/store_redirect.dart';
+import 'package:flutter_application_1/final/error_message.dart';
 
 Future<void> handleBackgroundMessage(RemoteMessage message) async {
   //
@@ -39,6 +40,7 @@ class _DashboardPageState extends State<DashboardPage> {
   double currentSeg = 0;
   List<Module> currentModules = [];
   Set<int> aa = {};
+  bool reloadMenu = true;
 
   logOut() async {
     final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
@@ -97,9 +99,10 @@ class _DashboardPageState extends State<DashboardPage> {
   handleModules() async {
     await Provider.of<SharedPreferencesProvider>(context, listen: false).init();
     try {
-      final response = await GetHttpClientCustom().getDio(
+      final response = await GetHttpClientCustom().getUrl(
         // ignore: use_build_context_synchronously
         context: context,
+        mounted: true,
         urlPath: 'api/v1/auths2/config/modules?auth_user=true',
         // loader: false,
       );
@@ -129,10 +132,16 @@ class _DashboardPageState extends State<DashboardPage> {
         currentModules = listModulesActives;
       });
       handleNotification();
-    } on DioException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+    } on String catch (e) {
+      if (reloadMenu) {
+        setState(() {
+          reloadMenu = false;
+        });
+        handleModules();
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        }
       }
     }
   }
@@ -154,7 +163,7 @@ class _DashboardPageState extends State<DashboardPage> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }

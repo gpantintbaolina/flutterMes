@@ -17,6 +17,7 @@ import 'package:flutter_application_1/interfaces_frontend/cae_document_interface
 import 'package:flutter_application_1/interfaces_frontend/cae_personal_interface.dart';
 import 'package:flutter_application_1/interfaces_frontend/cae_type_document.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/final/error_message.dart';
 
 class CaeWorkerForm extends StatefulWidget {
   final int id;
@@ -65,7 +66,7 @@ class _CaeWorkerFormState extends State<CaeWorkerForm> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -89,7 +90,7 @@ class _CaeWorkerFormState extends State<CaeWorkerForm> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -116,7 +117,7 @@ class _CaeWorkerFormState extends State<CaeWorkerForm> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? 'Error Desconocido'));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -138,7 +139,7 @@ class _CaeWorkerFormState extends State<CaeWorkerForm> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? 'Error Desconocido'));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -160,7 +161,7 @@ class _CaeWorkerFormState extends State<CaeWorkerForm> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }

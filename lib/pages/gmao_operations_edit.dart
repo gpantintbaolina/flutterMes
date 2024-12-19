@@ -11,7 +11,7 @@ import 'package:flutter_application_1/components/expansion_tile_component.dart';
 import 'package:flutter_application_1/components/files_list_component.dart';
 import 'package:flutter_application_1/components/item_mes_data_table.dart';
 import 'package:flutter_application_1/components/replacement_list_component_gmao_operation.dart';
-
+import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/components/text_button_with_icon.dart';
@@ -166,7 +166,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -199,7 +199,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -330,7 +330,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -352,7 +352,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -374,7 +374,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -396,7 +396,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -420,7 +420,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -453,7 +453,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -480,7 +480,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -662,7 +662,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                     .showSnackBar(
                                                         snackBarFinalError(e
                                                                 is DioException
-                                                            ? e.message ?? ''
+                                                            ? errorMessage(e)
                                                             : e.toString()));
                                               }
                                             }
@@ -717,7 +717,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                     .showSnackBar(
                                                         snackBarFinalError(e
                                                                 is DioException
-                                                            ? e.message ?? ''
+                                                            ? errorMessage(e)
                                                             : e.toString()));
                                               }
                                             }
@@ -765,7 +765,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         } on DioException catch (e) {
                           if (mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                                snackBarFinalError(e.message ?? ''));
+                                snackBarFinalError(errorMessage(e)));
                           }
                         }
                       },
@@ -795,7 +795,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         } on DioException catch (e) {
                           if (mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                                snackBarFinalError(e.message ?? ''));
+                                snackBarFinalError(errorMessage(e)));
                           }
                         }
                       },
@@ -843,7 +843,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                             } on DioException catch (e) {
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                    snackBarFinalError(e.message ?? ''));
+                                    snackBarFinalError(errorMessage(e)));
                               }
                             }
                           }
@@ -1177,7 +1177,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                       } on DioException catch (e) {
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                              snackBarFinalError(e.message ?? ''));
+                              snackBarFinalError(errorMessage(e)));
                         }
                       }
                     },
@@ -1240,7 +1240,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                               ScaffoldMessenger.of(context)
                                                   .showSnackBar(
                                                       snackBarFinalError(
-                                                          e.message ?? ''));
+                                                          errorMessage(e)));
                                             }
                                           }
                                         },
@@ -1302,7 +1302,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                                   ScaffoldMessenger.of(context)
                                                       .showSnackBar(
                                                           snackBarFinalError(
-                                                              e.message ?? ''));
+                                                              errorMessage(e)));
                                                 }
                                               }
                                             },

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/config/domain.dart';
 import 'package:flutter_application_1/config/routes.dart';
 import 'package:flutter_application_1/final/box_constraints.dart';
+import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/user.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
@@ -36,6 +38,7 @@ class _LoginPageState extends State<LoginPage> {
       final config =
           Provider.of<SharedPreferencesProvider>(context, listen: false);
       await config.updateTenant('');
+      await config.close();
       final response = await GetHttpClientCustom().postUrl(
           // ignore: use_build_context_synchronously
           context: context,
@@ -44,7 +47,9 @@ class _LoginPageState extends State<LoginPage> {
           jsonData: {'email': email.text});
       // api/v1/login
       if (response['data'] == null) {
-        throw 'Correo o contraseña incorrecto';
+        throw DioException(
+            requestOptions: RequestOptions(),
+            message: 'Correo o contraseña incorrecto');
       } else {
         if (mounted) {
           await config.updateTenant(
@@ -65,9 +70,10 @@ class _LoginPageState extends State<LoginPage> {
           await config.init();
         }
       }
-    } on String catch (e) {
+    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(
+            e is String ? e : errorMessage(e as DioException)));
       }
     }
     final userC = currentUser(context: context);

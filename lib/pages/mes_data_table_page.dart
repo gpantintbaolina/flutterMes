@@ -1,8 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
-import 'package:flutter_application_1/components/button_elevator_component.dart';
-import 'package:flutter_application_1/components/button_filled_icon_text_component.dart';
+import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/components/button_icon_component.dart';
 import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/item_mes_data_table.dart';
@@ -228,7 +227,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }

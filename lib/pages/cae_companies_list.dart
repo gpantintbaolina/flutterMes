@@ -14,6 +14,7 @@ import 'package:flutter_application_1/provider/mes_data_table_tools.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_application_1/final/error_message.dart';
 
 class CaeCompaniesList extends StatefulWidget {
   const CaeCompaniesList({super.key});
@@ -44,7 +45,7 @@ class _CaeCompaniesListState extends State<CaeCompaniesList> {
       });
     } on DioException catch (e) {
       if (mounted) {
-        snackBarFinalErrorFull(context: context, e: e.message ?? '');
+        snackBarFinalErrorFull(context: context, e: errorMessage(e));
       }
     }
   }
@@ -72,7 +73,7 @@ class _CaeCompaniesListState extends State<CaeCompaniesList> {
       }
     } on DioException catch (e) {
       if (mounted) {
-        snackBarFinalErrorFull(context: context, e: e.message ?? '');
+        snackBarFinalErrorFull(context: context, e: errorMessage(e));
       }
     }
   }

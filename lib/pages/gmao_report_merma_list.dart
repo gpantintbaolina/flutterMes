@@ -5,6 +5,7 @@ import 'package:flutter_application_1/components/button_elevator_component.dart'
 import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
+import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/validators.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
@@ -48,7 +49,7 @@ class _CaeWorkersListState extends State<GmaoReportMermaList> {
       }
     } on DioException catch (e) {
       if (mounted) {
-        snackBarFinalErrorFull(context: context, e: e.message ?? '');
+        snackBarFinalErrorFull(context: context, e: errorMessage(e));
       }
     }
   }
@@ -76,7 +77,7 @@ class _CaeWorkersListState extends State<GmaoReportMermaList> {
       }
     } on DioException catch (e) {
       if (mounted) {
-        snackBarFinalErrorFull(context: context, e: e.message ?? '');
+        snackBarFinalErrorFull(context: context, e: errorMessage(e));
       }
     }
   }

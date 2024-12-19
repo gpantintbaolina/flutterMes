@@ -62,9 +62,9 @@ class GetHttpClientCustom {
               data: utf8.decode(options.data)));
         },
         onError: (options, handler) async {
+          print('0asdsad');
           final int statusCode = options.response!.statusCode ?? 500;
           final errorBack = utf8.decode(options.response?.data);
-          print(errorBack);
           if (statusCode >= 500) {
             return handler.reject(
               DioException(
@@ -116,6 +116,7 @@ class GetHttpClientCustom {
         closeDialog(context);
       }
       final int statusCode = e.response!.statusCode ?? 500;
+
       if (statusCode == 401 || statusCode == 302) {
         // ignore: use_build_context_synchronously
         await urlDioDie(context: context, requestOptions: e.requestOptions);
@@ -288,8 +289,9 @@ class GetHttpClientCustom {
       } else {
         final reply = await response.transform(utf8.decoder).join();
         print(reply);
-        final Map map =
-            reply.contains('<!DOCTYPE html>') ? {} : jsonDecode(reply);
+        final Map map = reply.toLowerCase().contains('<!doctype html>')
+            ? {}
+            : jsonDecode(reply);
         await urlTokenDie(
             resStatus: response.statusCode, context: context, map: map);
       }

@@ -13,6 +13,7 @@ import 'package:flutter_application_1/hooks/download_file.dart';
 import 'package:flutter_application_1/hooks/pickup_image.dart';
 import 'package:flutter_application_1/interfaces_frontend/cae_company_interface.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/final/error_message.dart';
 
 class CaeWorkersTc2 extends StatefulWidget {
   const CaeWorkersTc2({super.key});
@@ -72,7 +73,7 @@ class _CaeWorkersTc2State extends State<CaeWorkersTc2> {
       });
     } on DioException catch (e) {
       if (mounted) {
-        snackBarFinalErrorFull(context: context, e: e.message ?? '');
+        snackBarFinalErrorFull(context: context, e: errorMessage(e));
       }
     }
   }
@@ -107,7 +108,7 @@ class _CaeWorkersTc2State extends State<CaeWorkersTc2> {
       }
     } on DioException catch (e) {
       if (mounted) {
-        snackBarFinalErrorFull(context: context, e: e.message ?? '');
+        snackBarFinalErrorFull(context: context, e: errorMessage(e));
       }
     }
   }

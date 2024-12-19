@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/autocomplete_component.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
@@ -41,7 +42,7 @@ class _CaeAccessPageState extends State<CaeAccessPage> {
       });
     } on DioException catch (e) {
       if (mounted) {
-        snackBarFinalErrorFull(context: context, e: e.message ?? '');
+        snackBarFinalErrorFull(context: context, e: errorMessage(e));
       }
     }
   }
@@ -79,7 +80,7 @@ class _CaeAccessPageState extends State<CaeAccessPage> {
       }
     } on DioException catch (e) {
       if (mounted) {
-        snackBarFinalErrorFull(context: context, e: e.message ?? '');
+        snackBarFinalErrorFull(context: context, e: errorMessage(e));
       }
     }
   }

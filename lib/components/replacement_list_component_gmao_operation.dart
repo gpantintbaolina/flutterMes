@@ -4,6 +4,7 @@ import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/config/routes.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/final/error_message.dart';
 
 class ReplacementListComponentGmaoOperations extends StatefulWidget {
   final String label;
@@ -61,7 +62,7 @@ class _ReplacementListComponentGmaoOperationsState
           } on DioException catch (e) {
             if (mounted) {
               ScaffoldMessenger.of(context)
-                  .showSnackBar(snackBarFinalError(e.message ?? ''));
+                  .showSnackBar(snackBarFinalError(errorMessage(e)));
             }
           }
         },

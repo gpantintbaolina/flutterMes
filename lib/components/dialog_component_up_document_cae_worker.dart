@@ -8,6 +8,7 @@ import 'package:flutter_application_1/components/radio_button.dart';
 import 'package:flutter_application_1/components/text_button_with_icon.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
+import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/date_picker.dart';
@@ -80,8 +81,8 @@ Future showDialogComponentUpDocumentoCaeWorker(BuildContext context,
             closeDialog(context);
           } on DioException catch (e) {
             // ignore: use_build_context_synchronously
-            ScaffoldMessenger.of(context).showSnackBar(
-                snackBarFinalError(e.message ?? 'Error Desconocido'));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(snackBarFinalError(errorMessage(e)));
           }
         }
 
@@ -103,8 +104,8 @@ Future showDialogComponentUpDocumentoCaeWorker(BuildContext context,
             closeDialog(context);
           } on DioException catch (e) {
             // ignore: use_build_context_synchronously
-            ScaffoldMessenger.of(context).showSnackBar(
-                snackBarFinalError(e.message ?? 'Error Desconocido'));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(snackBarFinalError(errorMessage(e)));
           }
         }
 

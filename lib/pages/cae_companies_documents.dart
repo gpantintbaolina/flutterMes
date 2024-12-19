@@ -13,6 +13,7 @@ import 'package:flutter_application_1/interfaces_frontend/cae_personal_interface
 import 'package:flutter_application_1/interfaces_frontend/cae_type_document.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/final/error_message.dart';
 
 class CaeCompaniesDocumentsList extends StatefulWidget {
   final int id;
@@ -65,7 +66,7 @@ class _CaeCompaniesDocumentsListState extends State<CaeCompaniesDocumentsList> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -87,7 +88,7 @@ class _CaeCompaniesDocumentsListState extends State<CaeCompaniesDocumentsList> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -114,7 +115,7 @@ class _CaeCompaniesDocumentsListState extends State<CaeCompaniesDocumentsList> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? 'Error Desconocido'));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -136,7 +137,7 @@ class _CaeCompaniesDocumentsListState extends State<CaeCompaniesDocumentsList> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? 'Error Desconocido'));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -159,7 +160,7 @@ class _CaeCompaniesDocumentsListState extends State<CaeCompaniesDocumentsList> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }

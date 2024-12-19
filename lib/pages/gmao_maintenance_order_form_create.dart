@@ -24,6 +24,7 @@ import 'package:flutter_application_1/hooks/pickup_image.dart';
 import 'package:flutter_application_1/hooks/validators.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:qr_code_scanner/qr_code_scanner.dart';
+import 'package:flutter_application_1/final/error_message.dart';
 
 class GmaoMaintenanceOrderFormCreate extends StatefulWidget {
   const GmaoMaintenanceOrderFormCreate({
@@ -171,7 +172,7 @@ class _GmaoMaintenanceOrderFormCreateState
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -212,7 +213,7 @@ class _GmaoMaintenanceOrderFormCreateState
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -244,7 +245,7 @@ class _GmaoMaintenanceOrderFormCreateState
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -275,7 +276,7 @@ class _GmaoMaintenanceOrderFormCreateState
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -307,7 +308,7 @@ class _GmaoMaintenanceOrderFormCreateState
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -341,7 +342,7 @@ class _GmaoMaintenanceOrderFormCreateState
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -377,7 +378,7 @@ class _GmaoMaintenanceOrderFormCreateState
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -397,7 +398,7 @@ class _GmaoMaintenanceOrderFormCreateState
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -428,7 +429,7 @@ class _GmaoMaintenanceOrderFormCreateState
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -459,7 +460,7 @@ class _GmaoMaintenanceOrderFormCreateState
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -501,7 +502,7 @@ class _GmaoMaintenanceOrderFormCreateState
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
@@ -527,7 +528,7 @@ class _GmaoMaintenanceOrderFormCreateState
           hoursEstimated.text = '0';
         });
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }

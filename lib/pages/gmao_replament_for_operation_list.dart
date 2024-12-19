@@ -9,6 +9,7 @@ import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/date_picker.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/final/error_message.dart';
 // import 'package:go_router/go_router.dart';
 
 class GmaoRemplamentForOperationPage extends StatefulWidget {
@@ -92,7 +93,7 @@ class _GmaoRemplamentForOperationPageState
                           } on DioException catch (e) {
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                  snackBarFinalError(e.message ?? ''));
+                                  snackBarFinalError(errorMessage(e)));
                             }
                           }
                         }

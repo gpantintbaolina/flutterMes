@@ -17,6 +17,7 @@ import 'package:flutter_application_1/interfaces_frontend/epis_assigment_interfa
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:image/image.dart' as img;
+import 'package:flutter_application_1/final/error_message.dart';
 
 class EpisAssigmentListPage extends StatefulWidget {
   const EpisAssigmentListPage({super.key});
@@ -78,13 +79,8 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.message ?? ''));
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
-      // final Map jsonRes = jsonDecode(e.message ?? '{}');
-      // if (mounted) {
-      //   ScaffoldMessenger.of(context)
-      //       .showSnackBar(snackBarFinalError(jsonRes['data']));
-      // }
     }
   }
 
@@ -103,7 +99,7 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
       });
     } on DioException catch (e) {
       if (mounted) {
-        snackBarFinalErrorFull(context: context, e: e.message ?? '');
+        snackBarFinalErrorFull(context: context, e: errorMessage(e));
       }
     }
   }
@@ -138,7 +134,7 @@ class _EpisAssigmentListPageState extends State<EpisAssigmentListPage> {
       }
     } on DioException catch (e) {
       if (mounted) {
-        snackBarFinalErrorFull(context: context, e: e.message ?? '');
+        snackBarFinalErrorFull(context: context, e: errorMessage(e));
       }
     }
   }

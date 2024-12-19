@@ -24,18 +24,25 @@ class _IntroAppState extends State<IntroApp> {
     await Provider.of<SharedPreferencesProvider>(context, listen: false).init();
     // ignore: use_build_context_synchronously
     try {
-      if (mounted) {
-        await GetHttpClientCustom().getDio(
-          // ignore: use_build_context_synchronously
-          context: context,
-          urlPath: 'api/v1/auths2/config/modules?auth_user=true',
-          // loader: false,
-        );
-        // await GetHttpClientCustom()
-        //     .getDio(context: context, urlPath: 'api/v1/auths2/instance');
+      final tenant =
+          Provider.of<SharedPreferencesProvider>(context, listen: false).tenant;
+      if (tenant.isEmpty) {
+        RoutesV2().logIn(context: context);
+      } else {
+        if (mounted) {
+          await GetHttpClientCustom().getUrl(
+            // ignore: use_build_context_synchronously
+            context: context,
+            mounted: mounted,
+            urlPath: 'api/v1/auths2/config/modules?auth_user=true',
+            // loader: false,
+          );
+          // await GetHttpClientCustom()
+          //     .getDio(context: context, urlPath: 'api/v1/auths2/instance');
+        }
+        // ignore: use_build_context_synchronously;, use_build_context_synchronously
+        RoutesV2().dashboardPage(context: context);
       }
-      // ignore: use_build_context_synchronously;, use_build_context_synchronously
-      RoutesV2().dashboardPage(context: context);
     } catch (e) {
       // ignore: use_build_context_synchronously
       RoutesV2().logIn(context: context);
