@@ -925,8 +925,34 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                       snackBarFinalErrorFull(
                           context: context, e: 'No contiene foto dicho activo');
                     } else {
-                      await downloadFile(
-                          url: generalDocInterface.photo, context: context);
+                      if (generalDocInterface.isValidPhoto()) {
+                        showDialogComponent(context,
+                            content: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Image.network(urlDoc(
+                                    url: generalDocInterface.photo,
+                                    context: context)),
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8.0),
+                                  child: ButtonElevatorComponent(
+                                      colorString: Theme.of(context)
+                                          .colorScheme
+                                          .onSecondary,
+                                      onPressed: () async {
+                                        Navigator.pop(context);
+                                        await downloadFile(
+                                            url: generalDocInterface.photo,
+                                            context: context);
+                                      },
+                                      child: 'Descargar'),
+                                )
+                              ],
+                            ));
+                      } else {
+                        await downloadFile(
+                            url: generalDocInterface.photo, context: context);
+                      }
                     }
                   }),
               ButtonIconComponent(

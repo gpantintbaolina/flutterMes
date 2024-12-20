@@ -1,3 +1,4 @@
+import 'package:flutter_application_1/final/format_images.dart';
 import 'package:flutter_application_1/interfaces_frontend/general_doc_interface.dart';
 
 class GmaoAssetInterface {
@@ -25,5 +26,9 @@ class GmaoAssetInterface {
 
   Map<String, dynamic> toJson() {
     return {};
+  }
+
+  bool isValidPhoto() {
+    return photo != null && formatImages.contains(photo!.split('.').last);
   }
 }

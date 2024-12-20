@@ -11,11 +11,14 @@ import 'package:flutter_file_downloader/flutter_file_downloader.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
-downloadFile({required url, required context}) {
+urlDoc({required url, required context}) {
   final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
-  print('DOWNLOAD https://${user.justTenant}.tenant.$domainDefine$url');
+  return 'https://${user.justTenant}.tenant.$domainDefine$url';
+}
+
+downloadFile({required url, required context}) {
   return FileDownloader.downloadFile(
-    url: 'https://${user.justTenant}.tenant.$domainDefine$url',
+    url: urlDoc(url: url, context: context),
     onProgress: (fileName, progress) {},
     onDownloadCompleted: (path) {
       ScaffoldMessenger.of(context)
