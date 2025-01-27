@@ -5,6 +5,7 @@ import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/config/traslate.dart';
 import 'package:flutter_application_1/hooks/reduce_string.dart';
+import 'package:flutter_application_1/interfaces_frontend/header_interface.dart';
 
 Widget switchWiget({values, i, longString, context}) {
   switch (values[i].runtimeType) {
@@ -45,7 +46,8 @@ List<Flex> listFlex(
         children: [
           TitleComponent(
             size: 16,
-            textContent: '${traslate(context: context, code: keys[i])}:',
+            textContent:
+                '${traslate(context: context, code: keys[i] is HeaderInterface ? keys[i].keyFrontEnd : keys[i])}:',
             colorString: Theme.of(context).colorScheme.surface,
           ),
           switchWiget(

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 
-selectChildComponent(
+DropdownMenuItem selectChildComponent(
     {required BuildContext context,
     required dynamic value,
     required String textContent,

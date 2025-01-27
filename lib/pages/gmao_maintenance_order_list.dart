@@ -133,6 +133,41 @@ class _GmaoMaintenanceOrderListState extends State<GmaoMaintenanceOrderList> {
               reloader = !reloader;
             });
           },
+          //           format: (element) {
+          //   return {
+          //     keyId: element['id'] ?? '',
+          //     HeaderInterface(
+          //       keyFrontEnd: 'Fecha de inicio',
+          //       keyBackEnd: 'start_date',
+          //       typeValue: 'date',
+          //     ): element['start_date'] ?? '',
+          //     HeaderInterface(
+          //             keyFrontEnd: 'MSDRLS07', keyBackEnd: 'name_asset'):
+          //         element['individual']?['asset']?['name_asset'] ?? '',
+          //     HeaderInterface(
+          //             keyFrontEnd: 'gp_hours_estimated',
+          //             keyBackEnd: 'estimated_time'):
+          //         element['estimated_time'] ?? '',
+          //     HeaderInterface(keyFrontEnd: 'Horas dedicadas'):
+          //         convertSecondsToHoursAndMinutes(element['hs']),
+          //     HeaderInterface(keyFrontEnd: 'Técnico'):
+          //         element['executor']?['staff']?['fullname'] ?? '',
+          //     HeaderInterface(keyFrontEnd: 'Hora de fin'):
+          //         element['date_end_time']?.toString().split(' ')[1] ?? '',
+          //     HeaderInterface(keyFrontEnd: 'Solicitante'):
+          //         element['staff']?['fullname'] ?? '',
+          //     HeaderInterface(keyFrontEnd: 'gp_priority'):
+          //         element['priority']?['name_priority'] ?? '',
+          //     HeaderInterface(keyFrontEnd: 'MSINPUT05'):
+          //         element['description_order'] ?? '',
+          //     HeaderInterface(keyFrontEnd: 'Tipo de mantenimiento'):
+          //         element['type']?['name_maintenancetype'] ?? '',
+          //     HeaderInterface(keyFrontEnd: 'Comentarios'):
+          //         element['comments'] ?? '',
+          //     HeaderInterface(keyFrontEnd: 'gp_state'):
+          //         element['status']?['name_status'] ?? '',
+          //   };
+          // },
           format: (element) {
             return {
               'gp_id': element['id'] ?? '',

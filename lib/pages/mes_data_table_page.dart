@@ -1,6 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
+import 'package:flutter_application_1/components/button_elevator_component.dart';
+import 'package:flutter_application_1/components/select_child_component.dart';
+import 'package:flutter_application_1/components/select_component.dart';
+import 'package:flutter_application_1/final/conditionals.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/components/button_icon_component.dart';
 import 'package:flutter_application_1/components/dialog_component.dart';
@@ -9,10 +13,15 @@ import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/config/traslate.dart';
+import 'package:flutter_application_1/final/operators.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
+import 'package:flutter_application_1/hooks/date_picker.dart';
 import 'package:flutter_application_1/hooks/list_flex.dart';
 import 'package:flutter_application_1/interfaces_frontend/colors_cards.dart';
+import 'package:flutter_application_1/interfaces_frontend/conditional_interface.dart';
+import 'package:flutter_application_1/interfaces_frontend/filter_interface.dart';
+import 'package:flutter_application_1/interfaces_frontend/header_interface.dart';
 import 'package:flutter_application_1/provider/mes_data_table_tools.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:provider/provider.dart';
@@ -77,6 +86,16 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
   int currentPage = 1;
   int lastPage = 1;
   bool empty = false;
+  List<HeaderInterface> filterAdvancedHeaders = [];
+  List<DropdownMenuItem<dynamic>> selectFilterHeaders = [];
+  List<DropdownMenuItem<dynamic>> conditionalQuerysMesDataTable = [];
+  HeaderInterface? columnSelected;
+  PageController pageController = PageController(
+    initialPage: 0,
+  );
+  DateTime selectedDate = DateTime.now();
+  List<FilterInterface> listFilters = [];
+
   @override
   void initState() {
     super.initState();
@@ -172,6 +191,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
       required int forCurrentPage,
       required int forLastPage}) {
     final List<Map> format = [];
+    final List<HeaderInterface> addAllHeaders = [];
 
     if (listRaw.isEmpty) {
       // final Map mapFormat = widget.format({});
@@ -180,16 +200,153 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
       final findList = returnList(objectRaw: listRaw);
       for (var element in findList) {
         final Map mapFormat = widget.format(element);
+        if (mapFormat.keys.toList() is List<HeaderInterface>) {
+          addAllHeaders
+              .addAll(mapFormat.keys.toList() as List<HeaderInterface>);
+        }
         format.add(mapFormat);
       }
+
+      final alReadyAdded = [];
+      addAllHeaders.forEach(
+        (element) {
+          if (alReadyAdded.contains(element.keyBackEnd)) {
+          } else {
+            alReadyAdded.add(element.keyBackEnd);
+            if (element.keyBackEnd != null) {
+              if (alReadyAdded.length == 1) {
+                setState(() {
+                  columnSelected = element;
+                });
+              }
+              setState(() {
+                filterAdvancedHeaders.add(element);
+                selectFilterHeaders.add(
+                  selectChildComponent(
+                      context: context,
+                      value: element,
+                      textContent: traslate(
+                          context: context, code: element.keyFrontEnd)),
+                );
+              });
+            }
+          }
+        },
+      );
     }
     if (mounted) {
       setState(() {
+        conditionalQuerysMesDataTable = conditionalsQuery.map(
+          (e) {
+            return selectChildComponent(
+                context: context, value: e.key, textContent: e.keyWord);
+          },
+        ).toList();
         listCard = scrolling == true ? [...listCard, ...format] : format;
         currentPage = widget.listAll == null ? forCurrentPage : 1;
         lastPage = widget.listAll == null ? forLastPage : 1;
       });
     }
+  }
+
+  Widget listFilterWidget() {
+    return Column(
+      children: [
+        ...listFilters.map((e) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 8.0),
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 16,
+              children: [
+                SizedBox(
+                  width: 150,
+                  child: SelectComponent(
+                      label: 'Expresión',
+                      items: operators.map((e) {
+                        return selectChildComponent(
+                            context: context,
+                            value: e.key,
+                            textContent: e.keyWord);
+                      }).toList(),
+                      onChanged: (p0) {
+                        e.setOperatorInterface(p0);
+                      },
+                      value: null),
+                ),
+                SizedBox(
+                  width: 150,
+                  child: SelectComponent(
+                      label: 'Columna',
+                      items: selectFilterHeaders,
+                      onChanged: (p0) {
+                        setState(() {
+                          e.setHeaderInterface(p0);
+                        });
+                      },
+                      value: null),
+                ),
+
+                SizedBox(
+                  width: 150,
+                  child: SelectComponent(
+                      label: 'Condicional',
+                      items: conditionalQuerysMesDataTable,
+                      onChanged: (p0) {
+                        e.setConditionalInterface(p0);
+                      },
+                      value: null),
+                ),
+                SizedBox(
+                  width: 150,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 8.0),
+                    child: e.headerInterface.typeValue != null &&
+                            e.headerInterface.typeValue == 'date'
+                        ? Column(
+                            children: [
+                              TextSingleComponent(
+                                  textContent:
+                                      '${e.dateTime.day}/${e.dateTime.month}/${e.dateTime.year}'),
+                              ButtonElevatorComponent(
+                                onPressed: () async {
+                                  final DateTime? date =
+                                      await datePickerCustom(context);
+                                  if (date != null) {
+                                    setState(() {
+                                      e.dateTime = date;
+                                    });
+                                  }
+                                },
+                                child: 'Seleccionar fecha',
+                                colorString:
+                                    Theme.of(context).colorScheme.onSecondary,
+                              ),
+                            ],
+                          )
+                        : TextFieldComponent(
+                            label: 'Buscar', controller: e.value),
+                  ),
+                ),
+                SizedBox(
+                    width: 150,
+                    child: ButtonIconComponent(
+                        color: Theme.of(context).colorScheme.error,
+                        icon: Icons.delete,
+                        onPressed: () {
+                          setState(() {
+                            listFilters.remove(e);
+                          });
+                        })),
+                // TextSingleComponent(
+                //   textContent: e.value,
+                // ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
   }
 
   getList({
@@ -203,7 +360,6 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
       final String filters = widget.listAll == null
           ? '${widget.urlGet}?isList=true${widget.moreFilters ?? ''}&search=$filterLog&paginate=10&page=$currentPage'
           : widget.urlGet;
-      print(filters);
       final response = await GetHttpClientCustom().getDio(
         context: context,
         urlPath: filters,
@@ -235,6 +391,29 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
   isHeaderWidgets() {
     return widget.listHeadersWidgets != null &&
         widget.listHeadersWidgets!.isNotEmpty;
+  }
+
+  Widget filterAdvanceWidget() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 8.0),
+          child: ButtonIconComponent(
+              color: Theme.of(context).colorScheme.primary,
+              icon: Icons.filter_alt,
+              onPressed: () {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  print(pageController.hasClients);
+                  if (pageController.hasClients) {
+                    // pageController.animateToPage(page index, duration: Duration(milliseconds: 1), curve: Curves.easeInOut);
+                    pageController.jumpToPage(1);
+                  }
+                });
+              }),
+        ),
+      ],
+    );
   }
 
   Widget coloringHistory() {
@@ -327,100 +506,206 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                   titleCode: widget.codeTitle)
               : null,
           resizeToAvoidBottomInset: true,
-          body: Column(
+          body: PageView(
             children: [
-              searchController.text.isEmpty
-                  ? SizedBox.shrink()
-                  : Row(
-                      // runAlignment: WrapAlignment.end,
-                      // alignment: WrapAlignment.end,
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextSingleComponent(textContent: 'Filtrado por:'),
-                        TextSingleComponent(
-                          textContent: ' ${searchController.text}',
-                          fontWeight: FontWeight.bold,
+              Column(
+                children: [
+                  filterAdvancedHeaders.isNotEmpty
+                      ? filterAdvanceWidget()
+                      : SizedBox.shrink(),
+                  searchController.text.isEmpty
+                      ? SizedBox.shrink()
+                      : Row(
+                          // runAlignment: WrapAlignment.end,
+                          // alignment: WrapAlignment.end,
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            TextSingleComponent(textContent: 'Filtrado por:'),
+                            TextSingleComponent(
+                              textContent: ' ${searchController.text}',
+                              fontWeight: FontWeight.bold,
+                            ),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8.0),
+                              child: ButtonIconComponent(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  icon: Icons.clear,
+                                  onPressed: () {
+                                    setState(() {
+                                      searchController.text = '';
+                                    });
+                                    getList();
+                                  }),
+                            ),
+                            // Padding(
+                            //   padding: const EdgeInsets.only(right: 8.0),
+                            //   child: ButtonIconComponent(
+                            //       color: Theme.of(context).colorScheme.primary,
+                            //       icon: Icons.filter_alt,
+                            //       onPressed: () {}),
+                            // ),
+                          ],
                         ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  ...widget.listHeadersWidgets ?? [],
+                  empty == true
+                      ? Expanded(
+                          child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8.0),
+                          child: TitleComponent(
+                            size: 12,
+                            colorString: Theme.of(context).colorScheme.primary,
+                            textContent:
+                                'Este listado no cuenta con ${traslate(context: context, code: widget.codeTitle)}',
+                          ),
+                        ))
+                      : const SizedBox.shrink(),
+                  widget.coloring != null
+                      ? coloringHistory()
+                      : SizedBox.shrink(),
+                  Expanded(
+                    child: Padding(
+                        padding: widget.padding ?? const EdgeInsets.all(32),
+                        child: RefreshIndicator(
+                          onRefresh: () async {
+                            await getList();
+                          },
+                          child: ListView.builder(
+                            itemCount: listCard.length,
+                            controller: scrollingController,
+                            // physics: AlwaysScrollableScrollPhysics(),
+                            itemBuilder: (context, index) {
+                              final Map element = listCard.elementAt(index);
+                              final values = element.values.toList();
+                              final keys = element.keys.toList();
+                              final List<Flex> rowRaw = listFlex(
+                                keys: keys,
+                                values: values,
+                                context: context,
+                                longString: widget.longstring,
+                              );
+                              return Column(
+                                children: [
+                                  TextButton(
+                                      onLongPress: () {},
+                                      onPressed: () {
+                                        if (widget.onClick != null) {
+                                          widget.onClick!(element);
+                                        }
+                                      },
+                                      child: ItemMesDataTable(
+                                          bgColor: widget.coloring,
+                                          countHandler: widget.countHandler,
+                                          countItem: widget.countItem,
+                                          select: widget.select,
+                                          selectHandler: widget.selectHandler,
+                                          setState: setState,
+                                          element: element,
+                                          listCard: listCard,
+                                          rowRaw: rowRaw)),
+                                ],
+                              );
+                            },
+                          ),
+                        )),
+                  ),
+                ],
+              ),
+              SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.all(32.0),
+                  child: Column(children: [
+                    SelectComponent(
+                        label: 'Columna',
+                        items: selectFilterHeaders,
+                        onChanged: (p0) {
+                          setState(() {
+                            columnSelected = p0;
+                          });
+                          print(columnSelected!.typeValue);
+                        },
+                        value: columnSelected),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16.0),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: SelectComponent(
+                                label: 'Condicional',
+                                items: conditionalQuerysMesDataTable,
+                                onChanged: (p0) {
+                                  print(p0);
+                                },
+                                value: null),
+                          ),
+                          Flexible(
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 8.0),
+                              child: columnSelected != null &&
+                                      columnSelected!.typeValue != null &&
+                                      columnSelected!.typeValue == 'date'
+                                  ? Column(
+                                      children: [
+                                        TextSingleComponent(
+                                            textContent:
+                                                'Fecha de: ${selectedDate.day}/${selectedDate.month}/${selectedDate.year}'),
+                                        ButtonElevatorComponent(
+                                          onPressed: () async {
+                                            final DateTime? date =
+                                                await datePickerCustom(context);
+                                            if (date != null) {
+                                              setState(() {
+                                                selectedDate = date;
+                                              });
+                                            }
+                                          },
+                                          child: 'Seleccionar fecha',
+                                          colorString: Theme.of(context)
+                                              .colorScheme
+                                              .onSecondary,
+                                        ),
+                                      ],
+                                    )
+                                  : TextFieldComponent(label: 'Buscar'),
+                            ),
+                          )
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8.0),
+                      child: SizedBox(
+                        width: MediaQuery.of(context).size.width,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                                color: Theme.of(context).colorScheme.primary,
+                                width:
+                                    1.0), // Cambia el color y el ancho del borde según tus necesidades
+                            borderRadius: BorderRadius.circular(
+                                16), // Cambia el radio del borde según tus necesidades
+                          ),
                           child: ButtonIconComponent(
                               color: Theme.of(context).colorScheme.primary,
-                              icon: Icons.clear,
+                              icon: Icons.plus_one,
+                              buttonStyle: ButtonStyle(),
                               onPressed: () {
                                 setState(() {
-                                  searchController.text = '';
+                                  listFilters.add(FilterInterface(
+                                      headerInterface: columnSelected ??
+                                          filterAdvancedHeaders[0],
+                                      conditionalInterface:
+                                          conditionalsQuery[0],
+                                      operatorInterface: operators[0],
+                                      value: TextEditingController()));
                                 });
-                                getList();
                               }),
                         ),
-                        // Padding(
-                        //   padding: const EdgeInsets.only(right: 8.0),
-                        //   child: ButtonIconComponent(
-                        //       color: Theme.of(context).colorScheme.primary,
-                        //       icon: Icons.filter_alt,
-                        //       onPressed: () {}),
-                        // ),
-                      ],
+                      ),
                     ),
-              ...widget.listHeadersWidgets ?? [],
-              empty == true
-                  ? Expanded(
-                      child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8.0),
-                      child: TitleComponent(
-                        size: 12,
-                        colorString: Theme.of(context).colorScheme.primary,
-                        textContent:
-                            'Este listado no cuenta con ${traslate(context: context, code: widget.codeTitle)}',
-                      ),
-                    ))
-                  : const SizedBox.shrink(),
-              widget.coloring != null ? coloringHistory() : SizedBox.shrink(),
-              Expanded(
-                child: Padding(
-                    padding: widget.padding ?? const EdgeInsets.all(32),
-                    child: RefreshIndicator(
-                      onRefresh: () async {
-                        await getList();
-                      },
-                      child: ListView.builder(
-                        itemCount: listCard.length,
-                        controller: scrollingController,
-                        // physics: AlwaysScrollableScrollPhysics(),
-                        itemBuilder: (context, index) {
-                          final Map element = listCard.elementAt(index);
-                          final values = element.values.toList();
-                          final keys = element.keys.toList();
-                          final List<Flex> rowRaw = listFlex(
-                            keys: keys,
-                            values: values,
-                            context: context,
-                            longString: widget.longstring,
-                          );
-                          return Column(
-                            children: [
-                              TextButton(
-                                  onLongPress: () {},
-                                  onPressed: () {
-                                    if (widget.onClick != null) {
-                                      widget.onClick!(element);
-                                    }
-                                  },
-                                  child: ItemMesDataTable(
-                                      bgColor: widget.coloring,
-                                      countHandler: widget.countHandler,
-                                      countItem: widget.countItem,
-                                      select: widget.select,
-                                      selectHandler: widget.selectHandler,
-                                      setState: setState,
-                                      element: element,
-                                      listCard: listCard,
-                                      rowRaw: rowRaw)),
-                            ],
-                          );
-                        },
-                      ),
-                    )),
+                    listFilterWidget()
+                  ]),
+                ),
               ),
             ],
           ));
