@@ -138,14 +138,15 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
       setState(() {
         formRaw = register;
         location.text = register['individual']?['asset']?['name_asset'];
-        valueAssets = register['individual']['id'];
-        valueType = register['maintenance_type_id'];
-        valuePriority = register['priority_id'];
-        serveryValue = register['severity_level_id'];
         description.text = register['description_request'];
         filesRequest = filesRaw;
         descriptionOrder.text = registerOrder?['description_order'] ?? '';
         dateRequest.text = registerOrder?['start_date'] ?? '';
+        // VALUES
+        valueAssets = register['individual']['id'];
+        valueType = register['maintenance_type_id'];
+        valuePriority = register['priority_id'];
+        serveryValue = register['severity_level_id'];
         valueStaff = registerOrder?['executor']?['staff_id'];
       });
     } on DioException catch (e) {
@@ -432,6 +433,10 @@ class _GmaoRequestAdminFormState extends State<GmaoRequestAdminForm> {
             .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
+  }
+
+  handleToggle() {
+    return widget.status == 9 || widget.status == 1 || widget.status == 11;
   }
 
   handleLocation() async {

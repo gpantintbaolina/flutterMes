@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/final/page_builder.dart';
+import 'package:flutter_application_1/interfaces_frontend/gmao_monitoreo_interface.dart';
 import 'package:flutter_application_1/pages/cae_access.dart';
 import 'package:flutter_application_1/pages/cae_companies_documents.dart';
 import 'package:flutter_application_1/pages/cae_companies_list.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_application_1/pages/gmao_asset2_list_page.dart';
 import 'package:flutter_application_1/pages/gmao_maintenance_order_form.dart';
 import 'package:flutter_application_1/pages/gmao_maintenance_order_list.dart';
 import 'package:flutter_application_1/pages/gmao_maintenance_order_form_create.dart';
+import 'package:flutter_application_1/pages/gmao_monitoreo_show.dart';
 import 'package:flutter_application_1/pages/gmao_operations_edit.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list.dart';
 import 'package:flutter_application_1/pages/gmao_operations_list_request_replament.dart';
@@ -37,6 +39,22 @@ class RoutesV2 {
             builder: (context) => const DashboardPage()));
   }
 
+  gmaoMonitoreoShow(
+      {required BuildContext context,
+      required Function handleSend,
+      required int idOrder,
+      required GmaoMonitoreoInterface gmaoMonitoreoInterface}) async {
+    return await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/GmaoMonitoreoShow'),
+            builder: (context) => GmaoMonitoreoShow(
+                  handleSend: handleSend,
+                  idOrder: idOrder,
+                  gmaoMonitoreoInterface: gmaoMonitoreoInterface,
+                )));
+  }
+
   // DashboardPage
 
   introApp({required BuildContext context}) {
@@ -53,8 +71,11 @@ class RoutesV2 {
   }
 
   gmaoList({required BuildContext context}) {
-    Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const GmaoOperationsPage()));
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/gmaoPendingList'),
+            builder: (context) => const GmaoOperationsPage()));
   }
 
   gmaoMaintenanceOrders({required BuildContext context}) {

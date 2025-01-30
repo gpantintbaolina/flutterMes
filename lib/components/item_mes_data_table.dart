@@ -15,13 +15,17 @@ class ItemMesDataTable extends StatelessWidget {
   final Function? selectHandler;
   final Function setState;
   final ColorsCards? bgColor;
+  final BoxBorder? border;
+  final Color? colorSet;
   const ItemMesDataTable(
       {super.key,
       this.select,
+      this.colorSet,
       this.countItem,
       this.countHandler,
       this.bgColor,
       this.selectHandler,
+      this.border,
       required this.setState,
       required this.element,
       required this.listCard,
@@ -30,6 +34,9 @@ class ItemMesDataTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     bgColorDynamic() {
+      if (colorSet != null) {
+        return colorSet;
+      }
       if (bgColor != null && select == null) {
         Color colorDymamic = Theme.of(context).colorScheme.primary;
         bgColor!.colors.forEach((str, color) {
@@ -47,12 +54,18 @@ class ItemMesDataTable extends StatelessWidget {
       }
     }
 
+    borderStyle() {
+      return border;
+    }
+
     return Container(
       width: MediaQuery.of(context).size.width,
       // margin: const EdgeInsets.symmetric(vertical: 0),
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
-          color: bgColorDynamic(), borderRadius: BorderRadius.circular(16)),
+          color: bgColorDynamic(),
+          borderRadius: BorderRadius.circular(16),
+          border: borderStyle()),
       child: Column(children: [
         Wrap(
             // runAlignment: WrapAlignment.end,

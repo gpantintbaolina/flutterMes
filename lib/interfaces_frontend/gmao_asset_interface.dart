@@ -4,6 +4,8 @@ import 'package:flutter_application_1/interfaces_frontend/general_doc_interface.
 class GmaoAssetInterface {
   final int id;
   final Map others;
+  final String? codeCompany;
+  final String? name;
   final String? photo;
   final List<GeneralDocInterface> docs;
   final List<GeneralDocInterface> manuals;
@@ -12,15 +14,19 @@ class GmaoAssetInterface {
       {required this.id,
       required this.others,
       this.photo,
+      this.codeCompany,
+      this.name,
       required this.docs,
       required this.manuals});
 
   factory GmaoAssetInterface.fromJson(Map<String, dynamic> json) {
     return GmaoAssetInterface(
         id: json['id'],
-        others: json['others'],
+        others: json,
         docs: json['docs'] ?? [],
         manuals: json['manuals'] ?? [],
+        codeCompany: json['code_company'],
+        name: json['asset']?['name'],
         photo: json['photo']);
   }
 

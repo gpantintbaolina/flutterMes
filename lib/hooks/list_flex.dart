@@ -7,7 +7,9 @@ import 'package:flutter_application_1/config/traslate.dart';
 import 'package:flutter_application_1/hooks/reduce_string.dart';
 import 'package:flutter_application_1/interfaces_frontend/header_interface.dart';
 
-Widget switchWiget({values, i, longString, context}) {
+Widget switchWiget({values, i, longString, context, colorString}) {
+  print(values);
+  print(i);
   switch (values[i].runtimeType) {
     case Double:
     case Int:
@@ -16,7 +18,7 @@ Widget switchWiget({values, i, longString, context}) {
         fontStyle: FontStyle.italic,
         textContent: reduceString(values[i].toString(),
             longitudMaxima: longString ?? 12),
-        colorString: Theme.of(context).colorScheme.surface,
+        colorString: colorString ?? Theme.of(context).colorScheme.surface,
       );
     default:
       return values[i] is Widget
@@ -25,7 +27,7 @@ Widget switchWiget({values, i, longString, context}) {
               fontStyle: FontStyle.italic,
               textContent: reduceString(values[i].toString(),
                   longitudMaxima: longString ?? 12),
-              colorString: Theme.of(context).colorScheme.surface,
+              colorString: colorString ?? Theme.of(context).colorScheme.surface,
             );
   }
 }
@@ -34,6 +36,7 @@ List<Flex> listFlex(
     {required List keys,
     required List values,
     required BuildContext context,
+    Color? colorString,
     int? longString}) {
   final List<Flex> rowRaw = [];
   for (var i = 0; i < keys.length; i++) {
@@ -48,10 +51,14 @@ List<Flex> listFlex(
             size: 16,
             textContent:
                 '${traslate(context: context, code: keys[i] is HeaderInterface ? keys[i].keyFrontEnd : keys[i])}:',
-            colorString: Theme.of(context).colorScheme.surface,
+            colorString: colorString ?? Theme.of(context).colorScheme.surface,
           ),
           switchWiget(
-              context: context, i: i, longString: longString, values: values)
+              context: context,
+              i: i,
+              longString: longString,
+              values: values,
+              colorString: colorString)
         ],
       ));
     }

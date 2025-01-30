@@ -22,6 +22,7 @@ class SelectComponent extends StatelessWidget {
     return DropdownButtonFormField(
       validator: validator,
       decoration: InputDecoration(
+          filled: true,
           label: Text(
             validator == null
                 ? traslate(context: context, code: label)

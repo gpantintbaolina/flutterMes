@@ -1,3 +1,27 @@
+import 'package:flutter/services.dart';
+
+class NumericTextInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    // Permitir el texto vacío
+    if (newValue.text.isEmpty) {
+      return newValue;
+    }
+
+    // Expresión regular para validar números enteros y decimales
+    final RegExp regExp = RegExp(r'^\d*\.?\d*$');
+
+    // Verificar si el nuevo valor coincide con la expresión regular
+    if (regExp.hasMatch(newValue.text)) {
+      return newValue; // Retornar el nuevo valor si es válido
+    }
+
+    // Retornar el viejo valor si el nuevo no es válido
+    return oldValue;
+  }
+}
+
 class Validators {
   String? noNullField(value) {
     final validateString = value.toString();
