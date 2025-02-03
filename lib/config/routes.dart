@@ -28,6 +28,7 @@ import 'package:flutter_application_1/pages/gmao_specials_orders_create.dart';
 import 'package:flutter_application_1/pages/gmao_specials_orders_list.dart';
 import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/pages/intro_app.dart';
+import 'package:flutter_application_1/pages/staff_training_approvals.dart';
 import 'package:go_router/go_router.dart';
 
 class RoutesV2 {
@@ -37,6 +38,13 @@ class RoutesV2 {
         CupertinoPageRoute(
             settings: const RouteSettings(name: '/dashboardPage'),
             builder: (context) => const DashboardPage()));
+  }
+
+  trainingApprovals({required BuildContext context}) {
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => const StaffTrainingApprovals()));
   }
 
   gmaoMonitoreoShow(

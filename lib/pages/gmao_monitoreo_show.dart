@@ -332,15 +332,6 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
                             //     MainAxisAlignment.spaceBetween,
                             children: [
                               ButtonElevatorComponent(
-                                  colorBg:
-                                      Theme.of(context).colorScheme.onSurface,
-                                  colorString:
-                                      Theme.of(context).colorScheme.surface,
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                  },
-                                  child: 'Cancelar'),
-                              ButtonElevatorComponent(
                                   colorString:
                                       Theme.of(context).colorScheme.surface,
                                   onPressed: () async {
@@ -350,6 +341,15 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
                                     handleSend();
                                   },
                                   child: 'Enviar'),
+                              ButtonElevatorComponent(
+                                  colorBg:
+                                      Theme.of(context).colorScheme.onSurface,
+                                  colorString:
+                                      Theme.of(context).colorScheme.surface,
+                                  onPressed: () {
+                                    Navigator.pop(context);
+                                  },
+                                  child: 'Cancelar'),
                             ],
                           ),
                         )
@@ -364,11 +364,14 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
             })
       ],
       widgetList: [
-        TextFieldComponent(
-          label: 'Nombre del monitoreo',
-          validator: Validators().noNullField,
-          controller: name,
-          enabled: false,
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: TextFieldComponent(
+            label: 'Nombre del monitoreo',
+            validator: Validators().noNullField,
+            controller: name,
+            enabled: false,
+          ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 16.0),

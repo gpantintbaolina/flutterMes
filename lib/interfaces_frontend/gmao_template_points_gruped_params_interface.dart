@@ -10,9 +10,9 @@ class GmaoTemplatePointsGrupedParamsInterface {
   final String parameterName;
   final int? parameterTypeId;
   final String? unitOfMeasurement;
-  final dynamic valueMin;
-  final dynamic valueMax;
-  final dynamic valueExpect;
+  final String? valueMin;
+  final String? valueMax;
+  final String? valueExpect;
   final String nameMeasurement;
   final GmaoParameterType? parameterType;
   final int? requested;
@@ -30,11 +30,11 @@ class GmaoTemplatePointsGrupedParamsInterface {
       required this.parameterName,
       this.unitOfMeasurement,
       this.requested,
-      required this.valueExpect,
+      this.valueExpect,
       required this.others,
-      required this.valueMax,
+      this.valueMax,
       required this.gmaoMonitoreoSelector,
-      required this.valueMin,
+      this.valueMin,
       required this.nameMeasurement,
       this.parameterType});
 
@@ -48,8 +48,8 @@ class GmaoTemplatePointsGrupedParamsInterface {
       monitoringTemplateId: json['monitoring_template_id'],
       individualAssetId: json['individual_asset_id'],
       unitOfMeasurement: json['unit_of_measure'],
-      valueMax: json['value_max'],
-      valueMin: json['value_min'],
+      valueMax: json['max_value'],
+      valueMin: json['min_value'],
       requested: json['requested'],
       valueExpect: json['value_expect'],
       nameMeasurement: json['name_measurement'],

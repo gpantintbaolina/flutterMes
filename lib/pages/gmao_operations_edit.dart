@@ -597,6 +597,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                 },
               ));
           if (monitoreoInterface is GmaoMonitoreoInterface) {
+            await handleRegister();
             await redirectMonitoreo();
           } else {
             handleRegister();
@@ -750,7 +751,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         onPressed: () async {
           if (hideDialogEpisRequiredIniciar()) {
             await initTimerOrder();
-            handleRegister();
+            await handleRegister();
+            redirectMonitoreo();
             return;
           } else {
             final Map? ab = await showDialog(
@@ -1330,51 +1332,57 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         label: 'Documentos',
                         onChanged: (a) {},
                       ),
-                ReplacementListComponentGmaoOperations(
-                  id: idAssetGeneral ?? 0,
-                  idOrder: widget.id,
-                  sendComment: handleSendComment,
-                  label: 'Solicitar Recambios',
-                  onChanged: (a) {},
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16.0),
-                  child: TextButtonWithIcon(
-                    label: 'Solicitudes de recambio',
-                    icon: Icons.request_page,
-                    onClick: () async {
-                      try {
-                        // ignore: use_build_context_synchronously
-                        final response = await GetHttpClientCustom().getDio(
-                          context: context,
-                          urlPath: 'api/v1/gmao/spDemand/order/${widget.id}',
-                        );
-                        final register = response['data'];
-                        // setState(() {
-                        //   location.text = register;
-                        // });
-                        if (register.isEmpty) {
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                                snackBarFinalError(
-                                    'Esta operación no cuenta con solicitudes de recambio'));
-                          }
-                        } else {
-                          if (mounted) {
-                            await RoutesV2()
-                                .gmaoOperationListRequestReplamentPage(
-                                    context: context, id: widget.id);
-                          }
-                        }
-                      } on DioException catch (e) {
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                              snackBarFinalError(errorMessage(e)));
-                        }
-                      }
-                    },
-                  ),
-                ),
+                monitoreoInterface == null
+                    ? ReplacementListComponentGmaoOperations(
+                        id: idAssetGeneral ?? 0,
+                        idOrder: widget.id,
+                        sendComment: handleSendComment,
+                        label: 'Solicitar Recambios',
+                        onChanged: (a) {},
+                      )
+                    : SizedBox.shrink(),
+                monitoreoInterface == null
+                    ? Padding(
+                        padding: const EdgeInsets.only(bottom: 16.0),
+                        child: TextButtonWithIcon(
+                          label: 'Solicitudes de recambio',
+                          icon: Icons.request_page,
+                          onClick: () async {
+                            try {
+                              // ignore: use_build_context_synchronously
+                              final response =
+                                  await GetHttpClientCustom().getDio(
+                                context: context,
+                                urlPath:
+                                    'api/v1/gmao/spDemand/order/${widget.id}',
+                              );
+                              final register = response['data'];
+                              // setState(() {
+                              //   location.text = register;
+                              // });
+                              if (register.isEmpty) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                      snackBarFinalError(
+                                          'Esta operación no cuenta con solicitudes de recambio'));
+                                }
+                              } else {
+                                if (mounted) {
+                                  await RoutesV2()
+                                      .gmaoOperationListRequestReplamentPage(
+                                          context: context, id: widget.id);
+                                }
+                              }
+                            } on DioException catch (e) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                    snackBarFinalError(errorMessage(e)));
+                              }
+                            }
+                          },
+                        ),
+                      )
+                    : SizedBox.shrink(),
               ],
             ),
           ),

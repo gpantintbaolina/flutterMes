@@ -9,6 +9,10 @@ import 'package:flutter_application_1/config/routes.dart';
 ab() {}
 // Modulos desarrollados con su enlace por defecto
 final Map<String, Function(BuildContext context)> modulesActives = {
+  // STAFF
+  'training_approvals': (BuildContext context) {
+    RoutesV2().trainingApprovals(context: context);
+  },
   // GMAO
   'gmao_maintenance_orders': (BuildContext context) {
     RoutesV2().gmaoMaintenanceOrders(context: context);

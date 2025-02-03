@@ -27,6 +27,7 @@ import 'package:flutter_application_1/hooks/dialog_loader.dart';
 import 'package:flutter_application_1/hooks/list_flex.dart';
 import 'package:flutter_application_1/hooks/pickup_image.dart';
 import 'package:flutter_application_1/hooks/validators.dart';
+import 'package:flutter_application_1/interfaces_frontend/gmao_monitoreo_interface.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 
 class GmaoMaintenanceOrderForm extends StatefulWidget {
@@ -40,7 +41,7 @@ class GmaoMaintenanceOrderForm extends StatefulWidget {
 
 class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
   // // /api/v1/gmao/order2/213
-  late int idAssetInidivual;
+  int? idAssetInidivual;
 
   int? valuePriority;
   List<DropdownMenuItem> priority = [];
@@ -68,6 +69,7 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
   // TextEditingController replacement = TextEditingController();
   TextEditingController description = TextEditingController();
   TextEditingController notes = TextEditingController();
+  GmaoMonitoreoInterface? monitoreoInterface;
   DateTime? pauseTime;
   int hs = 0;
   Timer? timer;
@@ -235,6 +237,12 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
       );
       final register = response['data'];
       final List replacementRaw = register['order_spare_parts'] ?? [];
+      if (register['monitor'] is Map) {
+        setState(() {
+          monitoreoInterface =
+              GmaoMonitoreoInterface.fromJson(register['monitor']);
+        });
+      }
       for (var element in replacementRaw) {
         final int replacem = replacement.indexWhere(
             (elementx) => elementx['id'] == element?["spare_part"]?['id']);
@@ -268,10 +276,13 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
       }
       if (mounted) {
         setState(() {
+          idAssetInidivual = register?['individual']?['id'];
+          assetIndividual.text =
+              register?['individual']?['asset']?['name_asset'] ?? '';
+          idAssetGeneral = register?['individual']?['asset']?['id'];
+          // ASSET INDIVIDUAL
           valueStaff = register?['executor']?['staff_id'] ?? null;
           formRaw = register;
-          idAssetInidivual = register['individual']['id'];
-          assetIndividual.text = register['individual']['asset']['name_asset'];
           requestPerson.text = register?['staff']?['fullname'] ?? '';
           valuePriority = register?['priority_id'] ?? null;
           valueState = register?['status_id'] ?? null;
@@ -281,7 +292,6 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
           description.text = register?['description_order'] ?? '';
           pauseTime = DateTime.tryParse(register['date_pause_time']);
           hs = int.tryParse(register['hs']) ?? 0;
-          idAssetGeneral = register['individual']['asset']['id'];
           taskss = normalize;
           hoursEstimated.text = register['estimated_time'] == null
               ? ''
@@ -299,14 +309,12 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
               };
             },
           ).toList();
-
-          // valueReplacement?.addAll(listRaw);
-          // status = register?['status_id']?['name'] ?? '';
-          // assetIndividual.text = register['individual']['asset']['name_asset'];
         });
       }
-      await handleLocation();
-      await handleTypeAsset();
+      if (idAssetInidivual is int) {
+        await handleLocation();
+        await handleTypeAsset();
+      }
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -973,11 +981,23 @@ class _GmaoMaintenanceOrderFormState extends State<GmaoMaintenanceOrderForm> {
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: TextFieldComponent(
-              enabled: false, controller: assetIndividual, label: 'MSGNRL09'),
-        ),
+        monitoreoInterface is GmaoMonitoreoInterface
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: TextFieldComponent(
+                  enabled: false,
+                  controller:
+                      TextEditingController(text: monitoreoInterface?.name),
+                  label: 'Nombre del monitoreo',
+                ),
+              )
+            : Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: TextFieldComponent(
+                    enabled: false,
+                    controller: assetIndividual,
+                    label: 'MSGNRL09'),
+              ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: TextFieldComponent(
