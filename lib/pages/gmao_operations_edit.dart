@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/button_icon_component.dart';
+import 'package:flutter_application_1/components/checkbox_component.dart';
 import 'package:flutter_application_1/components/comments_component.dart';
 import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/expansion_tile_component.dart';
@@ -73,6 +74,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   Timer? timer;
   GmaoMonitoreoInterface? monitoreoInterface;
   Map formRaw = {};
+  bool makeChecklist = false;
   int? idAssetGeneral;
 
   @override
@@ -625,6 +627,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           jsonData: FormData.fromMap({
             'date_pause_time': currentTime.toString(),
             'date_end_time': currentTime.toString(),
+            'make_checklist': makeChecklist,
             'status_id': 4,
             'comments': notes.text,
             'tasks': jsonEncode(taskToBackend),
@@ -685,40 +688,67 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           showDialog(
               context: context,
               builder: (context) {
-                return AlertDialog(
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextFieldComponent(
-                        label: 'Notas',
-                        controller: notes,
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8.0),
-                        child: Column(
-                          // mainAxisAlignment:
-                          //     MainAxisAlignment.spaceBetween,
-                          children: [
-                            ButtonElevatorComponent(
-                                colorBg:
-                                    Theme.of(context).colorScheme.onSurface,
-                                colorString:
-                                    Theme.of(context).colorScheme.surface,
-                                onPressed: () {
-                                  closeDialog(context);
-                                },
-                                child: 'Cancelar'),
-                            ButtonElevatorComponent(
-                                colorString:
-                                    Theme.of(context).colorScheme.surface,
-                                onPressed: handleSendFinalizar,
-                                child: 'Enviar'),
-                          ],
+                return StatefulBuilder(builder: (context, setState) {
+                  return AlertDialog(
+                    content: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        monitoreoInterface is GmaoMonitoreoInterface
+                            ? const SizedBox.shrink()
+                            : Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 8.0),
+                                child: Row(
+                                  children: [
+                                    Flexible(
+                                      child: CheckboxComponent(
+                                          onChanged: (a) {
+                                            setState(() {
+                                              makeChecklist = !makeChecklist;
+                                            });
+                                          },
+                                          value: makeChecklist),
+                                    ),
+                                    Flexible(
+                                      child: TextSingleComponent(
+                                          fontWeight: FontWeight.bold,
+                                          textContent:
+                                              'Hacer checklist de calidad'),
+                                    )
+                                  ],
+                                ),
+                              ),
+                        TextFieldComponent(
+                          label: 'Notas',
+                          controller: notes,
                         ),
-                      )
-                    ],
-                  ),
-                );
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8.0),
+                          child: Column(
+                            // mainAxisAlignment:
+                            //     MainAxisAlignment.spaceBetween,
+                            children: [
+                              ButtonElevatorComponent(
+                                  colorString:
+                                      Theme.of(context).colorScheme.surface,
+                                  onPressed: handleSendFinalizar,
+                                  child: 'Enviar'),
+                              ButtonElevatorComponent(
+                                  colorBg:
+                                      Theme.of(context).colorScheme.onSurface,
+                                  colorString:
+                                      Theme.of(context).colorScheme.surface,
+                                  onPressed: () {
+                                    closeDialog(context);
+                                  },
+                                  child: 'Cancelar'),
+                            ],
+                          ),
+                        )
+                      ],
+                    ),
+                  );
+                });
               });
         }
       },
