@@ -24,7 +24,9 @@ import 'package:flutter_application_1/hooks/dialog_loader.dart';
 import 'package:flutter_application_1/hooks/list_flex.dart';
 import 'package:flutter_application_1/hooks/pickup_image.dart';
 import 'package:flutter_application_1/hooks/validators.dart';
+import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:provider/provider.dart';
 import 'package:qr_code_scanner/qr_code_scanner.dart';
 
 class GmaoSpecialsOrderCrudPage extends StatefulWidget {
@@ -105,6 +107,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // getAssets();
+      valuePriorityTenant();
       config();
     });
   }
@@ -115,6 +118,20 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
     super.dispose();
     if (controller != null) {
       controller!.dispose();
+    }
+  }
+
+  valuePriorityTenant() {
+    final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
+    final tenancy = user.justTenant.toString().toLowerCase();
+
+    switch (tenancy) {
+      case 'europastry':
+        setState(() {
+          valuePriority = 1;
+        });
+      default:
+        return;
     }
   }
 
