@@ -28,10 +28,14 @@ import 'package:flutter_application_1/hooks/dialog_loader.dart';
 import 'package:flutter_application_1/hooks/download_file.dart';
 import 'package:flutter_application_1/hooks/list_flex.dart';
 import 'package:flutter_application_1/hooks/pickup_image.dart';
+import 'package:flutter_application_1/hooks/remame_file.dart';
+import 'package:flutter_application_1/hooks/validators.dart';
 import 'package:flutter_application_1/interfaces_frontend/general_doc_interface.dart';
 import 'package:flutter_application_1/interfaces_frontend/gmao_asset_interface.dart';
 import 'package:flutter_application_1/interfaces_frontend/gmao_monitoreo_interface.dart';
+import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:provider/provider.dart';
 
 class GmaoOperationsEditPage extends StatefulWidget {
   final int id;
@@ -76,6 +80,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   Map formRaw = {};
   bool makeChecklist = false;
   int? idAssetGeneral;
+  final GlobalKey<FormState> formKeyFinish = GlobalKey<FormState>();
 
   @override
   void initState() {
@@ -214,11 +219,12 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         files = [];
       });
     }
-
+    // final filess = register['file'];
     final List filesRaw = register['file'] != null && register['file'] != ''
         ? jsonDecode(register['file'])
         : [];
 
+    // print(filess);
     for (var element in filesRaw) {
       if (mounted) {
         setState(() {
@@ -422,11 +428,12 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   }
 
   handleUpDoc(File file) async {
+    final docRenamed = renameFileGeneral(file);
     try {
       final formData = FormData();
       // formData.('_method', 'put');
       final FormData formDataFull =
-          await multipleFiles(images: [file], formData: formData);
+          await multipleFiles(images: [docRenamed], formData: formData);
       if (mounted) {
         await GetHttpClientCustom().postDio(
             context: context,
@@ -616,6 +623,20 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     );
   }
 
+  handleSendFinalizarTenant() {
+    final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
+    final tenancy = user.justTenant.toString().toLowerCase();
+
+    switch (tenancy) {
+      case 'europastry':
+        if (formKeyFinish.currentState?.validate() == true) {
+          handleSendFinalizar();
+        }
+      default:
+        return handleSendFinalizar();
+    }
+  }
+
   handleSendFinalizar() async {
     final DateTime currentTime = DateTime.timestamp();
     try {
@@ -690,62 +711,66 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
               builder: (context) {
                 return StatefulBuilder(builder: (context, setState) {
                   return AlertDialog(
-                    content: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        monitoreoInterface is GmaoMonitoreoInterface
-                            ? const SizedBox.shrink()
-                            : Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 8.0),
-                                child: Row(
-                                  children: [
-                                    Flexible(
-                                      child: CheckboxComponent(
-                                          onChanged: (a) {
-                                            setState(() {
-                                              makeChecklist = !makeChecklist;
-                                            });
-                                          },
-                                          value: makeChecklist),
-                                    ),
-                                    Flexible(
-                                      child: TextSingleComponent(
-                                          fontWeight: FontWeight.bold,
-                                          textContent:
-                                              'Hacer checklist de calidad'),
-                                    )
-                                  ],
+                    content: Form(
+                      key: formKeyFinish,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          monitoreoInterface is GmaoMonitoreoInterface
+                              ? const SizedBox.shrink()
+                              : Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 8.0),
+                                  child: Row(
+                                    children: [
+                                      Flexible(
+                                        child: CheckboxComponent(
+                                            onChanged: (a) {
+                                              setState(() {
+                                                makeChecklist = !makeChecklist;
+                                              });
+                                            },
+                                            value: makeChecklist),
+                                      ),
+                                      Flexible(
+                                        child: TextSingleComponent(
+                                            fontWeight: FontWeight.bold,
+                                            textContent:
+                                                'Hacer checklist de calidad'),
+                                      )
+                                    ],
+                                  ),
                                 ),
-                              ),
-                        TextFieldComponent(
-                          label: 'Notas',
-                          controller: notes,
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8.0),
-                          child: Column(
-                            // mainAxisAlignment:
-                            //     MainAxisAlignment.spaceBetween,
-                            children: [
-                              ButtonElevatorComponent(
-                                  colorString:
-                                      Theme.of(context).colorScheme.surface,
-                                  onPressed: handleSendFinalizar,
-                                  child: 'Enviar'),
-                              ButtonElevatorComponent(
-                                  colorBg:
-                                      Theme.of(context).colorScheme.onSurface,
-                                  colorString:
-                                      Theme.of(context).colorScheme.surface,
-                                  onPressed: () {
-                                    closeDialog(context);
-                                  },
-                                  child: 'Cancelar'),
-                            ],
+                          TextFieldComponent(
+                            label: 'Notas',
+                            controller: notes,
+                            validator: Validators().noNullField,
                           ),
-                        )
-                      ],
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8.0),
+                            child: Column(
+                              // mainAxisAlignment:
+                              //     MainAxisAlignment.spaceBetween,
+                              children: [
+                                ButtonElevatorComponent(
+                                    colorString:
+                                        Theme.of(context).colorScheme.surface,
+                                    onPressed: handleSendFinalizarTenant,
+                                    child: 'Enviar'),
+                                ButtonElevatorComponent(
+                                    colorBg:
+                                        Theme.of(context).colorScheme.onSurface,
+                                    colorString:
+                                        Theme.of(context).colorScheme.surface,
+                                    onPressed: () {
+                                      closeDialog(context);
+                                    },
+                                    child: 'Cancelar'),
+                              ],
+                            ),
+                          )
+                        ],
+                      ),
                     ),
                   );
                 });
