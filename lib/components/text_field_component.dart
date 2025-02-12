@@ -17,9 +17,12 @@ class TextFieldComponent extends StatelessWidget {
   final int? maxLines;
   final TextInputType? keyboardType;
   final String? Function(String?)? validator;
+  final void Function(String)? onFieldSubmitted;
+  final FocusNode? focusNode;
   const TextFieldComponent(
       {super.key,
       this.keyboardType,
+      this.onFieldSubmitted,
       this.validator,
       this.formattings,
       this.bgColor,
@@ -31,6 +34,7 @@ class TextFieldComponent extends StatelessWidget {
       this.maxLines,
       this.suffixIcon,
       this.prefixIcon,
+      this.focusNode,
       required this.label,
       this.controller});
 
@@ -43,7 +47,8 @@ class TextFieldComponent extends StatelessWidget {
       controller: controller,
       onChanged: onChanged,
       maxLines: maxLines,
-
+      focusNode: focusNode,
+      onFieldSubmitted: onFieldSubmitted,
       keyboardType: keyboardType,
       validator: validator,
       inputFormatters: formattings, // Only numbers can

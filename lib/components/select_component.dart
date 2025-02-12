@@ -8,10 +8,12 @@ class SelectComponent extends StatelessWidget {
   final void Function(dynamic)? onChanged;
   final void Function()? onTap;
   final String? Function(dynamic)? validator;
+  final FocusNode? focusNode;
   const SelectComponent(
       {super.key,
       this.onTap,
       this.validator,
+      this.focusNode,
       this.onChanged,
       required this.label,
       required this.items,
@@ -21,6 +23,7 @@ class SelectComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     return DropdownButtonFormField(
       validator: validator,
+      focusNode: focusNode,
       decoration: InputDecoration(
           filled: true,
           label: Text(

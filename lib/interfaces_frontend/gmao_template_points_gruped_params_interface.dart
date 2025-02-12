@@ -20,6 +20,7 @@ class GmaoTemplatePointsGrupedParamsInterface {
   final GmaoMonitereoSelector? gmaoMonitoreoSelector;
   final GmaoAssetInterface asset;
   final TextEditingController controller = TextEditingController();
+  final FocusNode focusNode = FocusNode();
 
   GmaoTemplatePointsGrupedParamsInterface(
       {required this.id,

@@ -1,12 +1,18 @@
+import 'dart:math';
+
+import 'package:carousel_slider/carousel_slider.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
+import 'package:flutter_application_1/components/button_filled_icon_text_component.dart';
 import 'package:flutter_application_1/components/button_icon_component.dart';
+import 'package:flutter_application_1/components/carousel_slider_component.dart';
+import 'package:flutter_application_1/components/checkbox_component.dart';
 import 'package:flutter_application_1/components/dialog_component.dart';
-import 'package:flutter_application_1/components/expansion_tile_component.dart';
 import 'package:flutter_application_1/components/item_mes_data_table.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
+import 'package:flutter_application_1/components/select_child_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
@@ -44,7 +50,9 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
   TextEditingController version = TextEditingController();
   TextEditingController notes = TextEditingController();
   GlobalKey<FormState> keyForm = GlobalKey<FormState>();
-
+  CarouselSliderController carouselController = CarouselSliderController();
+  int? individualAssetId;
+  bool justRequired = false;
   handleInit() async {
     try {
       // ignore: use_build_context_synchronously
@@ -59,6 +67,8 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
       });
       // final register = response['data'];
       setState(() {
+        individualAssetId = gmaoMonitoreoInterfaceFull!
+            .gmaoTemplatePointsGruped.first.individualAssetId;
         codeController.text = gmaoMonitoreoInterfaceFull!.code!;
         creatorName.text = gmaoMonitoreoInterfaceFull!.creatorName!;
         name.text = gmaoMonitoreoInterfaceFull!.name!;
@@ -135,10 +145,14 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
     }
   }
 
-  List<Widget> listMediciones() {
+  List<Padding> listMediciones() {
     if (gmaoMonitoreoInterfaceFull == null) return [];
+    final justFormWithThisAsset =
+        gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped.where((e) {
+      return e.individualAssetId == individualAssetId;
+    });
 
-    return gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped.map(
+    final List<List<Padding>> medicionesForm = justFormWithThisAsset.map(
       (e) {
         final List<String> keys = [
           'Punto de medición',
@@ -160,7 +174,15 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
           }
         }
 
-        final List<List<dynamic>> values = e.templatePointsGroupeds.map(
+        final List<GmaoTemplatePointsGrupedParamsInterface> listRequired =
+            justRequired
+                ? e.templatePointsGroupeds.where(
+                    (ex) {
+                      return ex.isRequired();
+                    },
+                  ).toList()
+                : e.templatePointsGroupeds;
+        final List<List<dynamic>> values = listRequired.map(
           (ex) {
             return [
               ex.parameterName,
@@ -174,12 +196,19 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
                       child: TextFieldComponent(
                         label: '',
                         controller: ex.controller,
+                        focusNode: ex.focusNode,
                         formattings: formatingMediciones(ex.parameterTypeId),
                         keyboardType: ex.parameterTypeId != null &&
                                 (ex.parameterTypeId == 2 ||
                                     ex.parameterTypeId == 3)
                             ? TextInputType.number
                             : TextInputType.text,
+                        onChanged: (a) {
+                          setState(() {});
+                        },
+                        onFieldSubmitted: (p0) {
+                          searchNext();
+                        },
                         validator:
                             ex.isRequired() ? Validators().noNullField : null,
                       ),
@@ -188,6 +217,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
                       width: 150,
                       child: SelectComponent(
                         label: '',
+                        focusNode: ex.focusNode,
                         items: ex
                             .gmaoMonitoreoSelector!.gmaoMonitereoSelectorOption
                             .map((exx) => DropdownMenuItem(
@@ -200,6 +230,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
                           setState(() {
                             ex.gmaoMonitoreoSelector!.updateChoiced(a);
                           });
+                          searchNext();
                         },
                         value: ex.gmaoMonitoreoSelector!.choiced,
                         validator:
@@ -209,16 +240,16 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
             ];
           },
         ).toList();
-
-        return ExpansionTileComponent(
-            childTitle: TitleComponent(
-              textContent: e.name!,
-              size: 12,
-            ),
-            children: List.generate(values.length, (index) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8.0),
-                child: ItemMesDataTable(
+        final widgetChildMin = List.generate(values.length, (index) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 8),
+            child: Column(
+              children: [
+                TitleComponent(
+                  textContent: index.toString(),
+                  size: 14,
+                ),
+                ItemMesDataTable(
                   setState: setState,
                   listCard: [],
                   element: {},
@@ -231,10 +262,207 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
                       colorString: Theme.of(context).colorScheme.primary,
                       longString: 300),
                 ),
-              );
-            }));
+              ],
+            ),
+          );
+        }).toList();
+        return widgetChildMin;
       },
     ).toList();
+    return medicionesForm.expand((element) => element).toList();
+  }
+
+  searchNext() async {
+    final gmaotemplate01 = gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
+        .map(
+          (e) => e.templatePointsGroupeds,
+        )
+        .toList();
+    final List<GmaoTemplatePointsGrupedParamsInterface> listExpanded =
+        gmaotemplate01.expand((element) => element).toList();
+
+    final validator = listExpanded.where(
+      (element) {
+        if (justRequired) {
+          if (element.isRequired()) {
+            if (element.gmaoMonitoreoSelector == null) {
+              return element.controller.text.isEmpty;
+            } else {
+              return element.gmaoMonitoreoSelector!.choiced == null;
+            }
+          }
+          return false;
+        } else {
+          if (element.gmaoMonitoreoSelector == null) {
+            return element.controller.text.isEmpty;
+          } else {
+            return element.gmaoMonitoreoSelector!.choiced == null;
+          }
+        }
+      },
+    );
+    if (validator.isNotEmpty) {
+      final List<GmaoTemplatePointsGrupedParamsInterface> listMeditions =
+          findFirstsMeditionWhere(
+              individualAssetIdVAR: validator.first.individualAssetId);
+      final int currentPage = listMeditions
+          .indexWhere((element) => element.id == validator.first.id);
+
+      // print(listMeditions);
+      setState(() {
+        individualAssetId = validator.first.individualAssetId;
+      });
+      await carouselController.animateToPage(currentPage);
+      // if (mounted) {
+      //   FocusScope.of(context).requestFocus(validator.first.focusNode);
+      // }
+    }
+
+    // setState(() {
+    // });
+  }
+
+  List<GmaoTemplatePointsGrupedParamsInterface> findFirstsMeditionWhere(
+      {required int individualAssetIdVAR}) {
+    final gmaotemplate01 = gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
+        .map(
+          (e) => e.templatePointsGroupeds,
+        )
+        .toList();
+    return gmaotemplate01
+        .where((e) => e.first.individualAssetId == individualAssetIdVAR)
+        .expand((element) => element)
+        .toList();
+  }
+
+  List<GmaoTemplatePointsGrupedParamsInterface> listRequiredFormsByAsset(
+      {required int individualAssetIdVAR}) {
+    final gmaotemplate01 = gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
+        .map(
+          (e) => e.templatePointsGroupeds,
+        )
+        .toList();
+    final List<GmaoTemplatePointsGrupedParamsInterface> filter01 =
+        gmaotemplate01
+            .where((e) => e.first.individualAssetId == individualAssetIdVAR)
+            .expand((element) => element)
+            .toList();
+    final validator = filter01.where(
+      (element) {
+        if (element.isRequired()) {
+          if (element.gmaoMonitoreoSelector == null) {
+            return element.controller.text.isNotEmpty;
+          } else {
+            return element.gmaoMonitoreoSelector!.choiced != null;
+          }
+        }
+        return false;
+      },
+    ).toList();
+    return validator;
+  }
+
+  List<GmaoTemplatePointsGrupedParamsInterface> listRequiredFormsAll() {
+    final gmaotemplate01 = gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
+        .map(
+          (e) => e.templatePointsGroupeds,
+        )
+        .toList();
+    final List<GmaoTemplatePointsGrupedParamsInterface> filter01 =
+        gmaotemplate01.expand((element) => element).toList();
+    final validator = filter01.where(
+      (element) {
+        if (element.isRequired()) {
+          if (element.gmaoMonitoreoSelector == null) {
+            return element.controller.text.isNotEmpty;
+          } else {
+            return element.gmaoMonitoreoSelector!.choiced != null;
+          }
+        }
+        return false;
+      },
+    ).toList();
+    return validator;
+  }
+
+  List<GmaoTemplatePointsGrupedParamsInterface> listFormsAllByAsset(
+      {required int individualAssetIdVAR}) {
+    final gmaotemplate01 = gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
+        .map(
+          (e) => e.templatePointsGroupeds,
+        )
+        .toList();
+    final List<GmaoTemplatePointsGrupedParamsInterface> filter01 =
+        gmaotemplate01
+            .where((e) => e.first.individualAssetId == individualAssetIdVAR)
+            .expand((element) => element)
+            .toList();
+    final validator = filter01.where(
+      (element) {
+        if (element.gmaoMonitoreoSelector == null) {
+          return element.controller.text.isNotEmpty;
+        } else {
+          return element.gmaoMonitoreoSelector!.choiced != null;
+        }
+      },
+    ).toList();
+    return validator;
+  }
+
+  List<GmaoTemplatePointsGrupedParamsInterface> listFormsAll() {
+    final gmaotemplate01 = gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
+        .map(
+          (e) => e.templatePointsGroupeds,
+        )
+        .toList();
+    final List<GmaoTemplatePointsGrupedParamsInterface> filter01 =
+        gmaotemplate01.expand((element) => element).toList();
+    final validator = filter01.where(
+      (element) {
+        if (element.gmaoMonitoreoSelector == null) {
+          return element.controller.text.isNotEmpty;
+        } else {
+          return element.gmaoMonitoreoSelector!.choiced != null;
+        }
+      },
+    ).toList();
+    return validator;
+  }
+
+  List<GmaoTemplatePointsGrupedParamsInterface>
+      findFirstsMeditionJustRequiredWhere({required int individualAssetIdVAR}) {
+    final gmaotemplate01 = gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
+        .map(
+          (e) => e.templatePointsGroupeds,
+        )
+        .toList();
+    return gmaotemplate01
+        .where((e) => e.first.individualAssetId == individualAssetIdVAR)
+        .expand((element) => element)
+        .where((element) => element.isRequired())
+        .toList();
+  }
+
+  List<GmaoTemplatePointsGrupedParamsInterface>
+      findFirstsMeditionJustRequiredWhereAll() {
+    final gmaotemplate01 = gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
+        .map(
+          (e) => e.templatePointsGroupeds,
+        )
+        .toList();
+    return gmaotemplate01
+        .expand((element) => element)
+        .where((element) => element.isRequired())
+        .toList();
+  }
+
+  List<GmaoTemplatePointsGrupedParamsInterface> findFirstsMeditionWhereAll() {
+    final gmaotemplate01 = gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
+        .map(
+          (e) => e.templatePointsGroupeds,
+        )
+        .toList();
+    return gmaotemplate01.expand((element) => element).toList();
   }
 
   @override
@@ -252,6 +480,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
     return ScaffoldGetAssetsComponent(
       goBack: true,
       keyForm: keyForm,
+      codeTitle: 'Monitoreo',
       listWidgetBaseAppBar: [
         ButtonIconComponent(
             color: Theme.of(context).colorScheme.onSecondary,
@@ -277,7 +506,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
                   return false;
                 },
               ).toList();
-              print('$validator');
+
               if (keyForm.currentState?.validate() == true &&
                   validator.isEmpty) {
                 final a = await showDialogComponent(context,
@@ -337,7 +566,6 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
                                   onPressed: () async {
                                     Navigator.pop(context);
                                     await widget.handleSend(notes.text);
-                                    print('Finalizado');
                                     handleSend();
                                   },
                                   child: 'Enviar'),
@@ -422,7 +650,119 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
             size: 22,
           ),
         ),
-        ...listMediciones()
+        // ...listMediciones()
+        SelectComponent(
+            label: 'Activo',
+            onChanged: (a) {
+              setState(() {
+                individualAssetId = a;
+              });
+            },
+            items: gmaoMonitoreoInterfaceFull == null
+                ? []
+                : gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
+                    .map((e) => selectChildComponent(
+                        context: context,
+                        value: e.individualAssetId,
+                        textContent: e.name ?? ''))
+                    .toList(),
+            value: individualAssetId),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                CheckboxComponent(
+                    onChanged: (a) {
+                      setState(() {
+                        justRequired = !justRequired;
+                      });
+                    },
+                    value: justRequired),
+                TextSingleComponent(
+                    textContent: 'Mostrar Solo campos requeridos'),
+              ],
+            ),
+          ],
+        ),
+        // TitleComponent(
+        //   textContent: 'Campos llenados del activo actual',
+        //   size: 16,
+        // ),
+        // Divider(),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16),
+          child: individualAssetId == null
+              ? TextSingleComponent(textContent: 'Cargando')
+              : Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        TextSingleComponent(textContent: 'Campos requeridos:'),
+                        TextSingleComponent(
+                          textContent:
+                              '${listRequiredFormsAll().length}/${findFirstsMeditionJustRequiredWhereAll().length}',
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ],
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        TextSingleComponent(textContent: 'Campos totales:'),
+                        TextSingleComponent(
+                          textContent:
+                              '${listFormsAll().length}/${findFirstsMeditionWhereAll().length}',
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ],
+                    ),
+                    Divider(),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        TextSingleComponent(
+                            textContent: 'Campos requeridos del activo:'),
+                        TextSingleComponent(
+                          textContent:
+                              '${listRequiredFormsByAsset(individualAssetIdVAR: individualAssetId ?? 0).length}/${findFirstsMeditionJustRequiredWhere(individualAssetIdVAR: individualAssetId ?? 0).length}',
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ],
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        TextSingleComponent(
+                            textContent: 'Campos totales del activo:'),
+                        TextSingleComponent(
+                          textContent:
+                              '${listFormsAllByAsset(individualAssetIdVAR: individualAssetId ?? 0).length}/${findFirstsMeditionWhere(individualAssetIdVAR: individualAssetId ?? 0).length}',
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+        ),
+        // Padding(
+        //   padding: const EdgeInsets.symmetric(horizontal: 16.0),
+        //   child:
+        // ),
+        CarouselSliderComponent(
+          items: listMediciones(),
+          height: 400.0,
+          pageSnapping: true,
+          viewportFraction: 1,
+          controller: carouselController,
+        ),
+        ButtonFilledIconTextComponent(
+            iconAlignment: IconAlignment.start,
+            textContent: 'Buscar siguiente Medición',
+            color: Theme.of(context).colorScheme.onSecondary,
+            icon: Icons.search,
+            onPressed: searchNext),
       ],
     );
   }
