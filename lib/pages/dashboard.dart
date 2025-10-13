@@ -194,14 +194,14 @@ class _DashboardPageState extends State<DashboardPage> {
           goBack: false,
           padding: 0,
           listWidgetBaseAppBar: [
-            ButtonIconComponent(
-                color: Theme.of(context).colorScheme.onSecondary,
-                icon: Icons.update,
-                onPressed: () {
-                  StoreRedirect.redirect(
-                      // androidAppId: "com.get.assets",
-                      );
-                }),
+            // ButtonIconComponent(
+            //     color: Theme.of(context).colorScheme.onSecondary,
+            //     icon: Icons.update,
+            //     onPressed: () {
+            //       StoreRedirect.redirect(
+            //           // androidAppId: "com.get.assets",
+            //           );
+            //     }),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
               child: TextSingleComponent(
