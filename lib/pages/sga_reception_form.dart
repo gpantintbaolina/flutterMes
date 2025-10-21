@@ -1,15 +1,21 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/text_button_with_icon.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
+import 'package:flutter_application_1/final/error_message.dart';
+import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/pickup_image.dart';
+import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 class SgaReceptionForm extends StatefulWidget {
+  final int? idForm;
   const SgaReceptionForm({
     super.key,
+    this.idForm,
   });
 
   @override
@@ -61,14 +67,36 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
     }
     if (_currentStep < 3) {
       setState(() => _currentStep += 1);
-    } else {
-      // finalizar
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Proceso completado')));
-      setState(() {
-        _damagePhoto = null;
-      });
     }
+    if (_currentStep == 3) {
+      handleSubmit();
+    }
+  }
+
+  handleRegister() async {
+    try {
+      final Map<String, dynamic> res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: 'api/v1/sga/receptionsv2/${widget.idForm}',
+      );
+      final response = res['data'];
+      print(response);
+
+      if (response is Map) {
+        setState(() {
+          _currentStep = 2;
+          _packagingDamaged = response['packaging_damaged'] == 1;
+          _excesoAlbaran = response['excess_delivery_note'] == 1;
+          _discrepanciaPrecio = response['price_discrepancy'] == 1;
+          _validatedCount = response['validated_count'] ?? 0;
+          _labelsToPrint = response['labels_to_print'] ?? 0;
+          _selectedProducto =
+              jsonDecode(response['delivery_note']?['meta'] ?? '{}');
+          _labelNameController.text = response['label_name'] ?? '';
+          _providerController.text = response['provider'] ?? '';
+        });
+      }
+    } on DioException catch (e) {}
   }
 
   void _onStepCancel() {
@@ -85,6 +113,11 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
     }
     if (_currentStep == 1) {
       if (_excesoAlbaran || _discrepanciaPrecio || _selectedProducto == null) {
+        return false;
+      }
+    }
+    if (_currentStep == 2) {
+      if (_validatedCount == 0) {
         return false;
       }
     }
@@ -113,6 +146,49 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
       'fecha': _formatLatinDate(DateTime.now()),
     };
     return jsonEncode(data);
+  }
+
+  handleSubmit() async {
+    try {
+      final filex =
+          _damagePhoto == null ? null : await addOneFile(file: _damagePhoto!);
+      final formData = FormData.fromMap({
+        'id': widget.idForm,
+        'date': DateTime.now().toIso8601String(),
+        'packaging_damaged': _packagingDamaged == true ? 1 : 0,
+        'excess_delivery_note': _excesoAlbaran ? 1 : 0,
+        'price_discrepancy': _discrepanciaPrecio ? 1 : 0,
+        'validated_count': _validatedCount,
+        'meta': jsonEncode(_selectedProducto),
+        'labels_to_print': _labelsToPrint,
+        'provider': _providerController.text.trim(),
+        'label_name': _truncateName(_labelNameController.text),
+        'file': filex,
+      });
+
+      if (mounted) {
+        widget.idForm == null
+            ? await GetHttpClientCustom().postDio(
+                context: context,
+                urlPath: 'api/v1/sga/receptionsv2',
+                jsonData: formData)
+            : await GetHttpClientCustom().postDio(
+                context: context,
+                urlPath: 'api/v1/sga/receptionsv2/${widget.idForm}',
+                jsonData: formData);
+        // ignore: use_build_context_synchronously
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalSuccessful('Recepción guardada'));
+      }
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
+      }
+    }
   }
 
   Widget _labelPreviewCard({required String name, required String provider}) {
@@ -161,6 +237,15 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
         ],
       ),
     );
+  }
+
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (widget.idForm != null) {
+        handleRegister();
+      }
+    });
   }
 
   @override
@@ -547,7 +632,7 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
             color: Theme.of(context).colorScheme.onSecondary,
           ),
           tooltip: 'Sincronizar datos',
-          onPressed: () {},
+          onPressed: _currentStep >= 1 && validateSteps() ? handleSubmit : null,
         ),
       ],
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,

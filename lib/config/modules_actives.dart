@@ -55,7 +55,7 @@ final Map<String, Function(BuildContext context)> modulesActives = {
     RoutesV2().sgaLocations(context: context);
   },
   'sgav2_receptions': (BuildContext context) {
-    RoutesV2().sgaReceptions(context: context);
+    RoutesV2().sgaReceptionsList(context: context);
   }
 };
 // "gmao_assets2"

@@ -29,6 +29,7 @@ import 'package:flutter_application_1/pages/gmao_specials_orders_list.dart';
 import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/pages/intro_app.dart';
 import 'package:flutter_application_1/pages/sga_reception_form.dart';
+import 'package:flutter_application_1/pages/sga_reception_list.dart';
 import 'package:flutter_application_1/pages/staff_training_approvals.dart';
 import 'package:go_router/go_router.dart';
 
@@ -221,9 +222,16 @@ class RoutesV2 {
                 )));
   }
 
-  sgaReceptions({required BuildContext context}) {
+  sgaReceptions({required BuildContext context, int? idForm}) async {
+    return await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => SgaReceptionForm(idForm: idForm)));
+  }
+
+  sgaReceptionsList({required BuildContext context}) {
     Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const SgaReceptionForm()));
+        CupertinoPageRoute(builder: (context) => const SgaReceptionList()));
   }
 
   sgaLocations({required BuildContext context}) {
