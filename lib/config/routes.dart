@@ -28,6 +28,7 @@ import 'package:flutter_application_1/pages/gmao_specials_orders_create.dart';
 import 'package:flutter_application_1/pages/gmao_specials_orders_list.dart';
 import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/pages/intro_app.dart';
+import 'package:flutter_application_1/pages/sga_location_list.dart';
 import 'package:flutter_application_1/pages/sga_reception_form.dart';
 import 'package:flutter_application_1/pages/sga_reception_list.dart';
 import 'package:flutter_application_1/pages/staff_training_approvals.dart';
@@ -236,7 +237,7 @@ class RoutesV2 {
 
   sgaLocations({required BuildContext context}) {
     Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const GmaoAsset2ListPage()));
+        CupertinoPageRoute(builder: (context) => const SgaLocationList()));
   }
 }
 
