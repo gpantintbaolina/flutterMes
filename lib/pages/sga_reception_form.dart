@@ -96,7 +96,10 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
           _providerController.text = response['provider'] ?? '';
         });
       }
-    } on DioException catch (e) {}
+    } on DioException catch (e) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(snackBarFinalError(errorMessage(e)));
+    }
   }
 
   void _onStepCancel() {
@@ -161,6 +164,8 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
         'validated_count': _validatedCount,
         'meta': jsonEncode(_selectedProducto),
         'labels_to_print': _labelsToPrint,
+        'saved': _validatedCount,
+        'article_short_desc': _selectedProducto!['descripcion'],
         'provider': _providerController.text.trim(),
         'label_name': _truncateName(_labelNameController.text),
         'file': filex,

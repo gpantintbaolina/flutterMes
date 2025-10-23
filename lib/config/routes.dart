@@ -28,6 +28,8 @@ import 'package:flutter_application_1/pages/gmao_specials_orders_create.dart';
 import 'package:flutter_application_1/pages/gmao_specials_orders_list.dart';
 import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/pages/intro_app.dart';
+import 'package:flutter_application_1/pages/sga_location_crossdoking_form.dart';
+import 'package:flutter_application_1/pages/sga_location_form.dart';
 import 'package:flutter_application_1/pages/sga_location_list.dart';
 import 'package:flutter_application_1/pages/sga_reception_form.dart';
 import 'package:flutter_application_1/pages/sga_reception_list.dart';
@@ -238,6 +240,28 @@ class RoutesV2 {
   sgaLocations({required BuildContext context}) {
     Navigator.push(context,
         CupertinoPageRoute(builder: (context) => const SgaLocationList()));
+  }
+
+  sgaLocationsForm(
+      {required BuildContext context,
+      int? idForm,
+      required int amountArticles}) async {
+    return await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => SgaLocationForm(
+                idForm: idForm, amountArticles: amountArticles)));
+  }
+
+  sgaLocationsCrossDockingForm(
+      {required BuildContext context,
+      int? idForm,
+      required int amountArticles}) async {
+    return await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => SgaLocationCrossDockingForm(
+                idForm: idForm, amountArticles: amountArticles)));
   }
 }
 

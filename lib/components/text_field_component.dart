@@ -19,6 +19,7 @@ class TextFieldComponent extends StatelessWidget {
   final String? Function(String?)? validator;
   final void Function(String)? onFieldSubmitted;
   final FocusNode? focusNode;
+  final bool? readOnly;
   const TextFieldComponent(
       {super.key,
       this.keyboardType,
@@ -35,6 +36,7 @@ class TextFieldComponent extends StatelessWidget {
       this.suffixIcon,
       this.prefixIcon,
       this.focusNode,
+      this.readOnly,
       required this.label,
       this.controller});
 
@@ -51,6 +53,7 @@ class TextFieldComponent extends StatelessWidget {
       onFieldSubmitted: onFieldSubmitted,
       keyboardType: keyboardType,
       validator: validator,
+      readOnly: readOnly ?? false,
       inputFormatters: formattings, // Only numbers can
       // style: TextStyle(backgroundColor: Colors.blue),
       decoration: InputDecoration(

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_icon_component.dart';
 import 'package:flutter_application_1/config/routes.dart';
@@ -49,8 +51,10 @@ class _SgaReceptionListState extends State<SgaReceptionList> {
         }
       },
       format: (element) {
+        final nameJSon = jsonDecode(element?['delivery_note']?['meta']);
         return {
           'gp_id': element?['id'] ?? '',
+          'Articulo': nameJSon?['descripcion'] ?? '',
           'Estado': element?['filled'] == true ? 'Completado' : 'Pendiente',
           'Usuario que validó': element?['user']?['fullName'] ?? '',
           'Fecha de recepción': element?['date'] ?? '',
