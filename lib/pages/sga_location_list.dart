@@ -24,31 +24,16 @@ class _SgaLocationListState extends State<SgaLocationList> {
       reload: reloder,
       longstring: 50,
       widgetsAppbar: [],
-      onClick: (element) async {
-        if (element['Estado'] == 'Pendiente') {
-          await RoutesV2().sgaReceptions(
-            context: context,
-            idForm: element['gp_id'],
-          );
-          setState(() {
-            reloder = !reloder;
-          });
-        } else {
-          snackBarFinalErrorFull(
-              context: context, e: 'La recepción ya está completada');
-          return;
-        }
-      },
+      onClick: (element) async {},
       format: (element) {
         final nameJSon = jsonDecode(element?['delivery_note']?['meta']);
         return {
           'gp_id': element?['id'] ?? '',
           'Articulo': nameJSon?['descripcion'] ?? '',
-          'Estado': 'Completado',
           'Usuario que validó': element?['user']?['fullName'] ?? '',
           'Fecha de recepción': element?['date'] ?? '',
           'Daños de empaque': element?['packaging_damage'] == 1 ? 'Si' : 'No ',
-          'Articulos validados': element?['validated_count'] ?? '',
+          'Articulos a guardar': element?['saved'] ?? '',
           'Acciones': Column(children: [
             ButtonElevatorComponent(
                 child: 'Agregar Ubicación',
@@ -57,8 +42,13 @@ class _SgaLocationListState extends State<SgaLocationList> {
                 onPressed: () async {
                   await RoutesV2().sgaLocationsForm(
                     context: context,
-                    amountArticles: element['validated_count'],
+                    idArticle: element['sga_article_id'],
+                    amountArticles: element['saved'],
+                    idForm: element['id'],
                   );
+                  setState(() {
+                    reloder = !reloder;
+                  });
                 }),
             ButtonElevatorComponent(
                 child: 'Cross Docking',
@@ -67,7 +57,7 @@ class _SgaLocationListState extends State<SgaLocationList> {
                 onPressed: () async {
                   await RoutesV2().sgaLocationsCrossDockingForm(
                     context: context,
-                    amountArticles: element['validated_count'],
+                    amountArticles: element['saved'],
                   );
                 })
           ])

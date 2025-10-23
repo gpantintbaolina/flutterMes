@@ -244,13 +244,16 @@ class RoutesV2 {
 
   sgaLocationsForm(
       {required BuildContext context,
-      int? idForm,
+      required int idForm,
+      required int idArticle,
       required int amountArticles}) async {
     return await Navigator.push(
         context,
         CupertinoPageRoute(
             builder: (context) => SgaLocationForm(
-                idForm: idForm, amountArticles: amountArticles)));
+                idForm: idForm,
+                amountArticles: amountArticles,
+                idArticle: idArticle)));
   }
 
   sgaLocationsCrossDockingForm(

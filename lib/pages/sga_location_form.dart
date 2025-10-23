@@ -1,18 +1,22 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
+import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 
 class SgaLocationForm extends StatefulWidget {
-  final int? idForm;
+  final int idForm;
   final int amountArticles;
+  final int idArticle;
   const SgaLocationForm({
     super.key,
     required this.amountArticles,
-    this.idForm,
+    required this.idForm,
+    required this.idArticle,
   });
 
   @override
@@ -94,6 +98,34 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
         _qtyValidator(_qtyController.text) == null;
   }
 
+  handleSubmit() async {
+    // Lógica para enviar el formulario
+    try {
+      await GetHttpClientCustom().postDio(
+        context: context,
+        urlPath: 'api/v1/sga/locationsv2', // ajustar si aplica
+        jsonData: FormData.fromMap({
+          'reception_id': widget.idForm,
+          'warehouse_id': _selectedOption,
+          'quantity': int.parse(_qtyController.text.trim()),
+          'article_location': _descController.text.trim(),
+        }),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalSuccessful('Formulario enviado correctamente'),
+        );
+        Navigator.of(context).pop(); // Volver a la pantalla anterior
+      }
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalError(errorMessage(e)),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ScaffoldGetAssetsComponent(
@@ -149,9 +181,7 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
           onPressed: _canSubmit
               ? () {
                   if (_formKey.currentState?.validate() != true) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    snackBarFinalSuccessful('Formulario válido'),
-                  );
+                  handleSubmit();
                 }
               : null,
           icon: Icon(Icons.save,
