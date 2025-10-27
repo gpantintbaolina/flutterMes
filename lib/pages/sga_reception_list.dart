@@ -55,7 +55,7 @@ class _SgaReceptionListState extends State<SgaReceptionList> {
         return {
           'gp_id': element?['id'] ?? '',
           'Articulo': nameJSon?['descripcion'] ?? '',
-          'Estado': element?['filled'] == true ? 'Completado' : 'Pendiente',
+          'Estado': 'Pendiente',
           'Usuario que validó': element?['user']?['fullName'] ?? '',
           'Fecha de recepción': element?['date'] ?? '',
           'Daños de empaque': element?['packaging_damage'] == 1 ? 'Si' : 'No ',

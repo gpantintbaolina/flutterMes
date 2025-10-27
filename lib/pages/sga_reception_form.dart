@@ -36,7 +36,7 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
   final TextEditingController _productController = TextEditingController();
   final TextEditingController _labelNameController = TextEditingController();
   final TextEditingController _providerController = TextEditingController();
-  int _labelsToPrint = 0;
+  int _labelsToPrint = 1;
   static const int _maxNameChars = 20;
   final List<Map<String, dynamic>> _productosSim = [
     {
@@ -65,10 +65,11 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
           content: Text('Debe tomar una foto del daño antes de continuar')));
       return;
     }
-    if (_currentStep < 3) {
+    if (_currentStep < 2) {
       setState(() => _currentStep += 1);
+      return;
     }
-    if (_currentStep == 3) {
+    if (_currentStep == 2) {
       handleSubmit();
     }
   }
@@ -122,6 +123,12 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
     if (_currentStep == 2) {
       if (_validatedCount == 0) {
         return false;
+      }
+      if (_labelsToPrint > 0) {
+        if (_labelNameController.text.trim().isEmpty ||
+            _providerController.text.trim().isEmpty) {
+          return false;
+        }
       }
     }
     return true;
@@ -208,7 +215,7 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
         borderRadius: BorderRadius.circular(6),
         color: Colors.white,
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
@@ -465,43 +472,45 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
                           ),
                         ),
                       ),
-                    const SizedBox(height: 12),
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('¿Hay exceso de albarán?'),
-                      value: _excesoAlbaran,
-                      onChanged: (v) =>
-                          setState(() => _excesoAlbaran = v ?? false),
-                    ),
-                    const SizedBox(height: 12),
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                          '¿Hay alguna discrepancia con respecto al precio mayor a medio euro?'),
-                      value: _discrepanciaPrecio,
-                      onChanged: (v) =>
-                          setState(() => _discrepanciaPrecio = v ?? false),
-                    ),
-                    if (_excesoAlbaran || _discrepanciaPrecio)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.red,
-                            foregroundColor: Colors.white,
-                          ),
-                          onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content:
-                                      Text('Incidencia reportada al sistema')),
-                            );
-                          },
-                          icon: const Icon(Icons.report),
-                          label:
-                              const Text('Reportar al sistema de incidencias'),
-                        ),
+                    if (_selectedProducto != null) ...[
+                      const SizedBox(height: 12),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('¿Hay exceso de albarán?'),
+                        value: _excesoAlbaran,
+                        onChanged: (v) =>
+                            setState(() => _excesoAlbaran = v ?? false),
                       ),
+                      const SizedBox(height: 12),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(
+                            '¿Hay alguna discrepancia con respecto al precio mayor a medio euro?'),
+                        value: _discrepanciaPrecio,
+                        onChanged: (v) =>
+                            setState(() => _discrepanciaPrecio = v ?? false),
+                      ),
+                      if (_excesoAlbaran || _discrepanciaPrecio)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.red,
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        'Incidencia reportada al sistema')),
+                              );
+                            },
+                            icon: const Icon(Icons.report),
+                            label: const Text(
+                                'Reportar al sistema de incidencias'),
+                          ),
+                        ),
+                    ],
                   ],
                 ),
                 isActive: _currentStep >= 1,
@@ -618,13 +627,6 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
                 isActive: _currentStep >= 2,
                 state:
                     _currentStep == 2 ? StepState.editing : StepState.indexed,
-              ),
-              Step(
-                title: const Text('Finalización'),
-                content: const Text('Confirmar y enviar'),
-                isActive: _currentStep >= 3,
-                state:
-                    _currentStep == 3 ? StepState.editing : StepState.indexed,
               ),
             ])
       ],
