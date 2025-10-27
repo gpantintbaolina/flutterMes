@@ -13,9 +13,11 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 class SgaReceptionForm extends StatefulWidget {
   final int? idForm;
+  final bool justPrint;
   const SgaReceptionForm({
     super.key,
     this.idForm,
+    required this.justPrint,
   });
 
   @override
@@ -36,7 +38,7 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
   final TextEditingController _productController = TextEditingController();
   final TextEditingController _labelNameController = TextEditingController();
   final TextEditingController _providerController = TextEditingController();
-  int _labelsToPrint = 1;
+  int _labelsToPrint = 0;
   static const int _maxNameChars = 20;
   final List<Map<String, dynamic>> _productosSim = [
     {
@@ -189,8 +191,10 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
                 urlPath: 'api/v1/sga/receptionsv2/${widget.idForm}',
                 jsonData: formData);
         // ignore: use_build_context_synchronously
-        ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalSuccessful('Recepción guardada'));
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalSuccessful(
+            widget.justPrint
+                ? 'Etiquetas SGA guardadas'
+                : 'Recepción guardada'));
       }
       if (mounted) {
         Navigator.of(context).pop();
@@ -265,373 +269,397 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
     return ScaffoldGetAssetsComponent(
       keyForm: _formKey,
       widgetList: [
-        Stepper(
-            physics: NeverScrollableScrollPhysics(),
-            currentStep: _currentStep,
-            onStepContinue: validateSteps() == true ? _onStepContinue : null,
-            onStepCancel: _onStepCancel,
-            steps: [
-              Step(
-                title: const Text('Paso 1'),
-                content: Column(
-                  children: [
-                    const Text('¿El embalaje tiene algún golpe o deterioro?'),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: RadioListTile<bool>(
-                            title: const Text('Sí'),
-                            value: true,
-                            groupValue: _packagingDamaged,
-                            onChanged: (v) =>
-                                setState(() => _packagingDamaged = v),
-                          ),
-                        ),
-                        Expanded(
-                          child: RadioListTile<bool>(
-                            title: const Text('No'),
-                            value: false,
-                            groupValue: _packagingDamaged,
-                            onChanged: (v) => setState(() {
-                              _packagingDamaged = v;
-                              if (v == false) _damagePhoto = null;
-                            }),
-                          ),
-                        ),
-                      ],
+        widget.justPrint
+            ? SingleChildScrollView(
+                child: Column(children: [
+                  const Divider(height: 24),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 48.0),
+                    child: const TextSingleComponent(
+                      textContent: 'Etiquetas',
+                      fontWeight: FontWeight.bold,
                     ),
-                    if (_packagingDamaged == true)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (_damagePhoto == null)
-                              TextButtonWithIcon(
-                                label: 'Tomar Foto',
-                                icon: Icons.camera_alt,
-                                onClick: () async {
-                                  final File? imageFromCamera =
-                                      await imageCamera();
-                                  if (imageFromCamera != null) {
-                                    setState(
-                                        () => _damagePhoto = imageFromCamera);
-                                  }
-                                },
-                              ),
-                            if (_damagePhoto != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 8.0),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.check_circle,
-                                        color: Colors.green),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        'Foto añadida: ' +
-                                            _damagePhoto!.path.split('/').last,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    Align(
-                                      alignment: Alignment.topRight,
-                                      child: IconButton(
-                                        onPressed: () {
-                                          setState(() => _damagePhoto = null);
-                                        },
-                                        icon: Icon(Icons.delete,
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .primary),
-                                        tooltip: 'Eliminar foto',
-                                      ),
-                                    ),
-                                  ],
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _labelNameController,
+                    decoration: const InputDecoration(labelText: 'Nombre'),
+                    maxLength: _maxNameChars,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  TextFormField(
+                    controller: _providerController,
+                    decoration: const InputDecoration(labelText: 'Proveedor'),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.remove_circle_outline),
+                        onPressed: () {
+                          setState(() {
+                            if (_labelsToPrint > 0) _labelsToPrint--;
+                          });
+                        },
+                        tooltip: 'Menos etiquetas',
+                      ),
+                      Text('Etiquetas: $_labelsToPrint',
+                          style: Theme.of(context).textTheme.titleMedium),
+                      IconButton(
+                        icon: const Icon(Icons.add_circle_outline),
+                        onPressed: () {
+                          setState(() {
+                            final int max =
+                                _validatedCount > 0 ? _validatedCount : 999;
+                            if (_labelsToPrint < max) _labelsToPrint++;
+                          });
+                        },
+                        tooltip: 'Más etiquetas',
+                      ),
+                      const SizedBox(width: 12),
+                      if (_validatedCount > 0) Text('Máx: $_validatedCount'),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('Previsualización'),
+                  const SizedBox(height: 8),
+                  if (_labelsToPrint == 0)
+                    const Text('Sin etiquetas para previsualizar'),
+                  if (_labelsToPrint > 0)
+                    Wrap(children: [
+                      _labelPreviewCard(
+                        name: _labelNameController.text,
+                        provider: _providerController.text,
+                      ),
+                    ]),
+                  if (_labelsToPrint > 12) Text('+${_labelsToPrint - 12} más'),
+                ]),
+              )
+            : Stepper(
+                physics: NeverScrollableScrollPhysics(),
+                currentStep: _currentStep,
+                onStepContinue:
+                    validateSteps() == true ? _onStepContinue : null,
+                onStepCancel: _onStepCancel,
+                steps: [
+                    Step(
+                      title: const Text('Paso 1'),
+                      content: Column(
+                        children: [
+                          const Text(
+                              '¿El embalaje tiene algún golpe o deterioro?'),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: RadioListTile<bool>(
+                                  title: const Text('Sí'),
+                                  value: true,
+                                  groupValue: _packagingDamaged,
+                                  onChanged: (v) =>
+                                      setState(() => _packagingDamaged = v),
                                 ),
                               ),
-                            if (_damagePhoto != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 8.0),
+                              Expanded(
+                                child: RadioListTile<bool>(
+                                  title: const Text('No'),
+                                  value: false,
+                                  groupValue: _packagingDamaged,
+                                  onChanged: (v) => setState(() {
+                                    _packagingDamaged = v;
+                                    if (v == false) _damagePhoto = null;
+                                  }),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (_packagingDamaged == true)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8.0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (_damagePhoto == null)
+                                    TextButtonWithIcon(
+                                      label: 'Tomar Foto',
+                                      icon: Icons.camera_alt,
+                                      onClick: () async {
+                                        final File? imageFromCamera =
+                                            await imageCamera();
+                                        if (imageFromCamera != null) {
+                                          setState(() =>
+                                              _damagePhoto = imageFromCamera);
+                                        }
+                                      },
+                                    ),
+                                  if (_damagePhoto != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 8.0),
+                                      child: Row(
+                                        children: [
+                                          const Icon(Icons.check_circle,
+                                              color: Colors.green),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              'Foto añadida: ' +
+                                                  _damagePhoto!.path
+                                                      .split('/')
+                                                      .last,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          Align(
+                                            alignment: Alignment.topRight,
+                                            child: IconButton(
+                                              onPressed: () {
+                                                setState(
+                                                    () => _damagePhoto = null);
+                                              },
+                                              icon: Icon(Icons.delete,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .primary),
+                                              tooltip: 'Eliminar foto',
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  if (_damagePhoto != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 8.0),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            child: Image.file(
+                                              _damagePhoto!,
+                                              width: double.infinity,
+                                              height: 180,
+                                              fit: BoxFit.cover,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            )
+                        ],
+                      ),
+                      isActive: _currentStep >= 0,
+                      state: _currentStep > 0
+                          ? StepState.complete
+                          : StepState.indexed,
+                    ),
+                    Step(
+                      title: const Text('Paso 2'),
+                      content: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                              'Seleccione un producto del albarán (simulado):'),
+                          const SizedBox(height: 8),
+                          Autocomplete<Map<String, dynamic>>(
+                            optionsBuilder:
+                                (TextEditingValue textEditingValue) {
+                              final q =
+                                  textEditingValue.text.trim().toLowerCase();
+                              if (q.isEmpty) return _productosSim;
+                              return _productosSim.where((p) =>
+                                  p['productoId']
+                                      .toString()
+                                      .toLowerCase()
+                                      .contains(q) ||
+                                  p['descripcion']
+                                      .toString()
+                                      .toLowerCase()
+                                      .contains(q));
+                            },
+                            displayStringForOption: (opt) =>
+                                '${opt['productoId']} - ${opt['descripcion']}',
+                            fieldViewBuilder:
+                                (context, controller, focusNode, onSubmit) {
+                              _productController.value = controller.value;
+                              return TextField(
+                                controller: controller,
+                                focusNode: focusNode,
+                                decoration: const InputDecoration(
+                                  labelText: 'Buscar producto',
+                                  hintText: 'ID o descripción',
+                                ),
+                              );
+                            },
+                            onSelected: (opt) {
+                              setState(() {
+                                _selectedProducto = opt;
+                              });
+                            },
+                            optionsViewBuilder: (context, onSelected, options) {
+                              return Align(
+                                alignment: Alignment.topLeft,
+                                child: Material(
+                                  elevation: 4,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                        maxHeight: 240, maxWidth: 600),
+                                    child: ListView.builder(
+                                      padding: EdgeInsets.zero,
+                                      itemCount: options.length,
+                                      itemBuilder: (context, index) {
+                                        final opt = options.elementAt(index);
+                                        return ListTile(
+                                          dense: true,
+                                          title: Text(
+                                              '${opt['productoId']} - ${opt['descripcion']}'),
+                                          subtitle: Text(
+                                              'Cant: ${opt['cantidad']} | USD ${opt['precioUnitario']}'),
+                                          onTap: () => onSelected(opt),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          if (_selectedProducto != null)
+                            Card(
+                              margin: const EdgeInsets.only(top: 4),
+                              child: Padding(
+                                padding: const EdgeInsets.all(12.0),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Image.file(
-                                        _damagePhoto!,
-                                        width: double.infinity,
-                                        height: 180,
-                                        fit: BoxFit.cover,
-                                      ),
-                                    ),
+                                    Text('Producto seleccionado:',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                        'ID: ${_selectedProducto!['productoId']}'),
+                                    Text(
+                                        'Descripción: ${_selectedProducto!['descripcion']}'),
+                                    Text(
+                                        'Cantidad: ${_selectedProducto!['cantidad']} ${_selectedProducto!['unidadMedida']}'),
+                                    Text(
+                                        'Precio Unit.: USD ${_selectedProducto!['precioUnitario']}'),
+                                    Text(
+                                        'Subtotal: USD ${_selectedProducto!['subtotal']}'),
                                   ],
                                 ),
                               ),
+                            ),
+                          if (_selectedProducto != null) ...[
+                            const SizedBox(height: 12),
+                            CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('¿Hay exceso de albarán?'),
+                              value: _excesoAlbaran,
+                              onChanged: (v) =>
+                                  setState(() => _excesoAlbaran = v ?? false),
+                            ),
+                            const SizedBox(height: 12),
+                            CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text(
+                                  '¿Hay alguna discrepancia con respecto al precio mayor a medio euro?'),
+                              value: _discrepanciaPrecio,
+                              onChanged: (v) => setState(
+                                  () => _discrepanciaPrecio = v ?? false),
+                            ),
+                            if (_excesoAlbaran || _discrepanciaPrecio)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.red,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  onPressed: () {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                          content: Text(
+                                              'Incidencia reportada al sistema')),
+                                    );
+                                  },
+                                  icon: const Icon(Icons.report),
+                                  label: const Text(
+                                      'Reportar al sistema de incidencias'),
+                                ),
+                              ),
+                          ],
+                        ],
+                      ),
+                      isActive: _currentStep >= 1,
+                      state: _currentStep > 1
+                          ? StepState.complete
+                          : StepState.indexed,
+                    ),
+                    Step(
+                      title: const Text('Paso 3'),
+                      content: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                                'Indique la cantidad de artículos validados'),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.remove_circle_outline),
+                                  onPressed: () {
+                                    setState(() {
+                                      if (_validatedCount > 0)
+                                        _validatedCount--;
+                                    });
+                                  },
+                                  tooltip: 'Disminuir',
+                                ),
+                                Text('$_validatedCount',
+                                    style:
+                                        Theme.of(context).textTheme.titleLarge),
+                                IconButton(
+                                  icon: const Icon(Icons.add_circle_outline),
+                                  onPressed: () {
+                                    setState(() {
+                                      final int max =
+                                          (_selectedProducto != null &&
+                                                  _selectedProducto!['cantidad']
+                                                      is int)
+                                              ? _selectedProducto!['cantidad']
+                                                  as int
+                                              : 999999;
+                                      if (_validatedCount < max)
+                                        _validatedCount++;
+                                    });
+                                  },
+                                  tooltip: 'Aumentar',
+                                ),
+                                const SizedBox(width: 12),
+                                if (_selectedProducto != null)
+                                  Text(
+                                      'Máx: ${_selectedProducto!['cantidad']}'),
+                              ],
+                            ),
                           ],
                         ),
-                      )
-                  ],
-                ),
-                isActive: _currentStep >= 0,
-                state:
-                    _currentStep > 0 ? StepState.complete : StepState.indexed,
-              ),
-              Step(
-                title: const Text('Paso 2'),
-                content: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                        'Seleccione un producto del albarán (simulado):'),
-                    const SizedBox(height: 8),
-                    Autocomplete<Map<String, dynamic>>(
-                      optionsBuilder: (TextEditingValue textEditingValue) {
-                        final q = textEditingValue.text.trim().toLowerCase();
-                        if (q.isEmpty) return _productosSim;
-                        return _productosSim.where((p) =>
-                            p['productoId']
-                                .toString()
-                                .toLowerCase()
-                                .contains(q) ||
-                            p['descripcion']
-                                .toString()
-                                .toLowerCase()
-                                .contains(q));
-                      },
-                      displayStringForOption: (opt) =>
-                          '${opt['productoId']} - ${opt['descripcion']}',
-                      fieldViewBuilder:
-                          (context, controller, focusNode, onSubmit) {
-                        _productController.value = controller.value;
-                        return TextField(
-                          controller: controller,
-                          focusNode: focusNode,
-                          decoration: const InputDecoration(
-                            labelText: 'Buscar producto',
-                            hintText: 'ID o descripción',
-                          ),
-                        );
-                      },
-                      onSelected: (opt) {
-                        setState(() {
-                          _selectedProducto = opt;
-                        });
-                      },
-                      optionsViewBuilder: (context, onSelected, options) {
-                        return Align(
-                          alignment: Alignment.topLeft,
-                          child: Material(
-                            elevation: 4,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                  maxHeight: 240, maxWidth: 600),
-                              child: ListView.builder(
-                                padding: EdgeInsets.zero,
-                                itemCount: options.length,
-                                itemBuilder: (context, index) {
-                                  final opt = options.elementAt(index);
-                                  return ListTile(
-                                    dense: true,
-                                    title: Text(
-                                        '${opt['productoId']} - ${opt['descripcion']}'),
-                                    subtitle: Text(
-                                        'Cant: ${opt['cantidad']} | USD ${opt['precioUnitario']}'),
-                                    onTap: () => onSelected(opt),
-                                  );
-                                },
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                      ),
+                      isActive: _currentStep >= 2,
+                      state: _currentStep == 2
+                          ? StepState.editing
+                          : StepState.indexed,
                     ),
-                    const SizedBox(height: 12),
-                    if (_selectedProducto != null)
-                      Card(
-                        margin: const EdgeInsets.only(top: 4),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Producto seleccionado:',
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium),
-                              const SizedBox(height: 8),
-                              Text('ID: ${_selectedProducto!['productoId']}'),
-                              Text(
-                                  'Descripción: ${_selectedProducto!['descripcion']}'),
-                              Text(
-                                  'Cantidad: ${_selectedProducto!['cantidad']} ${_selectedProducto!['unidadMedida']}'),
-                              Text(
-                                  'Precio Unit.: USD ${_selectedProducto!['precioUnitario']}'),
-                              Text(
-                                  'Subtotal: USD ${_selectedProducto!['subtotal']}'),
-                            ],
-                          ),
-                        ),
-                      ),
-                    if (_selectedProducto != null) ...[
-                      const SizedBox(height: 12),
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('¿Hay exceso de albarán?'),
-                        value: _excesoAlbaran,
-                        onChanged: (v) =>
-                            setState(() => _excesoAlbaran = v ?? false),
-                      ),
-                      const SizedBox(height: 12),
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text(
-                            '¿Hay alguna discrepancia con respecto al precio mayor a medio euro?'),
-                        value: _discrepanciaPrecio,
-                        onChanged: (v) =>
-                            setState(() => _discrepanciaPrecio = v ?? false),
-                      ),
-                      if (_excesoAlbaran || _discrepanciaPrecio)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.red,
-                              foregroundColor: Colors.white,
-                            ),
-                            onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content: Text(
-                                        'Incidencia reportada al sistema')),
-                              );
-                            },
-                            icon: const Icon(Icons.report),
-                            label: const Text(
-                                'Reportar al sistema de incidencias'),
-                          ),
-                        ),
-                    ],
-                  ],
-                ),
-                isActive: _currentStep >= 1,
-                state:
-                    _currentStep > 1 ? StepState.complete : StepState.indexed,
-              ),
-              Step(
-                title: const Text('Paso 3'),
-                content: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Indique la cantidad de artículos validados'),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.remove_circle_outline),
-                            onPressed: () {
-                              setState(() {
-                                if (_validatedCount > 0) _validatedCount--;
-                              });
-                            },
-                            tooltip: 'Disminuir',
-                          ),
-                          Text('$_validatedCount',
-                              style: Theme.of(context).textTheme.titleLarge),
-                          IconButton(
-                            icon: const Icon(Icons.add_circle_outline),
-                            onPressed: () {
-                              setState(() {
-                                final int max = (_selectedProducto != null &&
-                                        _selectedProducto!['cantidad'] is int)
-                                    ? _selectedProducto!['cantidad'] as int
-                                    : 999999;
-                                if (_validatedCount < max) _validatedCount++;
-                              });
-                            },
-                            tooltip: 'Aumentar',
-                          ),
-                          const SizedBox(width: 12),
-                          if (_selectedProducto != null)
-                            Text('Máx: ${_selectedProducto!['cantidad']}'),
-                        ],
-                      ),
-                      const Divider(height: 24),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 48.0),
-                        child: const TextSingleComponent(
-                          textContent: 'Etiquetas',
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: _labelNameController,
-                        decoration: const InputDecoration(labelText: 'Nombre'),
-                        maxLength: _maxNameChars,
-                        onChanged: (_) => setState(() {}),
-                      ),
-                      TextFormField(
-                        controller: _providerController,
-                        decoration:
-                            const InputDecoration(labelText: 'Proveedor'),
-                        onChanged: (_) => setState(() {}),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.remove_circle_outline),
-                            onPressed: () {
-                              setState(() {
-                                if (_labelsToPrint > 0) _labelsToPrint--;
-                              });
-                            },
-                            tooltip: 'Menos etiquetas',
-                          ),
-                          Text('Etiquetas: $_labelsToPrint',
-                              style: Theme.of(context).textTheme.titleMedium),
-                          IconButton(
-                            icon: const Icon(Icons.add_circle_outline),
-                            onPressed: () {
-                              setState(() {
-                                final int max =
-                                    _validatedCount > 0 ? _validatedCount : 999;
-                                if (_labelsToPrint < max) _labelsToPrint++;
-                              });
-                            },
-                            tooltip: 'Más etiquetas',
-                          ),
-                          const SizedBox(width: 12),
-                          if (_validatedCount > 0)
-                            Text('Máx: $_validatedCount'),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      const Text('Previsualización'),
-                      const SizedBox(height: 8),
-                      if (_labelsToPrint == 0)
-                        const Text('Sin etiquetas para previsualizar'),
-                      if (_labelsToPrint > 0)
-                        Wrap(children: [
-                          _labelPreviewCard(
-                            name: _labelNameController.text,
-                            provider: _providerController.text,
-                          ),
-                        ]),
-                      if (_labelsToPrint > 12)
-                        Text('+${_labelsToPrint - 12} más'),
-                    ],
-                  ),
-                ),
-                isActive: _currentStep >= 2,
-                state:
-                    _currentStep == 2 ? StepState.editing : StepState.indexed,
-              ),
-            ])
+                  ])
       ],
       goBack: true,
-      codeTitle: 'Recepción SGA',
+      codeTitle: widget.justPrint ? 'Etiquetas SGA' : 'Recepción SGA',
       listWidgetBaseAppBar: [
         IconButton(
           icon: Icon(

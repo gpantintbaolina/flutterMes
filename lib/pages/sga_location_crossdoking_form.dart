@@ -31,7 +31,6 @@ class _SgaLocationCrossDockingFormState
 
   // Campos de formulario
   final TextEditingController _qtyController = TextEditingController();
-  final TextEditingController _descController = TextEditingController();
   final TextEditingController _plateController = TextEditingController();
   final TextEditingController _dateTimeController = TextEditingController();
 

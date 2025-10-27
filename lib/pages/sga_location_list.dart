@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 
 import 'package:flutter_application_1/config/routes.dart';
-import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 
 class SgaLocationList extends StatefulWidget {

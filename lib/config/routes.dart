@@ -28,6 +28,7 @@ import 'package:flutter_application_1/pages/gmao_specials_orders_create.dart';
 import 'package:flutter_application_1/pages/gmao_specials_orders_list.dart';
 import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/pages/intro_app.dart';
+import 'package:flutter_application_1/pages/sga_etiquet_list.dart';
 import 'package:flutter_application_1/pages/sga_location_crossdoking_form.dart';
 import 'package:flutter_application_1/pages/sga_location_form.dart';
 import 'package:flutter_application_1/pages/sga_location_list.dart';
@@ -225,11 +226,15 @@ class RoutesV2 {
                 )));
   }
 
-  sgaReceptions({required BuildContext context, int? idForm}) async {
+  sgaReceptions(
+      {required BuildContext context,
+      int? idForm,
+      bool justPrint = false}) async {
     return await Navigator.push(
         context,
         CupertinoPageRoute(
-            builder: (context) => SgaReceptionForm(idForm: idForm)));
+            builder: (context) =>
+                SgaReceptionForm(idForm: idForm, justPrint: justPrint)));
   }
 
   sgaReceptionsList({required BuildContext context}) {
@@ -242,11 +247,12 @@ class RoutesV2 {
         CupertinoPageRoute(builder: (context) => const SgaLocationList()));
   }
 
-  sgaLocationsForm(
-      {required BuildContext context,
-      required int idForm,
-      required int idArticle,
-      required int amountArticles}) async {
+  sgaLocationsForm({
+    required BuildContext context,
+    required int idForm,
+    required int idArticle,
+    required int amountArticles,
+  }) async {
     return await Navigator.push(
         context,
         CupertinoPageRoute(
@@ -265,6 +271,11 @@ class RoutesV2 {
         CupertinoPageRoute(
             builder: (context) => SgaLocationCrossDockingForm(
                 idForm: idForm, amountArticles: amountArticles)));
+  }
+
+  sgaEtiquetList({required BuildContext context}) {
+    Navigator.push(context,
+        CupertinoPageRoute(builder: (context) => const SgaEtiquetList()));
   }
 }
 
