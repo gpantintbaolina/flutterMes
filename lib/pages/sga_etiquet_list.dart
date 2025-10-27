@@ -29,16 +29,9 @@ class _SgaEtiquetListState extends State<SgaEtiquetList> {
         return {
           'gp_id': element?['id'] ?? '',
           'Articulo': nameJSon?['descripcion'] ?? '',
-          'Estado': 'Pendiente',
           'Usuario que validó': element?['user']?['fullName'] ?? '',
           'Fecha de recepción': element?['date'] ?? '',
           'Daños de empaque': element?['packaging_damage'] == 1 ? 'Si' : 'No ',
-          'Cantidad de etiquetas': element?['labels_to_print'] ?? '',
-          'Articulos validados': element?['validated_count'] ?? '',
-          'Discrepancia de precio':
-              element?['price_discrepancy'] == 1 ? 'Si' : 'No',
-          'Exceso de albarán':
-              element?['excess_delivery_note'] == 1 ? 'Si' : 'No',
           'Acciones': Column(children: [
             ButtonElevatorComponent(
                 child: 'Imprimir Etiquetas',

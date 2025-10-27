@@ -31,6 +31,10 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
   List<dynamic> _apiOptions = [];
   dynamic _selectedOption;
 
+  // Ubicaciones internas por almacen
+  List<dynamic> _internalOptions = [];
+  dynamic _selectedInternalOption;
+
   // Campos de formulario
   final TextEditingController _qtyController = TextEditingController();
   final TextEditingController _descController = TextEditingController();
@@ -95,6 +99,7 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
 
   bool get _canSubmit {
     return _selectedOption != null &&
+        _selectedInternalOption != null &&
         _qtyValidator(_qtyController.text) == null;
   }
 
@@ -109,6 +114,7 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
           'warehouse_id': _selectedOption,
           'quantity': int.parse(_qtyController.text.trim()),
           'article_location': _descController.text.trim(),
+          'internal_location': _selectedInternalOption,
         }),
       );
       if (mounted) {
@@ -137,12 +143,47 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
                 padding: EdgeInsets.symmetric(vertical: 8.0),
                 child: LinearProgressIndicator(),
               )
-            : SelectComponent(
-                label: 'Seleccionar opción',
-                items: _buildItems(_apiOptions),
-                value: _selectedOption,
-                onChanged: (v) => setState(() => _selectedOption = v),
-                validator: (v) => v == null ? 'Requerido' : null,
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SelectComponent(
+                    label: 'Seleccionar opción',
+                    items: _buildItems(_apiOptions),
+                    value: _selectedOption,
+                    onChanged: (v) {
+                      setState(() {
+                        _selectedOption = v;
+                        _selectedInternalOption = null;
+                        final sel = _apiOptions.firstWhere(
+                          (o) {
+                            if (o is Map) {
+                              final val =
+                                  o['id'] ?? o['value'] ?? o['code'] ?? o;
+                              return val == v;
+                            }
+                            return o == v;
+                          },
+                          orElse: () => null,
+                        );
+                        _internalOptions = (sel is Map &&
+                                sel['locations_into_warehouse'] is List)
+                            ? List<dynamic>.from(
+                                sel['locations_into_warehouse'])
+                            : [];
+                      });
+                    },
+                    validator: (v) => v == null ? 'Requerido' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  SelectComponent(
+                    label: 'Ubicación interna',
+                    items: _buildItems(_internalOptions),
+                    value: _selectedInternalOption,
+                    onChanged: (v) =>
+                        setState(() => _selectedInternalOption = v),
+                    validator: (v) => v == null ? 'Requerido' : null,
+                  ),
+                ],
               ),
         const SizedBox(height: 12),
         // Campo numérico cantidad
