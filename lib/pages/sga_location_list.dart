@@ -51,9 +51,7 @@ class _SgaLocationListState extends State<SgaLocationList> {
           icon: Icon(Icons.add_to_photos_rounded,
               color: Theme.of(context).colorScheme.onPrimary),
           onPressed: () {
-            setState(() {
-              reloder = !reloder;
-            });
+            RoutesV2().sgaSendSeveralArticles(context: context);
           },
         )
       ],
