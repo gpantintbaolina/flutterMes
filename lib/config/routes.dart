@@ -28,6 +28,8 @@ import 'package:flutter_application_1/pages/gmao_specials_orders_create.dart';
 import 'package:flutter_application_1/pages/gmao_specials_orders_list.dart';
 import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/pages/intro_app.dart';
+import 'package:flutter_application_1/pages/sga_albaran_form.dart';
+import 'package:flutter_application_1/pages/sga_albaran_list.dart';
 import 'package:flutter_application_1/pages/sga_cross_docking_all.dart';
 import 'package:flutter_application_1/pages/sga_etiquet_list.dart';
 import 'package:flutter_application_1/pages/sga_location_crossdoking_form.dart';
@@ -282,6 +284,22 @@ class RoutesV2 {
   sgaSendSeveralArticles({required BuildContext context}) async {
     return await Navigator.push(context,
         CupertinoPageRoute(builder: (context) => SgaCrossDockingAll()));
+  }
+
+  sgaAlbaranesList({required BuildContext context}) {
+    Navigator.push(context,
+        CupertinoPageRoute(builder: (context) => const SgaAlbaranList()));
+  }
+
+  sgaAlbaranesForm(
+      {required BuildContext context,
+      required int idAlbaran,
+      required List articles}) async {
+    return await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) =>
+                SgaAlbaranForm(idAlbaran: idAlbaran, products: articles)));
   }
 }
 

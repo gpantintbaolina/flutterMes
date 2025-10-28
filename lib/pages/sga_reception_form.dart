@@ -34,7 +34,8 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
   bool? _packagingDamaged;
   bool _discrepanciaPrecio = false;
 
-  int _validatedCount = 0;
+  int _validatedCount =
+      0; // legacy aggregate, now computed from _validatedCountsById
   final TextEditingController _productController = TextEditingController();
   final TextEditingController _labelNameController = TextEditingController();
   final TextEditingController _providerController = TextEditingController();
@@ -58,7 +59,9 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
       'subtotal': 200.0,
     }
   ];
-  Map<String, dynamic>? _selectedProducto;
+  Map<String, dynamic>? _selectedProducto; // legacy single selection
+  final List<Map<String, dynamic>> _selectedProductos = [];
+  final Map<String, int> _validatedCountsById = {};
   void _onStepContinue() {
     if (_currentStep == 0 &&
         _packagingDamaged == true &&
@@ -93,8 +96,28 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
           _discrepanciaPrecio = response['price_discrepancy'] == 1;
           _validatedCount = response['validated_count'] ?? 0;
           _labelsToPrint = response['labels_to_print'] ?? 0;
-          _selectedProducto =
-              jsonDecode(response['delivery_note']?['meta'] ?? '{}');
+          final metaRaw = response['delivery_note']?['meta'];
+          try {
+            final decoded = jsonDecode(metaRaw ?? '{}');
+            _selectedProductos.clear();
+            if (decoded is List) {
+              _selectedProductos
+                  .addAll(List<Map<String, dynamic>>.from(decoded));
+            } else if (decoded is Map) {
+              _selectedProductos.add(Map<String, dynamic>.from(decoded));
+            }
+          } catch (_) {
+            _selectedProductos.clear();
+          }
+          // Initialize per-product validated counts to the maximum by default
+          _validatedCountsById.clear();
+          for (final p in _selectedProductos) {
+            final String id = p['productoId'].toString();
+            final int max = (p['cantidad'] is int)
+                ? p['cantidad'] as int
+                : int.tryParse('${p['cantidad']}') ?? 0;
+            _validatedCountsById[id] = max > 0 ? max : 1;
+          }
           _labelNameController.text = response['label_name'] ?? '';
           _providerController.text = response['provider'] ?? '';
         });
@@ -118,14 +141,18 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
       }
     }
     if (_currentStep == 1) {
-      if (_excesoAlbaran || _discrepanciaPrecio || _selectedProducto == null) {
+      if (_excesoAlbaran || _discrepanciaPrecio || _selectedProductos.isEmpty) {
         return false;
       }
     }
     if (_currentStep == 2) {
-      if (_validatedCount == 0) {
-        return false;
-      }
+      // Ningún contador por producto puede ser 0
+      final bool anyZero = _selectedProductos.any((p) {
+        final String id = p['productoId'].toString();
+        final int cur = _validatedCountsById[id] ?? 0;
+        return cur < 1;
+      });
+      if (anyZero) return false;
       if (_labelsToPrint > 0) {
         if (_labelNameController.text.trim().isEmpty ||
             _providerController.text.trim().isEmpty) {
@@ -170,11 +197,14 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
         'packaging_damaged': _packagingDamaged == true ? 1 : 0,
         'excess_delivery_note': _excesoAlbaran ? 1 : 0,
         'price_discrepancy': _discrepanciaPrecio ? 1 : 0,
-        'validated_count': _validatedCount,
-        'meta': jsonEncode(_selectedProducto),
+        'validated_count':
+            _validatedCountsById.values.fold<int>(0, (a, b) => a + b),
+        'meta': jsonEncode(_selectedProductos),
         'labels_to_print': _labelsToPrint,
-        'saved': _validatedCount,
-        'article_short_desc': _selectedProducto!['descripcion'],
+        'saved': _validatedCountsById.values.fold<int>(0, (a, b) => a + b),
+        'article_short_desc': _selectedProductos.isNotEmpty
+            ? _selectedProductos.first['descripcion']
+            : '',
         'provider': _providerController.text.trim(),
         'label_name': _truncateName(_labelNameController.text),
         'file': filex,
@@ -496,7 +526,22 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
                             },
                             onSelected: (opt) {
                               setState(() {
-                                _selectedProducto = opt;
+                                final String id = opt['productoId'].toString();
+                                final already = _selectedProductos.any(
+                                    (p) => p['productoId'].toString() == id);
+                                if (!already) {
+                                  _selectedProductos
+                                      .add(Map<String, dynamic>.from(opt));
+                                  final int max = (opt['cantidad'] is int)
+                                      ? opt['cantidad'] as int
+                                      : int.tryParse('${opt['cantidad']}') ?? 0;
+                                  _validatedCountsById[id] =
+                                      _validatedCountsById[id] ??
+                                          (max > 0 ? max : 1);
+                                }
+                                setState(() {
+                                  _productController.clear();
+                                });
                               });
                             },
                             optionsViewBuilder: (context, onSelected, options) {
@@ -528,34 +573,34 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
                             },
                           ),
                           const SizedBox(height: 12),
-                          if (_selectedProducto != null)
-                            Card(
-                              margin: const EdgeInsets.only(top: 4),
-                              child: Padding(
-                                padding: const EdgeInsets.all(12.0),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Producto seleccionado:',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                        'ID: ${_selectedProducto!['productoId']}'),
-                                    Text(
-                                        'Descripción: ${_selectedProducto!['descripcion']}'),
-                                    Text(
-                                        'Cantidad: ${_selectedProducto!['cantidad']} ${_selectedProducto!['unidadMedida']}'),
-                                    Text(
-                                        'Precio Unit.: USD ${_selectedProducto!['precioUnitario']}'),
-                                    Text(
-                                        'Subtotal: USD ${_selectedProducto!['subtotal']}'),
-                                  ],
-                                ),
-                              ),
+                          if (_selectedProductos.isNotEmpty)
+                            Column(
+                              children: _selectedProductos.map((p) {
+                                return Card(
+                                  margin: const EdgeInsets.only(top: 4),
+                                  child: ListTile(
+                                    title: Text(
+                                        '${p['productoId']} - ${p['descripcion']}'),
+                                    subtitle: Text(
+                                        'Cant: ${p['cantidad']} ${p['unidadMedida']}  |  USD ${p['precioUnitario']}'),
+                                    trailing: IconButton(
+                                      tooltip: 'Quitar',
+                                      icon: const Icon(Icons.close),
+                                      onPressed: () {
+                                        setState(() {
+                                          final String id =
+                                              p['productoId'].toString();
+                                          _selectedProductos.removeWhere((e) =>
+                                              e['productoId'].toString() == id);
+                                          _validatedCountsById.remove(id);
+                                        });
+                                      },
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
                             ),
-                          if (_selectedProducto != null) ...[
+                          if (_selectedProductos.isNotEmpty) ...[
                             const SizedBox(height: 12),
                             CheckboxListTile(
                               contentPadding: EdgeInsets.zero,
@@ -610,44 +655,80 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
                             const Text(
                                 'Indique la cantidad de artículos validados'),
                             const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                IconButton(
-                                  icon: const Icon(Icons.remove_circle_outline),
-                                  onPressed: () {
-                                    setState(() {
-                                      if (_validatedCount > 0)
-                                        _validatedCount--;
-                                    });
-                                  },
-                                  tooltip: 'Disminuir',
-                                ),
-                                Text('$_validatedCount',
-                                    style:
-                                        Theme.of(context).textTheme.titleLarge),
-                                IconButton(
-                                  icon: const Icon(Icons.add_circle_outline),
-                                  onPressed: () {
-                                    setState(() {
-                                      final int max =
-                                          (_selectedProducto != null &&
-                                                  _selectedProducto!['cantidad']
-                                                      is int)
-                                              ? _selectedProducto!['cantidad']
-                                                  as int
-                                              : 999999;
-                                      if (_validatedCount < max)
-                                        _validatedCount++;
-                                    });
-                                  },
-                                  tooltip: 'Aumentar',
-                                ),
-                                const SizedBox(width: 12),
-                                if (_selectedProducto != null)
-                                  Text(
-                                      'Máx: ${_selectedProducto!['cantidad']}'),
-                              ],
-                            ),
+                            if (_selectedProductos.isEmpty)
+                              const Text('No hay productos seleccionados'),
+                            if (_selectedProductos.isNotEmpty)
+                              Column(
+                                children: _selectedProductos.map((p) {
+                                  final String id = p['productoId'].toString();
+                                  final int max = (p['cantidad'] is int)
+                                      ? p['cantidad'] as int
+                                      : int.tryParse('${p['cantidad']}') ?? 0;
+                                  final int current =
+                                      _validatedCountsById[id] ?? max;
+                                  return ListTile(
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    title: Text(
+                                        '${p['productoId']} - ${p['descripcion']}'),
+                                    subtitle: Text('Máx: $max'),
+                                    trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          icon: const Icon(
+                                              Icons.remove_circle_outline),
+                                          onPressed: () {
+                                            setState(() {
+                                              final int cur =
+                                                  _validatedCountsById[id] ?? 1;
+                                              if (cur > 1)
+                                                _validatedCountsById[id] =
+                                                    cur - 1;
+                                            });
+                                          },
+                                          tooltip: 'Disminuir',
+                                        ),
+                                        SizedBox(
+                                          width: 64,
+                                          child: TextFormField(
+                                            initialValue: '$current',
+                                            keyboardType: TextInputType.number,
+                                            textAlign: TextAlign.center,
+                                            onChanged: (v) {
+                                              final int? val = int.tryParse(v);
+                                              setState(() {
+                                                final int clamped =
+                                                    (val == null || val < 1)
+                                                        ? 1
+                                                        : (val > max
+                                                            ? max
+                                                            : val);
+                                                _validatedCountsById[id] =
+                                                    clamped;
+                                              });
+                                            },
+                                          ),
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(
+                                              Icons.add_circle_outline),
+                                          onPressed: () {
+                                            setState(() {
+                                              final int cur =
+                                                  _validatedCountsById[id] ?? 0;
+                                              if (cur < max)
+                                                _validatedCountsById[id] =
+                                                    cur + 1;
+                                            });
+                                          },
+                                          tooltip: 'Aumentar',
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
                           ],
                         ),
                       ),

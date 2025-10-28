@@ -365,8 +365,11 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
         // loader: false,
         loader: widget.loader ?? true,
       );
-      final List listRaw =
-          widget.listAll == null ? response['data']['data'] : response['data'];
+      final List listRaw = widget.listAll == null
+          ? (response['data'] is Map
+              ? response['data']['data']
+              : response['data'])
+          : response['data'];
       formatingData(
           listRaw: listRaw,
           scrolling: scrolling,

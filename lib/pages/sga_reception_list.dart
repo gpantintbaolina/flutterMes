@@ -18,7 +18,7 @@ class _SgaReceptionListState extends State<SgaReceptionList> {
   @override
   Widget build(BuildContext context) {
     return MesDataTablePage(
-      codeTitle: 'Recepciones SGA',
+      codeTitle: 'Albaranes SGA',
       urlGet: 'api/v1/sga/receptionsv2',
       reload: reloder,
       longstring: 50,
