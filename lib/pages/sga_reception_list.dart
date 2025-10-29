@@ -1,10 +1,9 @@
-import 'dart:convert';
-
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_application_1/components/button_icon_component.dart';
 import 'package:flutter_application_1/config/routes.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
+import 'package:flutter_application_1/services/httpClient.dart';
 
 class SgaReceptionList extends StatefulWidget {
   const SgaReceptionList({super.key});
@@ -15,55 +14,60 @@ class SgaReceptionList extends StatefulWidget {
 
 class _SgaReceptionListState extends State<SgaReceptionList> {
   bool reloder = false;
-  @override
+
+  handleRegister(idAlbaran) async {
+    try {
+      final Map<String, dynamic> res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: 'api/v1/sga/receptionsv2/$idAlbaran',
+      );
+      final response = res['data'];
+
+      print(response);
+      if (mounted) {
+        await RoutesV2().sgaAlbaranesForm(
+            context: context,
+            idAlbaran: idAlbaran,
+            articles: response['products'],
+            details: response,
+            idForm: response['id']);
+      }
+      setState(() {
+        reloder = !reloder;
+      });
+    } on DioException catch (e) {
+      if (mounted) {
+        snackBarFinalErrorFull(
+            context: context, e: 'Error al obtener los datos: ${e.message}');
+      }
+    }
+  }
+
   Widget build(BuildContext context) {
     return MesDataTablePage(
-      codeTitle: 'Albaranes SGA',
+      codeTitle: 'Recepciones SGA',
       urlGet: 'api/v1/sga/receptionsv2',
       reload: reloder,
       longstring: 50,
-      widgetsAppbar: [
-        ButtonIconComponent(
-            color: Theme.of(context).colorScheme.onSecondary,
-            icon: Icons.add,
-            onPressed: () async {
-              await RoutesV2().sgaReceptions(
-                context: context,
-              );
-              setState(() {
-                reloder = !reloder;
-              });
-            })
-      ],
+      widgetsAppbar: [],
       onClick: (element) async {
-        if (element['Estado'] == 'Pendiente') {
-          await RoutesV2().sgaReceptions(
-            context: context,
-            idForm: element['gp_id'],
-          );
-          setState(() {
-            reloder = !reloder;
-          });
-        } else {
-          snackBarFinalErrorFull(
-              context: context, e: 'La recepción ya está completada');
-          return;
-        }
+        handleRegister(element['Albaran']);
+        // await RoutesV2().sgaReceptions(
+        //   context: context,
+        //   idForm: element['Albaran'],
+        // );
       },
       format: (element) {
-        final nameJSon = jsonDecode(element?['delivery_note']?['meta']);
         return {
           'gp_id': element?['id'] ?? '',
-          'Articulo': nameJSon?['descripcion'] ?? '',
+          'Albaran': element['id_albaran'],
           'Estado': 'Pendiente',
           'Usuario que validó': element?['user']?['fullName'] ?? '',
           'Fecha de recepción': element?['date'] ?? '',
-          'Daños de empaque': element?['packaging_damage'] == 1 ? 'Si' : 'No ',
-          'Cantidad de etiquetas': element?['labels_to_print'] ?? '',
-          'Articulos validados': element?['validated_count'] ?? '',
-          'Discrepancia de precio':
-              element?['price_discrepancy'] == 1 ? 'Si' : 'No',
-          'Exceso de albarán':
+          'Daños de empaque': element?['image_report'] == "[]" ? 'No' : 'Sí',
+          'Contenido del albaran validado':
+              element?['check_albaran'] == 1 ? 'Si' : 'No',
+          'Precio del albarán validado':
               element?['excess_delivery_note'] == 1 ? 'Si' : 'No',
         };
       },

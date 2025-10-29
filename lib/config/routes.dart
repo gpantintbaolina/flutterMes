@@ -293,13 +293,18 @@ class RoutesV2 {
 
   sgaAlbaranesForm(
       {required BuildContext context,
-      required int idAlbaran,
+      int? idForm,
+      Map<String, dynamic>? details = const {},
+      required String idAlbaran,
       required List articles}) async {
     return await Navigator.push(
         context,
         CupertinoPageRoute(
-            builder: (context) =>
-                SgaAlbaranForm(idAlbaran: idAlbaran, products: articles)));
+            builder: (context) => SgaAlbaranForm(
+                idAlbaran: idAlbaran,
+                products: articles,
+                idForm: idForm,
+                details: details)));
   }
 }
 

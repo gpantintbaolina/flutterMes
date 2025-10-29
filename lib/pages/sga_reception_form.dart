@@ -59,7 +59,6 @@ class _SgaReceptionFormState extends State<SgaReceptionForm> {
       'subtotal': 200.0,
     }
   ];
-  Map<String, dynamic>? _selectedProducto; // legacy single selection
   final List<Map<String, dynamic>> _selectedProductos = [];
   final Map<String, int> _validatedCountsById = {};
   void _onStepContinue() {
