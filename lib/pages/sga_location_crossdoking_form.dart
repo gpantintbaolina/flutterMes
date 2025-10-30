@@ -34,13 +34,16 @@ class _SgaLocationCrossDockingFormState
 
   // List articles desde API
   List<dynamic> _apiOptionsArticles = [];
+  List<dynamic> _apiArticleFromAlbaranAll = [];
   List<dynamic> _apiArticleFromAlbaran = [];
-  dynamic _selectedOptionArticles;
 
   // Selecciones de artículos (ids)
   Set<dynamic> _selectedArticleIds = <dynamic>{};
   bool _showAllArticles = false;
   static const int _maxArticleChipsCollapsed = 10;
+
+  // Controles de cantidad por artículo
+  final Map<dynamic, TextEditingController> _articleQtyCtrls = {};
 
   // Campos de formulario
   final TextEditingController _qtyController = TextEditingController();
@@ -70,6 +73,10 @@ class _SgaLocationCrossDockingFormState
     _plateController.dispose();
     _dateTimeController.dispose();
     _searchAlbaranController.dispose();
+    for (final c in _articleQtyCtrls.values) {
+      c.dispose();
+    }
+    _articleQtyCtrls.clear();
     super.dispose();
   }
 
@@ -106,12 +113,16 @@ class _SgaLocationCrossDockingFormState
         urlPath:
             'api/v1/sga/locationsv2/albaran/${query.trim()}', // ajustar si aplica
       );
+      res['data'].forEach((el) {
+        el['article']['id_reception'] = el['id'];
+      });
       final data = res['data'] is List
           ? res['data'].map((el) => el['article']).toList()
           : [];
       final dataAlbaran = res['data'] is List ? res['data'] : [];
       setState(() {
-        _apiArticleFromAlbaran = dataAlbaran;
+        _apiArticleFromAlbaranAll = dataAlbaran;
+        _apiArticleFromAlbaran = [];
         _apiOptionsArticles = data;
         _selectedArticleIds.clear();
         _showAllArticles = false;
@@ -135,7 +146,6 @@ class _SgaLocationCrossDockingFormState
   }
 
   void _handleAlbaranSearch(String query) {
-    debugPrint('Buscar por albaran: ' + query);
     _fetchOptionsArticles(query);
     // Llama aquí a la función deseada usando "query"
   }
@@ -151,16 +161,6 @@ class _SgaLocationCrossDockingFormState
       }
       return DropdownMenuItem(value: o, child: Text(o.toString()));
     }).toList();
-  }
-
-  String? _qtyValidator(String? v) {
-    if (v == null || v.trim().isEmpty) return 'Requerido';
-    final n = int.tryParse(v.trim());
-    if (n == null) return 'Número inválido';
-    if (n < 1) return 'La cantidad mínima es 1';
-    final max = widget.amountArticles;
-    if (n > max) return 'La cantidad máxima es $max';
-    return null;
   }
 
   String? _plateValidator(String? v) {
@@ -192,37 +192,48 @@ class _SgaLocationCrossDockingFormState
 
   bool get _canSubmit {
     return _selectedOption != null &&
-        _qtyValidator(_qtyController.text) == null &&
-        _plateValidator(_plateController.text) == null;
+        _plateValidator(_plateController.text) == null &&
+        _apiArticleFromAlbaran.isNotEmpty;
   }
 
   handleSubmit() async {
     // Lógica para enviar el formulario
-    try {
-      await GetHttpClientCustom().postDio(
-        context: context,
-        urlPath: 'api/v1/sga/locationsv2', // ajustar si aplica
-        jsonData: FormData.fromMap({
-          // 'id_article': widget.,
-          'warehouse_id': _selectedOption,
-          'quantity': int.parse(_qtyController.text.trim()),
-          // 'article_location': _descController.text.trim(),
-          // 'internal_location': _selectedInternalOption,
-        }),
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalSuccessful('Formulario enviado correctamente'),
-        );
-        Navigator.of(context).pop(); // Volver a la pantalla anterior
-      }
-    } on DioException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalError(errorMessage(e)),
-        );
-      }
-    }
+
+    final FormData form = FormData.fromMap({
+      'warehouse_id': _selectedOption,
+      'vehicle_plate': _plateController.text.trim(),
+      'datetime': _dateTimeController.text.trim(),
+      'articles': _apiArticleFromAlbaran
+          .map((e) => {
+                'id': ((e as Map)['article'] as Map?)?['id'],
+                'saved': (e as Map)['saved'],
+                'quantity': (e as Map)['quantity'] ?? 0,
+                'reception_id': (e as Map)['id'],
+              })
+          .toList(),
+      'state': 'En proceso',
+      'group_uuid': DateTime.now().millisecondsSinceEpoch.toString(),
+    });
+    print(form);
+    // try {
+    //   await GetHttpClientCustom().postDio(
+    //     context: context,
+    //     urlPath: 'api/v1/sga/articles/transfers/create', // ajustar si aplica
+    //     jsonData: form,
+    //   );
+    //   if (mounted) {
+    //     ScaffoldMessenger.of(context).showSnackBar(
+    //       snackBarFinalSuccessful('Formulario enviado correctamente'),
+    //     );
+    //     Navigator.of(context).pop(); // Volver a la pantalla anterior
+    //   }
+    // } on DioException catch (e) {
+    //   if (mounted) {
+    //     ScaffoldMessenger.of(context).showSnackBar(
+    //       snackBarFinalError(errorMessage(e)),
+    //     );
+    //   }
+    // }
   }
 
   @override
@@ -247,11 +258,16 @@ class _SgaLocationCrossDockingFormState
                   setState(() {
                     if (allSelected) {
                       _selectedArticleIds.clear();
+                      _apiArticleFromAlbaran = [];
                     } else {
                       _selectedArticleIds = _apiOptionsArticles
                           .map((e) => (e as Map)['id'])
                           .where((id) => id != null)
                           .toSet();
+                      _apiArticleFromAlbaran = _apiArticleFromAlbaranAll
+                          .where((e) => _selectedArticleIds
+                              .contains(((e as Map)['article'] as Map?)?['id']))
+                          .toList();
                     }
                   });
                 },
@@ -293,6 +309,10 @@ class _SgaLocationCrossDockingFormState
                     } else {
                       _selectedArticleIds.add(id);
                     }
+                    _apiArticleFromAlbaran = _apiArticleFromAlbaranAll
+                        .where((e) => _selectedArticleIds
+                            .contains(((e as Map)['article'] as Map?)?['id']))
+                        .toList();
                   });
                 },
                 selectedColor:
@@ -301,6 +321,85 @@ class _SgaLocationCrossDockingFormState
               );
             }).toList(),
           ),
+          const SizedBox(height: 12),
+          Builder(builder: (context) {
+            final selected = _apiArticleFromAlbaran;
+            if (selected.isEmpty) return const SizedBox.shrink();
+            return Column(
+              children: selected.map<Widget>((e) {
+                final m = e as Map;
+                final art = (m['article'] as Map?) ?? {};
+                final name = (art['short_desc'] ?? '').toString();
+                final saved = m['saved'] ?? 0;
+                final ctrl = _articleQtyCtrls[art['id']] ??
+                    TextEditingController(
+                        text: (m['quantity'] != null &&
+                                (m['quantity'] is num) &&
+                                (m['quantity'] as num) > 0)
+                            ? (m['quantity']).toString()
+                            : '');
+                _articleQtyCtrls[art['id']] = ctrl;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4.0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(name, overflow: TextOverflow.ellipsis),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 100,
+                            child: TextFieldComponent(
+                              label: 'Cantidad',
+                              controller: ctrl,
+                              keyboardType: TextInputType.number,
+                              formattings: [
+                                FilteringTextInputFormatter.digitsOnly
+                              ],
+                              onChanged: (val) {
+                                int q = int.tryParse(val) ?? 0;
+                                if (q > saved) {
+                                  q = saved;
+                                  WidgetsBinding.instance
+                                      .addPostFrameCallback((_) {
+                                    ctrl.text = q.toString();
+                                    ctrl.selection = TextSelection.fromPosition(
+                                      TextPosition(offset: ctrl.text.length),
+                                    );
+                                  });
+                                }
+                                setState(() {
+                                  m['quantity'] = q;
+                                });
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          TextButton(
+                            onPressed: () {
+                              final q = saved is int
+                                  ? saved
+                                  : int.tryParse(saved.toString()) ?? 0;
+                              ctrl.text = q.toString();
+                              ctrl.selection = TextSelection.fromPosition(
+                                TextPosition(offset: ctrl.text.length),
+                              );
+                              setState(() {
+                                m['quantity'] = q;
+                              });
+                            },
+                            child: const Text('Max'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            );
+          }),
           const SizedBox(height: 12),
         ],
         // Selector cargado desde API
@@ -317,35 +416,12 @@ class _SgaLocationCrossDockingFormState
                 validator: (v) => v == null ? 'Requerido' : null,
               ),
         const SizedBox(height: 12),
-        // Campo numérico cantidad
-        TextFieldComponent(
-          label:
-              'Cantidad de artículos: (${widget.amountArticles} disponibles)',
-          controller: _qtyController,
-          keyboardType: TextInputType.number,
-          formattings: [FilteringTextInputFormatter.digitsOnly],
-          validator: _qtyValidator,
-          onChanged: (_) => setState(() {}),
-        ),
-        if (_qtyValidator(_qtyController.text) != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                _qtyValidator(_qtyController.text)!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-          ),
-        const SizedBox(height: 12),
         // Matrícula del vehículo (requerido)
         Row(children: [
           Expanded(
             child: TextFieldComponent(
               label: 'Matrícula del vehículo',
               controller: _plateController,
-              validator: _plateValidator,
               onChanged: (_) => setState(() {}),
             ),
           ),
@@ -407,14 +483,7 @@ class _SgaLocationCrossDockingFormState
       codeTitle: 'Ubicaciones SGA',
       listWidgetBaseAppBar: [
         IconButton(
-          onPressed: _canSubmit
-              ? () {
-                  if (_formKey.currentState?.validate() != true) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    snackBarFinalSuccessful('Formulario válido'),
-                  );
-                }
-              : null,
+          onPressed: _canSubmit ? handleSubmit : null,
           icon: Icon(Icons.save,
               color: Theme.of(context).colorScheme.onSecondary),
           tooltip: 'Guardar',
