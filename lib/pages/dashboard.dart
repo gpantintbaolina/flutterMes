@@ -19,7 +19,6 @@ import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:in_app_update/in_app_update.dart';
 import 'package:provider/provider.dart';
-import 'package:store_redirect/store_redirect.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 
 Future<void> handleBackgroundMessage(RemoteMessage message) async {
