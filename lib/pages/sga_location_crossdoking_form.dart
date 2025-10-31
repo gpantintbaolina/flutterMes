@@ -11,10 +11,9 @@ import 'package:flutter_application_1/services/httpClient.dart';
 
 class SgaLocationCrossDockingForm extends StatefulWidget {
   final int? idForm;
-  final int amountArticles;
+
   const SgaLocationCrossDockingForm({
     super.key,
-    required this.amountArticles,
     this.idForm,
   });
 
@@ -59,9 +58,6 @@ class _SgaLocationCrossDockingFormState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      setState(() {
-        _qtyController.text = widget.amountArticles.toString();
-      });
       _fetchOptions();
     });
   }
@@ -117,14 +113,20 @@ class _SgaLocationCrossDockingFormState
         el['article']['id_reception'] = el['id'];
       });
       final data = res['data'] is List
-          ? res['data'].map((el) => el['article']).toList()
+          ? (res['data'] as List).map((el) {
+              final art = (el as Map)['article'] as Map?;
+              return {
+                'id': art?['id'],
+                'short_desc': art?['short_desc'],
+                'id_albaran': (el as Map)['id_albaran'],
+                'saved': (el as Map)['saved'],
+              };
+            }).toList()
           : [];
       final dataAlbaran = res['data'] is List ? res['data'] : [];
       setState(() {
         _apiArticleFromAlbaranAll = dataAlbaran;
-        _apiArticleFromAlbaran = [];
         _apiOptionsArticles = data;
-        _selectedArticleIds.clear();
         _showAllArticles = false;
       });
     } on DioException catch (e) {
@@ -200,7 +202,7 @@ class _SgaLocationCrossDockingFormState
     // Lógica para enviar el formulario
 
     final FormData form = FormData.fromMap({
-      'warehouse_id': _selectedOption,
+      'id_warehouse_to': _selectedOption,
       'vehicle_plate': _plateController.text.trim(),
       'datetime': _dateTimeController.text.trim(),
       'articles': _apiArticleFromAlbaran
@@ -214,26 +216,25 @@ class _SgaLocationCrossDockingFormState
       'state': 'En proceso',
       'group_uuid': DateTime.now().millisecondsSinceEpoch.toString(),
     });
-    print(form);
-    // try {
-    //   await GetHttpClientCustom().postDio(
-    //     context: context,
-    //     urlPath: 'api/v1/sga/articles/transfers/create', // ajustar si aplica
-    //     jsonData: form,
-    //   );
-    //   if (mounted) {
-    //     ScaffoldMessenger.of(context).showSnackBar(
-    //       snackBarFinalSuccessful('Formulario enviado correctamente'),
-    //     );
-    //     Navigator.of(context).pop(); // Volver a la pantalla anterior
-    //   }
-    // } on DioException catch (e) {
-    //   if (mounted) {
-    //     ScaffoldMessenger.of(context).showSnackBar(
-    //       snackBarFinalError(errorMessage(e)),
-    //     );
-    //   }
-    // }
+    try {
+      await GetHttpClientCustom().postDio(
+        context: context,
+        urlPath: 'api/v1/sga/articles/transfers/create', // ajustar si aplica
+        jsonData: form,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalSuccessful('Formulario enviado correctamente'),
+        );
+        Navigator.of(context).pop(); // Volver a la pantalla anterior
+      }
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalError(errorMessage(e)),
+        );
+      }
+    }
   }
 
   @override
@@ -253,28 +254,55 @@ class _SgaLocationCrossDockingFormState
             children: [
               TextButton(
                 onPressed: () {
-                  final allSelected =
-                      _selectedArticleIds.length == _apiOptionsArticles.length;
+                  final keysCurrent = _apiOptionsArticles
+                      .map((e) =>
+                          '${(e as Map)['id_albaran']}-${(e as Map)['id']}')
+                      .toSet();
+                  final allSelected = keysCurrent.isNotEmpty &&
+                      keysCurrent.every((k) => _selectedArticleIds.contains(k));
                   setState(() {
                     if (allSelected) {
-                      _selectedArticleIds.clear();
-                      _apiArticleFromAlbaran = [];
+                      for (final k in keysCurrent) {
+                        _selectedArticleIds.remove(k);
+                        _articleQtyCtrls.remove(k)?.dispose();
+                      }
+                      _apiArticleFromAlbaran.removeWhere((el) {
+                        final m = el as Map;
+                        final art = (m['article'] as Map?) ?? {};
+                        final key = '${m['id_albaran']}-${art['id']}';
+                        return keysCurrent.contains(key);
+                      });
                     } else {
-                      _selectedArticleIds = _apiOptionsArticles
-                          .map((e) => (e as Map)['id'])
-                          .where((id) => id != null)
-                          .toSet();
-                      _apiArticleFromAlbaran = _apiArticleFromAlbaranAll
-                          .where((e) => _selectedArticleIds
-                              .contains(((e as Map)['article'] as Map?)?['id']))
-                          .toList();
+                      for (final el in _apiArticleFromAlbaranAll) {
+                        final m = el as Map;
+                        final art = (m['article'] as Map?) ?? {};
+                        final key = '${m['id_albaran']}-${art['id']}';
+                        if (!keysCurrent.contains(key)) continue;
+                        if (_selectedArticleIds.contains(key)) continue;
+                        _selectedArticleIds.add(key);
+                        final saved = m['saved'] ?? 0;
+                        final q = saved is int
+                            ? saved
+                            : int.tryParse(saved.toString()) ?? 0;
+                        m['quantity'] = q;
+                        _apiArticleFromAlbaran.add(m);
+                        _articleQtyCtrls[key] =
+                            TextEditingController(text: q.toString());
+                      }
                     }
                   });
                 },
-                child: Text(
-                    _selectedArticleIds.length == _apiOptionsArticles.length
-                        ? 'Deseleccionar todo'
-                        : 'Seleccionar todo'),
+                child: Text((() {
+                  final keysCurrent = _apiOptionsArticles
+                      .map((e) =>
+                          '${(e as Map)['id_albaran']}-${(e as Map)['id']}')
+                      .toSet();
+                  final allSelected = keysCurrent.isNotEmpty &&
+                      keysCurrent.every((k) => _selectedArticleIds.contains(k));
+                  return allSelected
+                      ? 'Deseleccionar todo'
+                      : 'Seleccionar todo';
+                })()),
               ),
               const SizedBox(width: 8),
               if (_apiOptionsArticles.length > _maxArticleChipsCollapsed)
@@ -294,25 +322,56 @@ class _SgaLocationCrossDockingFormState
                     : _apiOptionsArticles.take(_maxArticleChipsCollapsed))
                 .map<Widget>((item) {
               final map = item as Map;
+              final alb = map['id_albaran'];
               final id = map['id'];
-              final label =
-                  (map['short_desc'] ?? map['name'] ?? map['label'] ?? '')
-                      .toString();
-              final selected = _selectedArticleIds.contains(id);
+              final key = '$alb-$id';
+              final selected = _selectedArticleIds.contains(key);
               return FilterChip(
-                label: Text(label, overflow: TextOverflow.ellipsis),
+                label: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      (map['short_desc'] ?? map['name'] ?? map['label'] ?? '')
+                          .toString(),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      (alb?.toString() ?? ''),
+                      style: const TextStyle(
+                          fontSize: 12, fontStyle: FontStyle.italic),
+                    ),
+                  ],
+                ),
                 selected: selected,
                 onSelected: (_) {
                   setState(() {
                     if (selected) {
-                      _selectedArticleIds.remove(id);
+                      _selectedArticleIds.remove(key);
+                      _articleQtyCtrls.remove(key)?.dispose();
+                      _apiArticleFromAlbaran.removeWhere((el) {
+                        final m = el as Map;
+                        final art = (m['article'] as Map?) ?? {};
+                        return key == '${m['id_albaran']}-${art['id']}';
+                      });
                     } else {
-                      _selectedArticleIds.add(id);
+                      final match = _apiArticleFromAlbaranAll.firstWhere(
+                          (el) =>
+                              '${(el as Map)['id_albaran']}-${((el as Map)['article'] as Map?)?['id']}' ==
+                              key,
+                          orElse: () => {});
+                      if (match is Map && match.isNotEmpty) {
+                        _selectedArticleIds.add(key);
+                        final saved = match['saved'] ?? 0;
+                        final q = saved is int
+                            ? saved
+                            : int.tryParse(saved.toString()) ?? 0;
+                        match['quantity'] = q;
+                        _apiArticleFromAlbaran.add(match);
+                        _articleQtyCtrls[key] =
+                            TextEditingController(text: q.toString());
+                      }
                     }
-                    _apiArticleFromAlbaran = _apiArticleFromAlbaranAll
-                        .where((e) => _selectedArticleIds
-                            .contains(((e as Map)['article'] as Map?)?['id']))
-                        .toList();
                   });
                 },
                 selectedColor:
@@ -331,20 +390,34 @@ class _SgaLocationCrossDockingFormState
                 final art = (m['article'] as Map?) ?? {};
                 final name = (art['short_desc'] ?? '').toString();
                 final saved = m['saved'] ?? 0;
-                final ctrl = _articleQtyCtrls[art['id']] ??
-                    TextEditingController(
-                        text: (m['quantity'] != null &&
-                                (m['quantity'] is num) &&
-                                (m['quantity'] as num) > 0)
-                            ? (m['quantity']).toString()
-                            : '');
-                _articleQtyCtrls[art['id']] = ctrl;
+                final k = '${m['id_albaran']}-${art['id']}';
+                final initQty =
+                    (m['quantity'] is num && (m['quantity'] as num) > 0)
+                        ? m['quantity']
+                        : saved;
+                if (m['quantity'] == null ||
+                    (m['quantity'] is num && (m['quantity'] as num) <= 0)) {
+                  m['quantity'] = initQty;
+                }
+                final ctrl = _articleQtyCtrls[k] ??
+                    TextEditingController(text: initQty.toString());
+                _articleQtyCtrls[k] = ctrl;
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4.0),
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(name, overflow: TextOverflow.ellipsis),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(name, overflow: TextOverflow.ellipsis),
+                            Text(
+                              (m['id_albaran']?.toString() ?? ''),
+                              style: const TextStyle(
+                                  fontSize: 12, fontStyle: FontStyle.italic),
+                            ),
+                          ],
+                        ),
                       ),
                       Row(
                         mainAxisSize: MainAxisSize.min,
@@ -360,8 +433,11 @@ class _SgaLocationCrossDockingFormState
                               ],
                               onChanged: (val) {
                                 int q = int.tryParse(val) ?? 0;
-                                if (q > saved) {
-                                  q = saved;
+                                final maxV = saved is int
+                                    ? saved
+                                    : int.tryParse(saved.toString()) ?? 0;
+                                if (q > maxV) {
+                                  q = maxV;
                                   WidgetsBinding.instance
                                       .addPostFrameCallback((_) {
                                     ctrl.text = q.toString();
@@ -409,7 +485,7 @@ class _SgaLocationCrossDockingFormState
                 child: LinearProgressIndicator(),
               )
             : SelectComponent(
-                label: 'Seleccionar opción',
+                label: 'Seleccionar el almacén de destino',
                 items: _buildItems(_apiOptions),
                 value: _selectedOption,
                 onChanged: (v) => setState(() => _selectedOption = v),

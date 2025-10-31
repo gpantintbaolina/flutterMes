@@ -30,6 +30,7 @@ import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/pages/intro_app.dart';
 import 'package:flutter_application_1/pages/sga_albaran_form.dart';
 import 'package:flutter_application_1/pages/sga_albaran_list.dart';
+import 'package:flutter_application_1/pages/sga_article_transfers_list.dart';
 import 'package:flutter_application_1/pages/sga_cross_docking_all.dart';
 import 'package:flutter_application_1/pages/sga_etiquet_list.dart';
 import 'package:flutter_application_1/pages/sga_location_crossdoking_form.dart';
@@ -37,6 +38,7 @@ import 'package:flutter_application_1/pages/sga_location_form.dart';
 import 'package:flutter_application_1/pages/sga_location_list.dart';
 import 'package:flutter_application_1/pages/sga_reception_form.dart';
 import 'package:flutter_application_1/pages/sga_reception_list.dart';
+import 'package:flutter_application_1/pages/sga_transfer_article_qr.dart';
 import 'package:flutter_application_1/pages/staff_training_approvals.dart';
 import 'package:go_router/go_router.dart';
 
@@ -265,15 +267,16 @@ class RoutesV2 {
                 idArticle: idArticle)));
   }
 
-  sgaLocationsCrossDockingForm(
-      {required BuildContext context,
-      int? idForm,
-      required int amountArticles}) async {
+  sgaLocationsCrossDockingForm({
+    required BuildContext context,
+    int? idForm,
+  }) async {
     return await Navigator.push(
         context,
         CupertinoPageRoute(
             builder: (context) => SgaLocationCrossDockingForm(
-                idForm: idForm, amountArticles: amountArticles)));
+                  idForm: idForm,
+                )));
   }
 
   sgaEtiquetList({required BuildContext context}) {
@@ -305,6 +308,18 @@ class RoutesV2 {
                 products: articles,
                 idForm: idForm,
                 details: details)));
+  }
+
+  sgaArticleTransfersList({required BuildContext context}) {
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => const SgaArticleTransfersList()));
+  }
+
+  sgaTransferArticleQr({required BuildContext context}) async {
+    await Navigator.push(context,
+        CupertinoPageRoute(builder: (context) => const SgaTransferArticleQr()));
   }
 }
 

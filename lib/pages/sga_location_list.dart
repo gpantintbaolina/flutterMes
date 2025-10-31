@@ -12,28 +12,6 @@ class SgaLocationList extends StatefulWidget {
 
 class _SgaLocationListState extends State<SgaLocationList> {
   bool reloder = false;
-  // static const int _maxNameChars = 20;
-
-  // String _buildQrJson({required String name, required String provider}) {
-  //   final data = {
-  //     'nombre': _truncateName(name),
-  //     'proveedor': provider.trim(),
-  //     'fecha': _formatLatinDate(DateTime.now()),
-  //   };
-  //   return jsonEncode(data);
-  // }
-
-  // String _formatLatinDate(DateTime dt) {
-  //   final d = dt.day.toString().padLeft(2, '0');
-  //   final m = dt.month.toString().padLeft(2, '0');
-  //   final y = dt.year.toString();
-  //   return '$d/$m/$y';
-  // }
-
-  // String _truncateName(String value) {
-  //   final v = value.trim();
-  //   return v.length > _maxNameChars ? v.substring(0, _maxNameChars) : v;
-  // }
 
   @override
   Widget build(BuildContext context) {
@@ -42,13 +20,25 @@ class _SgaLocationListState extends State<SgaLocationList> {
       urlGet: 'api/v1/sga/locationsv2',
       reload: reloder,
       longstring: 50,
-      widgetsAppbar: [
-        IconButton(
-          icon: Icon(Icons.add_to_photos_rounded,
-              color: Theme.of(context).colorScheme.onPrimary),
-          onPressed: () {
-            RoutesV2().sgaSendSeveralArticles(context: context);
-          },
+      widgetsAppbar: [],
+      listHeadersWidgets: [
+        Padding(
+          padding: const EdgeInsets.only(top: 8.0),
+          child: SizedBox(
+            width: 150,
+            child: ButtonElevatorComponent(
+                child: 'Cross Docking',
+                colorString: Theme.of(context).colorScheme.primary,
+                colorBg: Theme.of(context).colorScheme.surface,
+                onPressed: () async {
+                  await RoutesV2().sgaLocationsCrossDockingForm(
+                    context: context,
+                  );
+                  setState(() {
+                    reloder = !reloder;
+                  });
+                }),
+          ),
         )
       ],
       onClick: (element) async {},
@@ -77,16 +67,6 @@ class _SgaLocationListState extends State<SgaLocationList> {
                     reloder = !reloder;
                   });
                 }),
-            ButtonElevatorComponent(
-                child: 'Cross Docking',
-                colorString: Theme.of(context).colorScheme.primary,
-                colorBg: Theme.of(context).colorScheme.surface,
-                onPressed: () async {
-                  await RoutesV2().sgaLocationsCrossDockingForm(
-                    context: context,
-                    amountArticles: element['saved'],
-                  );
-                })
           ])
         };
       },
