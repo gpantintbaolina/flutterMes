@@ -113,15 +113,18 @@ class _SgaLocationCrossDockingFormState
         el['article']['id_reception'] = el['id'];
       });
       final data = res['data'] is List
-          ? (res['data'] as List).map((el) {
-              final art = (el as Map)['article'] as Map?;
-              return {
-                'id': art?['id'],
-                'short_desc': art?['short_desc'],
-                'id_albaran': (el as Map)['id_albaran'],
-                'saved': (el as Map)['saved'],
-              };
-            }).toList()
+          ? (res['data'] as List)
+              .map((el) {
+                final art = (el as Map)['article'] as Map?;
+                return {
+                  'id': art?['id'],
+                  'short_desc': art?['short_desc'],
+                  'id_albaran': (el as Map)['id_albaran'],
+                  'saved': (el as Map)['saved'],
+                };
+              })
+              .where((el) => el['saved'] != 0)
+              .toList()
           : [];
       final dataAlbaran = res['data'] is List ? res['data'] : [];
       setState(() {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
+import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/components/text_button_with_icon.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
@@ -41,6 +42,11 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
   int _labelsToPrint = 0;
   final List<Map<String, dynamic>> _selectedProductos = [];
   final Map<String, int> _validatedCountsById = {};
+
+  // Selector de almacén (igual que SgaLocationForm)
+  bool _loadingOptions = false;
+  List<dynamic> _apiOptions = [];
+  dynamic _selectedWarehouse;
   void _onStepContinue() {
     print(_uploadedPhotoPaths.length);
     if (_currentStep == 0 && _packagingDamaged == true) {
@@ -55,6 +61,12 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
       return;
     }
     if (_currentStep == 1) {
+      if (_selectedWarehouse == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Seleccione un almacén')),
+        );
+        return;
+      }
       handleSubmit();
     }
   }
@@ -72,7 +84,10 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
       }
     }
     if (_currentStep == 1) {
-      if (!albaranCheck || !priceCheck || _selectedProductos.isEmpty) {
+      if (!albaranCheck ||
+          !priceCheck ||
+          _selectedProductos.isEmpty ||
+          _selectedWarehouse == null) {
         return false;
       }
     }
@@ -97,6 +112,45 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
 //                     : _onStepContinue
   }
 
+  Future<void> _fetchWarehouseOptions() async {
+    setState(() => _loadingOptions = true);
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: 'api/v1/sga/warehouses/list',
+      );
+      final data = (res is Map && res['data'] is List)
+          ? res['data']
+          : (res is List ? res : []);
+      setState(() => _apiOptions = data);
+    } catch (_) {
+      // Silenciar, se mostrará select vacío
+    } finally {
+      if (mounted) setState(() => _loadingOptions = false);
+    }
+  }
+
+  List<DropdownMenuItem> _buildItems(List opts) {
+    return opts.map((o) {
+      if (o is Map) {
+        final val = o['id'] ?? o['value'] ?? o['code'] ?? o;
+        final label =
+            (o['name'] ?? o['label'] ?? o['description'] ?? o['title'] ?? o)
+                .toString();
+        return DropdownMenuItem(value: val, child: Text(label));
+      }
+      return DropdownMenuItem(value: o, child: Text(o.toString()));
+    }).toList();
+  }
+
+  onPress() {
+    if (_currentStep >= 1 && _selectedWarehouse != null) {
+      if (albaranCheck == true || priceCheck == true) {
+        handleSubmit();
+      }
+    }
+  }
+
   handleSubmit() async {
     try {
       List<String> uploadedPaths = [];
@@ -119,7 +173,8 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
         'check_price': priceCheck ? 1 : 0,
         'images_report': jsonEncode([..._uploadedPhotoPaths, ...uploadedPaths]),
         'products': jsonEncode(_selectedProductos),
-        'id_albaran': widget.idAlbaran
+        'id_albaran': widget.idAlbaran,
+        'warehouse_current_id': _selectedWarehouse,
       });
       if (mounted) {
         widget.idForm == null
@@ -149,6 +204,7 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
   @override
   void initState() {
     super.initState();
+
     // Map incoming widget.products to our internal product structure
     if (_selectedProductos.isEmpty && widget.products.isNotEmpty) {
       final mapped = widget.products.map<Map<String, dynamic>>((p) {
@@ -189,9 +245,13 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
         _uploadedPhotoPaths = photoPaths;
         albaranCheck = widget.details!['check_albaran'] == 1;
         priceCheck = widget.details!['check_price'] == 1;
+        _selectedWarehouse = widget.details!['warehouse_current_id'];
       });
       // This is a placeholder; actual implementation would fetch data from API
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _fetchWarehouseOptions();
+    });
   }
 
   @override
@@ -351,6 +411,19 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
                 content: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (_loadingOptions)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8.0),
+                        child: LinearProgressIndicator(),
+                      ),
+                    SelectComponent(
+                      label: 'Almacén',
+                      items: _buildItems(_apiOptions),
+                      value: _selectedWarehouse,
+                      onChanged: (v) => setState(() => _selectedWarehouse = v),
+                      validator: (v) => v == null ? 'Requerido' : null,
+                    ),
+                    const SizedBox(height: 12),
                     const Text('Productos del albarán:'),
                     const Text('Precio total del albarán: 439.50 €'),
                     const SizedBox(height: 8),
@@ -544,7 +617,7 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
             color: Theme.of(context).colorScheme.onSecondary,
           ),
           tooltip: 'Sincronizar datos',
-          onPressed: _currentStep >= 1 ? handleSubmit : null,
+          onPressed: onPress,
         ),
       ],
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,

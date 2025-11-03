@@ -22,23 +22,46 @@ class _SgaLocationListState extends State<SgaLocationList> {
       longstring: 50,
       widgetsAppbar: [],
       listHeadersWidgets: [
-        Padding(
-          padding: const EdgeInsets.only(top: 8.0),
-          child: SizedBox(
-            width: 150,
-            child: ButtonElevatorComponent(
-                child: 'Cross Docking',
-                colorString: Theme.of(context).colorScheme.primary,
-                colorBg: Theme.of(context).colorScheme.surface,
-                onPressed: () async {
-                  await RoutesV2().sgaLocationsCrossDockingForm(
-                    context: context,
-                  );
-                  setState(() {
-                    reloder = !reloder;
-                  });
-                }),
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 8.0),
+              child: SizedBox(
+                width: 200,
+                child: ButtonElevatorComponent(
+                    child: 'Cross Docking',
+                    colorString: Theme.of(context).colorScheme.primary,
+                    colorBg: Theme.of(context).colorScheme.surface,
+                    onPressed: () async {
+                      await RoutesV2().sgaLocationsCrossDockingForm(
+                        context: context,
+                      );
+                      setState(() {
+                        reloder = !reloder;
+                      });
+                    }),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 8.0),
+              child: SizedBox(
+                width: 200,
+                child: ButtonElevatorComponent(
+                    child: 'Agregar Ubicación',
+                    colorString: Theme.of(context).colorScheme.primary,
+                    colorBg: Theme.of(context).colorScheme.surface,
+                    onPressed: () async {
+                      await RoutesV2().sgaLocationsForm(
+                        context: context,
+                      );
+                      setState(() {
+                        reloder = !reloder;
+                      });
+                    }),
+              ),
+            )
+          ],
         )
       ],
       onClick: (element) async {},
@@ -51,23 +74,23 @@ class _SgaLocationListState extends State<SgaLocationList> {
               element?['user']?['fullName'] ?? '',
           'Fecha de recepción': element?['date'] ?? '',
           'Articulos a guardar': element?['saved'] ?? '',
-          'Acciones': Column(children: [
-            ButtonElevatorComponent(
-                child: 'Agregar Ubicación',
-                colorString: Theme.of(context).colorScheme.primary,
-                colorBg: Theme.of(context).colorScheme.surface,
-                onPressed: () async {
-                  await RoutesV2().sgaLocationsForm(
-                    context: context,
-                    idArticle: element['sga_article_id'],
-                    amountArticles: element['saved'],
-                    idForm: element['id'],
-                  );
-                  setState(() {
-                    reloder = !reloder;
-                  });
-                }),
-          ])
+          // 'Acciones': Column(children: [
+          //   ButtonElevatorComponent(
+          //       child: 'Agregar Ubicación',
+          //       colorString: Theme.of(context).colorScheme.primary,
+          //       colorBg: Theme.of(context).colorScheme.surface,
+          //       onPressed: () async {
+          //         await RoutesV2().sgaLocationsForm(
+          //           context: context,
+          //           idArticle: element['sga_article_id'],
+          //           amountArticles: element['saved'],
+          //           idForm: element['id'],
+          //         );
+          //         setState(() {
+          //           reloder = !reloder;
+          //         });
+          //       }),
+          // ])
         };
       },
     );
