@@ -43,6 +43,13 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
   final List<Map<String, dynamic>> _selectedProductos = [];
   final Map<String, int> _validatedCountsById = {};
 
+  bool get _allAlbaranChecked =>
+      _selectedProductos.isNotEmpty &&
+      _selectedProductos.every((p) => p['albaranCheck'] == true);
+  bool get _allPriceChecked =>
+      _selectedProductos.isNotEmpty &&
+      _selectedProductos.every((p) => p['priceCheck'] == true);
+
   // Selector de almacén (igual que SgaLocationForm)
   bool _loadingOptions = false;
   List<dynamic> _apiOptions = [];
@@ -84,10 +91,7 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
       }
     }
     if (_currentStep == 1) {
-      if (!albaranCheck ||
-          !priceCheck ||
-          _selectedProductos.isEmpty ||
-          _selectedWarehouse == null) {
+      if (_selectedProductos.isEmpty || _selectedWarehouse == null) {
         return false;
       }
     }
@@ -145,7 +149,7 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
 
   onPress() {
     if (_currentStep >= 1 && _selectedWarehouse != null) {
-      if (albaranCheck == true || priceCheck == true) {
+      if (_allAlbaranChecked || _allPriceChecked) {
         handleSubmit();
       }
     }
@@ -169,8 +173,8 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
       final formData = FormData.fromMap({
         'id': widget.idForm,
         'date': DateTime.now().toIso8601String(),
-        'check_albaran': albaranCheck ? 1 : 0,
-        'check_price': priceCheck ? 1 : 0,
+        'check_albaran': _allAlbaranChecked ? 1 : 0,
+        'check_price': _allPriceChecked ? 1 : 0,
         'images_report': jsonEncode([..._uploadedPhotoPaths, ...uploadedPaths]),
         'products': jsonEncode(_selectedProductos),
         'id_albaran': widget.idAlbaran,
@@ -201,6 +205,60 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
     }
   }
 
+  Future<void> handleSubmitForProduct(Map<String, dynamic> p) async {
+    try {
+      List<String> uploadedPaths = [];
+      if (_damagePhotos.isNotEmpty) {
+        final uploadData = FormData();
+        await multipleFiles(
+            images: _damagePhotos, formData: uploadData, label: 'files[]');
+        final Response upRes = await GetHttpClientCustom().postDio(
+          context: context,
+          urlPath: 'api/v1/sga/upload/locationsv2',
+          jsonData: uploadData,
+        );
+        final List dataRes = jsonDecode(upRes.data)['data'];
+        uploadedPaths = dataRes.map((e) => e.toString()).toList();
+      }
+      final bool itemAlb = (p['albaranCheck'] ?? false) == true;
+      final bool itemPrice = (p['priceCheck'] ?? false) == true;
+      final formData = FormData.fromMap({
+        'id': widget.idForm,
+        'date': DateTime.now().toIso8601String(),
+        'check_albaran': itemAlb ? 1 : 0,
+        'check_price': itemPrice ? 1 : 0,
+        'images_report': jsonEncode([..._uploadedPhotoPaths, ...uploadedPaths]),
+        'products': jsonEncode([p]),
+        'id_albaran': widget.idAlbaran,
+        'warehouse_current_id': _selectedWarehouse,
+      });
+      await GetHttpClientCustom().postDio(
+        context: context,
+        urlPath: widget.idForm == null
+            ? 'api/v1/sga/receptionsv2'
+            : 'api/v1/sga/receptionsv2/${widget.idForm}',
+        jsonData: formData,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalSuccessful('Item guardado'),
+        );
+
+        if (itemAlb && itemPrice) {
+          setState(() {
+            _selectedProductos.remove(p);
+          });
+        }
+      }
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalError(errorMessage(e)),
+        );
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -220,6 +278,8 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
           'quantityValidated': qty,
           'unidadMedida': 'unidad',
           'precioUnitario': 0.0,
+          'albaranCheck': false,
+          'priceCheck': false,
         };
       }).toList();
       _selectedProductos.addAll(mapped);
@@ -246,6 +306,10 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
         albaranCheck = widget.details!['check_albaran'] == 1;
         priceCheck = widget.details!['check_price'] == 1;
         _selectedWarehouse = widget.details!['warehouse_current_id'];
+        for (final p in _selectedProductos) {
+          p['albaranCheck'] = albaranCheck;
+          p['priceCheck'] = priceCheck;
+        }
       });
       // This is a placeholder; actual implementation would fetch data from API
     }
@@ -431,47 +495,138 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
                       children: _selectedProductos.map((p) {
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 8.0),
-                          child: ItemMesDataTable(
-                            setState: setState,
-                            element: p,
-                            listCard: _selectedProductos,
-                            rowRaw: [
-                              Flex(
-                                direction: Axis.vertical,
-                                children: [
-                                  Text(
-                                    'Producto',
-                                    style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onPrimary),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ItemMesDataTable(
+                                setState: setState,
+                                element: p,
+                                listCard: _selectedProductos,
+                                rowRaw: [
+                                  Flex(
+                                    direction: Axis.vertical,
+                                    children: [
+                                      Text(
+                                        'Producto',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onPrimary),
+                                      ),
+                                      Text('${p['descripcion']}',
+                                          style: TextStyle(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onPrimary,
+                                          )),
+                                    ],
                                   ),
-                                  Text('${p['descripcion']}',
-                                      style: TextStyle(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onPrimary,
-                                      )),
-                                ],
-                              ),
-                              Flex(
-                                direction: Axis.vertical,
-                                children: [
-                                  Text(
-                                    'Cantidad',
-                                    style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onPrimary),
+                                  Flex(
+                                    direction: Axis.vertical,
+                                    children: [
+                                      Text(
+                                        'Cantidad',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onPrimary),
+                                      ),
+                                      Text('${p['cantidad']}',
+                                          style: TextStyle(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onPrimary,
+                                          ))
+                                    ],
                                   ),
-                                  Text('${p['cantidad']}',
-                                      style: TextStyle(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onPrimary,
-                                      ))
+                                  Flex(
+                                    direction: Axis.vertical,
+                                    children: [
+                                      CheckboxListTile(
+                                        contentPadding: EdgeInsets.zero,
+                                        title: Text(
+                                          'Cantidad correcta',
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onPrimary),
+                                        ),
+                                        value: (p['albaranCheck'] ?? false)
+                                            as bool,
+                                        onChanged: (v) => setState(() {
+                                          p['albaranCheck'] = v ?? false;
+                                        }),
+                                      ),
+                                    ],
+                                  ),
+                                  Flex(
+                                    direction: Axis.vertical,
+                                    children: [
+                                      CheckboxListTile(
+                                        contentPadding: EdgeInsets.zero,
+                                        title: Text(
+                                          'Precio correcto',
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onPrimary),
+                                        ),
+                                        value:
+                                            (p['priceCheck'] ?? false) as bool,
+                                        onChanged: (v) => setState(() {
+                                          p['priceCheck'] = v ?? false;
+                                        }),
+                                      ),
+                                      Flex(
+                                        direction: Axis.vertical,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.center,
+                                        children: [
+                                          ElevatedButton.icon(
+                                            onPressed: ((p['albaranCheck'] ??
+                                                            false) ==
+                                                        true ||
+                                                    (p['priceCheck'] ??
+                                                            false) ==
+                                                        true)
+                                                ? () =>
+                                                    handleSubmitForProduct(p)
+                                                : null,
+                                            icon: const Icon(Icons.save),
+                                            label: const Text('Guardar item'),
+                                          ),
+                                          if (!(((p['albaranCheck'] ?? false) ==
+                                                  true) &&
+                                              ((p['priceCheck'] ?? false) ==
+                                                  true)))
+                                            ElevatedButton.icon(
+                                              style: ElevatedButton.styleFrom(
+                                                fixedSize: Size(200, 50),
+                                                backgroundColor: Colors.white,
+                                                foregroundColor: Colors.red,
+                                              ),
+                                              onPressed: () {
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                  const SnackBar(
+                                                      content: Text(
+                                                          'Incidencia reportada al sistema')),
+                                                );
+                                              },
+                                              icon: const Icon(Icons.report),
+                                              label: const Text(
+                                                  'Reportar al sistema de incidencias'),
+                                            ),
+                                        ],
+                                      )
+                                    ],
+                                  ),
                                 ],
                               ),
                             ],
@@ -479,46 +634,7 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
                         );
                       }).toList(),
                     ),
-                    if (_selectedProductos.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text(
-                            'Marque con el check si la cantidad de albarán, es correcta'),
-                        value: albaranCheck,
-                        onChanged: (v) =>
-                            setState(() => albaranCheck = v ?? false),
-                      ),
-                      const SizedBox(height: 12),
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text(
-                            'Marque con el check si la diferencia de precio del albarán es igual o mayor solo por medio euro'),
-                        value: priceCheck,
-                        onChanged: (v) =>
-                            setState(() => priceCheck = v ?? false),
-                      ),
-                      if (!albaranCheck || !priceCheck)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.red,
-                              foregroundColor: Colors.white,
-                            ),
-                            onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content: Text(
-                                        'Incidencia reportada al sistema')),
-                              );
-                            },
-                            icon: const Icon(Icons.report),
-                            label: const Text(
-                                'Reportar al sistema de incidencias'),
-                          ),
-                        ),
-                    ],
+                    if (_selectedProductos.isNotEmpty) ...[],
                   ],
                 ),
                 isActive: _currentStep >= 1,

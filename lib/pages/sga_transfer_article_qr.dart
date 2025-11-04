@@ -275,13 +275,16 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
                                       child: const Text('Denegado'),
                                     ),
                                     const SizedBox(width: 8),
-                                    OutlinedButton(
-                                      onPressed: () => _promptMissing(
-                                        transferId.toString(),
-                                        maxQty: (int.parse(qty) - 1),
+                                    if (int.parse(qty) > 1)
+                                      OutlinedButton(
+                                        onPressed: () => _promptMissing(
+                                          transferId.toString(),
+                                          maxQty: int.parse(qty) == 1
+                                              ? 1
+                                              : (int.parse(qty) - 1),
+                                        ),
+                                        child: const Text('Faltaron artículos'),
                                       ),
-                                      child: const Text('Faltaron artículos'),
-                                    ),
                                   ],
                                 ),
                               ],

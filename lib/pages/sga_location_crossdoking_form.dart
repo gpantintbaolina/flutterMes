@@ -35,6 +35,7 @@ class _SgaLocationCrossDockingFormState
   List<dynamic> _apiOptionsArticles = [];
   List<dynamic> _apiArticleFromAlbaranAll = [];
   List<dynamic> _apiArticleFromAlbaran = [];
+  List<int> warehousesBlackList = [];
 
   // Selecciones de artículos (ids)
   Set<dynamic> _selectedArticleIds = <dynamic>{};
@@ -156,7 +157,7 @@ class _SgaLocationCrossDockingFormState
   }
 
   List<DropdownMenuItem> _buildItems(List opts) {
-    return opts.map((o) {
+    return opts.where((o) => !warehousesBlackList.contains(o['id'])).map((o) {
       if (o is Map) {
         final val = o['id'] ?? o['value'] ?? o['code'] ?? o;
         final label =
@@ -197,7 +198,7 @@ class _SgaLocationCrossDockingFormState
 
   bool get _canSubmit {
     return _selectedOption != null &&
-        _plateValidator(_plateController.text) == null &&
+        // _plateValidator(_plateController.text) == null &&
         _apiArticleFromAlbaran.isNotEmpty;
   }
 
@@ -363,6 +364,7 @@ class _SgaLocationCrossDockingFormState
                               '${(el as Map)['id_albaran']}-${((el as Map)['article'] as Map?)?['id']}' ==
                               key,
                           orElse: () => {});
+
                       if (match is Map && match.isNotEmpty) {
                         _selectedArticleIds.add(key);
                         final saved = match['saved'] ?? 0;
@@ -371,6 +373,7 @@ class _SgaLocationCrossDockingFormState
                             : int.tryParse(saved.toString()) ?? 0;
                         match['quantity'] = q;
                         _apiArticleFromAlbaran.add(match);
+                        warehousesBlackList.add(match['warehouse_current_id']);
                         _articleQtyCtrls[key] =
                             TextEditingController(text: q.toString());
                       }
@@ -508,7 +511,7 @@ class _SgaLocationCrossDockingFormState
           // Fecha y hora
           Expanded(
             child: TextFieldComponent(
-              label: 'Fecha y hora',
+              label: 'Fecha y hora de salida',
               controller: _dateTimeController,
               readOnly: true,
               onTap: _pickDateTime,
