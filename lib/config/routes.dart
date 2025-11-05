@@ -36,6 +36,7 @@ import 'package:flutter_application_1/pages/sga_etiquet_list.dart';
 import 'package:flutter_application_1/pages/sga_location_crossdoking_form.dart';
 import 'package:flutter_application_1/pages/sga_location_form.dart';
 import 'package:flutter_application_1/pages/sga_location_list.dart';
+import 'package:flutter_application_1/pages/sga_order_preparation_form.dart';
 import 'package:flutter_application_1/pages/sga_reception_form.dart';
 import 'package:flutter_application_1/pages/sga_reception_list.dart';
 import 'package:flutter_application_1/pages/sga_transfer_article_qr.dart';
@@ -257,6 +258,13 @@ class RoutesV2 {
   }) async {
     return await Navigator.push(
         context, CupertinoPageRoute(builder: (context) => SgaLocationForm()));
+  }
+
+  sgaOrderPreparationForm({
+    required BuildContext context,
+  }) async {
+    return await Navigator.push(context,
+        CupertinoPageRoute(builder: (context) => SgaOrderPreparationForm()));
   }
 
   sgaLocationsCrossDockingForm({

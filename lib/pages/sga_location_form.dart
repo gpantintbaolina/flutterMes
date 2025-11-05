@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
-import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
@@ -30,14 +29,11 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
   dynamic _selectedInternalOption;
 
   // Datos guardados por almacén
+  // ignore: unused_field
   List<Map<String, dynamic>>? _savedByWarehouse;
   List<Map<String, dynamic>> _savedList = [];
   final Map<int, TextEditingController> _rowControllers = {};
   final Map<int, TextEditingController> _descRowControllers = {};
-
-  // Campos de formulario
-  final TextEditingController _qtyController = TextEditingController();
-  final TextEditingController _descController = TextEditingController();
 
   @override
   void initState() {
@@ -87,23 +83,6 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
     }).toList();
   }
 
-  String? _qtyValidator(String? v) {
-    if (v == null || v.trim().isEmpty) return 'Requerido';
-    final n = int.tryParse(v.trim());
-    if (n == null) return 'Número inválido';
-    if (n < 1) return 'La cantidad mínima es 1';
-    //widget.amountArticles
-    final max = 300;
-    if (n > max) return 'La cantidad máxima es $max';
-    return null;
-  }
-
-  bool get _canSubmit {
-    return _selectedOption != null &&
-        _selectedInternalOption != null &&
-        _qtyValidator(_qtyController.text) == null;
-  }
-
   handleSubmit(
       {required String quantity,
       required String description,
@@ -145,9 +124,8 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
         loader: true,
       );
       final List<dynamic> data = res['data'];
-      print(data);
       if (mounted) {
-        final list = List<Map<String, dynamic>>.from(data ?? []);
+        final list = List<Map<String, dynamic>>.from(data);
         setState(() {
           _savedByWarehouse = list;
           _savedList = list;

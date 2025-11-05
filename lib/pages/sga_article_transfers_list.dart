@@ -24,6 +24,18 @@ class _SgaArticleTransfersListState extends State<SgaArticleTransfersList> {
       widgetsAppbar: [
         IconButton(
           onPressed: () async {
+            await RoutesV2().sgaOrderPreparationForm(context: context);
+            setState(() {
+              reloder = !reloder;
+            });
+          },
+          icon: Icon(
+            Icons.add,
+            color: Theme.of(context).colorScheme.onPrimary,
+          ),
+        ),
+        IconButton(
+          onPressed: () async {
             await RoutesV2().sgaTransferArticleQr(context: context);
             setState(() {
               reloder = !reloder;

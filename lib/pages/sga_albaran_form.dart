@@ -206,6 +206,12 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
   }
 
   Future<void> handleSubmitForProduct(Map<String, dynamic> p) async {
+    if (_selectedWarehouse == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Seleccione un almacén')),
+      );
+      return;
+    }
     try {
       List<String> uploadedPaths = [];
       if (_damagePhotos.isNotEmpty) {
@@ -589,12 +595,14 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
                                             CrossAxisAlignment.center,
                                         children: [
                                           ElevatedButton.icon(
-                                            onPressed: ((p['albaranCheck'] ??
-                                                            false) ==
-                                                        true ||
-                                                    (p['priceCheck'] ??
-                                                            false) ==
-                                                        true)
+                                            onPressed: (_selectedWarehouse !=
+                                                        null &&
+                                                    (((p['albaranCheck'] ??
+                                                                false) ==
+                                                            true) ||
+                                                        ((p['priceCheck'] ??
+                                                                false) ==
+                                                            true)))
                                                 ? () =>
                                                     handleSubmitForProduct(p)
                                                 : null,

@@ -15,7 +15,6 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   int _currentStep = 0;
   List<Map<String, dynamic>>? _validation;
-  String? _currentTransferId;
 
   // Modo: 'pegar' (por defecto) o 'escanear'
   String _mode = 'pegar';
@@ -148,7 +147,7 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
     return ScaffoldGetAssetsComponent(
       keyForm: _formKey,
       goBack: true,
-      codeTitle: 'Transferencia de artículos SGA',
+      codeTitle: 'Transferencias de artículos SGA',
       widgetList: [
         Stepper(
           currentStep: _currentStep,

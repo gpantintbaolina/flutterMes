@@ -27,6 +27,7 @@ class _SgaEtiquetListState extends State<SgaEtiquetList> {
   String? _selectedOption = 'Crossdocking'; // obligatorio, por defecto
   final List<String> _options = const [
     'Crossdocking',
+    'Ubicación',
   ];
   // 'Recepción'
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
@@ -37,6 +38,7 @@ class _SgaEtiquetListState extends State<SgaEtiquetList> {
     final opt = (_selectedOption ?? '').toLowerCase();
     if (opt == 'crossdocking') {
       await _callCrossDocking();
+    } else if (opt == 'ubicacion') {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Opción no implementada')),
@@ -224,87 +226,89 @@ class _SgaEtiquetListState extends State<SgaEtiquetList> {
               content: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Selección: ${_selectedOption ?? '-'}'),
-                  const SizedBox(height: 8),
-                  if (_groups.isEmpty)
-                    const Text('Sin datos')
-                  else
-                    Column(
-                      children: _groups
-                          .map(
-                            (g) => Card(
-                              child: Padding(
-                                padding: const EdgeInsets.all(12.0),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Grupo: ${g['group_uuid'] ?? ''}',
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.bold)),
-                                    const SizedBox(height: 4),
-                                    Text('Destino: ${g['destino'] ?? ''}'),
-                                    const Divider(),
-                                    // QR de al menos ~10cm en pantalla (~380px aprox)
-                                    if ((g['qr_group'] as String?)
-                                            ?.isNotEmpty ==
-                                        true) ...[
-                                      Center(
-                                        // g['qr_group']
-                                        child: QrFromString(
-                                          data: jsonEncode({
-                                            'group_uuid': g['group_uuid'],
-                                          }),
-                                          size: 380,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Row(
-                                        children: [
-                                          ElevatedButton.icon(
-                                            onPressed: () =>
-                                                _printQr(jsonEncode({
+                  if (_selectedOption == 'Crossdocking') ...[
+                    const SizedBox(height: 8),
+                    if (_groups.isEmpty)
+                      const Text('Sin datos')
+                    else
+                      Column(
+                        children: _groups
+                            .map(
+                              (g) => Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12.0),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text('Grupo: ${g['group_uuid'] ?? ''}',
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.bold)),
+                                      const SizedBox(height: 4),
+                                      Text('Destino: ${g['destino'] ?? ''}'),
+                                      const Divider(),
+                                      // QR de al menos ~10cm en pantalla (~380px aprox)
+                                      if ((g['qr_group'] as String?)
+                                              ?.isNotEmpty ==
+                                          true) ...[
+                                        Center(
+                                          // g['qr_group']
+                                          child: QrFromString(
+                                            data: jsonEncode({
                                               'group_uuid': g['group_uuid'],
-                                            })),
-                                            icon: const Icon(Icons.print),
-                                            label: const Text('Imprimir'),
+                                            }),
+                                            size: 380,
                                           ),
-                                          const SizedBox(width: 12),
-                                          ElevatedButton.icon(
-                                            onPressed: () => _downloadQr(
-                                              jsonEncode({
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          children: [
+                                            ElevatedButton.icon(
+                                              onPressed: () =>
+                                                  _printQr(jsonEncode({
                                                 'group_uuid': g['group_uuid'],
-                                              }),
-                                              fileName:
-                                                  'qr_${g['group_uuid'] ?? 'grupo'}',
+                                              })),
+                                              icon: const Icon(Icons.print),
+                                              label: const Text('Imprimir'),
                                             ),
-                                            icon: const Icon(Icons.download),
-                                            label: const Text('Descargar'),
-                                          ),
-                                        ],
-                                      ),
-                                      const Divider(),
-                                    ] else ...[
-                                      const Text('QR no disponible'),
-                                      const Divider(),
+                                            const SizedBox(width: 12),
+                                            ElevatedButton.icon(
+                                              onPressed: () => _downloadQr(
+                                                jsonEncode({
+                                                  'group_uuid': g['group_uuid'],
+                                                }),
+                                                fileName:
+                                                    'qr_${g['group_uuid'] ?? 'grupo'}',
+                                              ),
+                                              icon: const Icon(Icons.download),
+                                              label: const Text('Descargar'),
+                                            ),
+                                          ],
+                                        ),
+                                        const Divider(),
+                                      ] else ...[
+                                        const Text('QR no disponible'),
+                                        const Divider(),
+                                      ],
+                                      ...((g['articulos'] as List?) ?? [])
+                                          .map((e) => ListTile(
+                                                dense: true,
+                                                contentPadding: EdgeInsets.zero,
+                                                title: Text(
+                                                    e['Articulo']?.toString() ??
+                                                        ''),
+                                                trailing:
+                                                    Text('x${e['cantidad']}'),
+                                              ))
+                                          .toList(),
                                     ],
-                                    ...((g['articulos'] as List?) ?? [])
-                                        .map((e) => ListTile(
-                                              dense: true,
-                                              contentPadding: EdgeInsets.zero,
-                                              title: Text(
-                                                  e['Articulo']?.toString() ??
-                                                      ''),
-                                              trailing:
-                                                  Text('x${e['cantidad']}'),
-                                            ))
-                                        .toList(),
-                                  ],
+                                  ),
                                 ),
                               ),
-                            ),
-                          )
-                          .toList(),
-                    ),
+                            )
+                            .toList(),
+                      ),
+                  ]
                 ],
               ),
             ),
