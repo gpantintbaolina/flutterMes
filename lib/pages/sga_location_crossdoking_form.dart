@@ -562,7 +562,7 @@ class _SgaLocationCrossDockingFormState
         ),
       ],
       goBack: true,
-      codeTitle: 'Ubicaciones SGA',
+      codeTitle: 'Crossdoking SGA',
       listWidgetBaseAppBar: [
         IconButton(
           onPressed: _canSubmit ? handleSubmit : null,

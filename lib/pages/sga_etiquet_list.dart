@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
+import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/qr_hook.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
@@ -34,11 +35,67 @@ class _SgaEtiquetListState extends State<SgaEtiquetList> {
 
   List<Map<String, dynamic>> _groups = [];
 
+  // Selectores de Ubicación (mismo comportamiento que SgaLocationForm)
+  bool _loadingOptions = false;
+  List<dynamic> _apiOptions = [];
+  dynamic _selectedWarehouse;
+  List<dynamic> _internalOptions = [];
+  dynamic _selectedInternalOption;
+
+  @override
+  void initState() {
+    super.initState();
+    // Precargar almacenes para el flujo de "Ubicación"
+    _fetchOptions();
+  }
+
+  Future<void> _fetchOptions() async {
+    setState(() => _loadingOptions = true);
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: 'api/v1/sga/warehouses/list',
+      );
+      final data = (res is Map && res['data'] is List)
+          ? res['data']
+          : (res is List ? res : []);
+      setState(() {
+        _apiOptions = data;
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudieron cargar los almacenes')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingOptions = false);
+    }
+  }
+
+  List<DropdownMenuItem> _buildItems(List opts) {
+    return opts.map((o) {
+      if (o is Map) {
+        final val = o['id'] ?? o['value'] ?? o['code'] ?? o;
+        final label =
+            (o['name'] ?? o['label'] ?? o['description'] ?? o['title'] ?? o)
+                .toString();
+        return DropdownMenuItem(value: val, child: Text(label));
+      }
+      return DropdownMenuItem(value: o, child: Text(o.toString()));
+    }).toList();
+  }
+
+  void handleArticlesFetch(dynamic v) {
+    // Placeholder para mantener la misma firma; implementar si se requiere
+  }
+
   Future<void> _callStep1Endpoint() async {
     final opt = (_selectedOption ?? '').toLowerCase();
     if (opt == 'crossdocking') {
       await _callCrossDocking();
-    } else if (opt == 'ubicacion') {
+    } else if (opt == 'ubicacion' || opt == 'ubicación') {
+      if (mounted) setState(() => _currentStep = 1);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Opción no implementada')),
@@ -226,7 +283,53 @@ class _SgaEtiquetListState extends State<SgaEtiquetList> {
               content: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (_selectedOption == 'Crossdocking') ...[
+                  if (_selectedOption == 'Ubicación') ...[
+                    if (_loadingOptions)
+                      const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: CircularProgressIndicator(),
+                      )
+                    else ...[
+                      SelectComponent(
+                        label: 'Seleccionar un almacén',
+                        items: _buildItems(_apiOptions),
+                        value: _selectedWarehouse,
+                        onChanged: (v) async {
+                          setState(() {
+                            _selectedWarehouse = v;
+                            _selectedInternalOption = null;
+                            final sel = _apiOptions.firstWhere(
+                              (o) {
+                                if (o is Map) {
+                                  final val =
+                                      o['id'] ?? o['value'] ?? o['code'] ?? o;
+                                  return val == v;
+                                }
+                                return o == v;
+                              },
+                              orElse: () => null,
+                            );
+                            _internalOptions = (sel is Map &&
+                                    sel['locations_into_warehouse'] is List)
+                                ? List<dynamic>.from(
+                                    sel['locations_into_warehouse'])
+                                : [];
+                            handleArticlesFetch(v);
+                          });
+                        },
+                        validator: (v) => v == null ? 'Requerido' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      SelectComponent(
+                        label: 'Ubicación interna',
+                        items: _buildItems(_internalOptions),
+                        value: _selectedInternalOption,
+                        onChanged: (v) =>
+                            setState(() => _selectedInternalOption = v),
+                        validator: (v) => v == null ? 'Requerido' : null,
+                      ),
+                    ],
+                  ] else if (_selectedOption == 'Crossdocking') ...[
                     const SizedBox(height: 8),
                     if (_groups.isEmpty)
                       const Text('Sin datos')
@@ -247,15 +350,13 @@ class _SgaEtiquetListState extends State<SgaEtiquetList> {
                                       const SizedBox(height: 4),
                                       Text('Destino: ${g['destino'] ?? ''}'),
                                       const Divider(),
-                                      // QR de al menos ~10cm en pantalla (~380px aprox)
                                       if ((g['qr_group'] as String?)
                                               ?.isNotEmpty ==
                                           true) ...[
                                         Center(
-                                          // g['qr_group']
                                           child: QrFromString(
                                             data: jsonEncode({
-                                              'group_uuid': g['group_uuid'],
+                                              'group_uuid': g['group_uuid']
                                             }),
                                             size: 380,
                                           ),
@@ -264,9 +365,9 @@ class _SgaEtiquetListState extends State<SgaEtiquetList> {
                                         Row(
                                           children: [
                                             ElevatedButton.icon(
-                                              onPressed: () =>
-                                                  _printQr(jsonEncode({
-                                                'group_uuid': g['group_uuid'],
+                                              onPressed: () => _printQr(
+                                                  jsonEncode({
+                                                'group_uuid': g['group_uuid']
                                               })),
                                               icon: const Icon(Icons.print),
                                               label: const Text('Imprimir'),
@@ -275,7 +376,7 @@ class _SgaEtiquetListState extends State<SgaEtiquetList> {
                                             ElevatedButton.icon(
                                               onPressed: () => _downloadQr(
                                                 jsonEncode({
-                                                  'group_uuid': g['group_uuid'],
+                                                  'group_uuid': g['group_uuid']
                                                 }),
                                                 fileName:
                                                     'qr_${g['group_uuid'] ?? 'grupo'}',

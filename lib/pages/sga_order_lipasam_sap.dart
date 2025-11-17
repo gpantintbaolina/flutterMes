@@ -1,0 +1,580 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
+import 'package:flutter_application_1/components/select_component.dart';
+import 'package:flutter_application_1/final/error_message.dart';
+import 'package:flutter_application_1/final/snack_bar.dart';
+import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/services/sap_lipasam.dart';
+import 'package:flutter_application_1/hooks/format_date.dart';
+
+class SgaOrderLipasamSap extends StatefulWidget {
+  const SgaOrderLipasamSap({super.key});
+
+  @override
+  State<SgaOrderLipasamSap> createState() => _SgaOrderLipasamSapState();
+}
+
+class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
+  List<dynamic> _apiOptions = [];
+  dynamic _selectedWarehouse;
+  // Selector de almacén (igual que SgaLocationForm)
+  bool _loadingOptions = false;
+
+  void _showRecibirDialog(Map<String, dynamic> item) {
+    final TextEditingController qtyCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cantidad recibida'),
+        content: TextField(
+          controller: qtyCtrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Cantidad'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final qty = qtyCtrl.text.trim();
+              setState(() {
+                final existingIndex = _itemsSeleccionados
+                    .indexWhere((it) => it['codeSku'] == item['MATNR']);
+                final newQtyNum = double.tryParse(qty) ?? 0;
+                // if (existingIndex >= 0) {
+                //   final oldQtyNum = double.tryParse(
+                //           _itemsSeleccionados[existingIndex]['quantity']
+                //               .toString()) ??
+                //       0;
+                //   _itemsSeleccionados[existingIndex]['quantity'] =
+                //       (oldQtyNum + newQtyNum).toString();
+                // } else {
+
+                // }
+                _itemsSeleccionados.add({
+                  'codeSku': item['MATNR'],
+                  'quantity': qty,
+                  'short_desc': item['TXZ01'],
+                  'unit_measure': item['MEINS'],
+                  'n_position_order': item['BNFPO'],
+                });
+              });
+              Navigator.of(context).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                snackBarFinalSuccessful('Item agregado'),
+              );
+            },
+            child: const Text('Enviar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _desdeController = TextEditingController();
+  final TextEditingController _hastaController = TextEditingController();
+  final TextEditingController _orderNumberController = TextEditingController();
+  final TextEditingController _providerNumberController =
+      TextEditingController();
+  final TextEditingController _fechaDocumentoController =
+      TextEditingController();
+  final TextEditingController _referenciaProveedorController =
+      TextEditingController();
+
+  int _currentStep = 0;
+  String? _sapToken;
+  List<Map<String, dynamic>> _pedidosMap = [];
+  bool _loadingSap = false;
+  bool _loadingSubmit = false;
+  List<Map<String, dynamic>> _itemsSeleccionados = [];
+
+  Future<void> _pickDate(TextEditingController controller) async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) {
+      controller.text =
+          '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+      setState(() {});
+    }
+  }
+
+  Future<void> _fetchWarehouseOptions() async {
+    setState(() => _loadingOptions = true);
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: 'api/v1/sga/warehouses/list',
+      );
+      final data = (res is Map && res['data'] is List)
+          ? res['data']
+          : (res is List ? res : []);
+      setState(() => _apiOptions = data);
+    } catch (_) {
+      print('Error fetching warehouse options');
+      // Silenciar, se mostrará select vacío
+    } finally {
+      if (mounted) setState(() => _loadingOptions = false);
+    }
+  }
+
+  Future<void> handleSubmitSap() async {
+    setState(() => _loadingSubmit = true);
+    try {
+      final fechaDocumento = formatDateYmd(
+          DateTime.tryParse(_fechaDocumentoController.text) ?? DateTime.now());
+      final fechaContabilizacion = formatDateYmd(DateTime.now());
+      final formData = {
+        "fecha_documento": fechaDocumento,
+        "fecha_contabilizacion": fechaContabilizacion,
+        "pedido": _orderNumberController.text,
+        "referencia_proveedor": _referenciaProveedorController.text,
+        'posiciones': _itemsSeleccionados.map((e) {
+          return {
+            'posicion': e['codeSku'],
+            'cantidad': e['quantity'],
+          };
+        }).toList(),
+      };
+
+      final pos = _itemsSeleccionados.map((e) {
+        final last6codeSku = e['codeSku'].length >= 6
+            ? e['codeSku'].substring(e['codeSku'].length - 6)
+            : e['codeSku'];
+        // parsear cantidad de forma robusta (acepta "9", "9.0", 9.0, etc.)
+        final num? parsed = num.tryParse(e['quantity'].toString());
+        final int cantidadInt = parsed == null
+            ? 0
+            : (parsed is double ? parsed.round() : parsed.toInt());
+        return {
+          "posicion": last6codeSku,
+          "cantidad": cantidadInt,
+        };
+      }).toList();
+
+      final loginRes = await SapLipasamService().login();
+      _sapToken = loginRes['token'];
+      final consultar = await SapLipasamService().generarAlbaran(
+        token: _sapToken!,
+        fechaDeDocumento: fechaDocumento,
+        fechaDeContabilizacion: fechaContabilizacion,
+        numeroPedido: _orderNumberController.text,
+        posiciones: pos,
+        referenciaProveedor: _referenciaProveedorController.text,
+      );
+      final codeAlbaran = consultar['albaran'];
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalSuccessful('Item guardado'),
+        );
+      }
+      setState(() => _loadingSubmit = false);
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalError(errorMessage(e)),
+        );
+      }
+    }
+  }
+
+  Future<void> handleSubmitForProduct(Map<String, dynamic> p) async {
+    try {
+      final formData = FormData.fromMap({
+        'date': DateTime.now().toIso8601String(),
+        'check_albaran': 1,
+        'check_price': 1,
+        'images_report': jsonEncode([]),
+        'products': jsonEncode([p]),
+        // id_albaran DEBERA VENIR DEL SAP
+        'id_albaran': '93459049082329834023904',
+        'warehouse_current_id': _selectedWarehouse,
+        'n_pedido': _orderNumberController.text,
+        'n_proveedor': _providerNumberController.text,
+        'id_from_sap': '93459049082329834023904',
+      });
+      await GetHttpClientCustom().postDio(
+        context: context,
+        urlPath: 'api/v1/sga/receptionsv2',
+        jsonData: formData,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalSuccessful('Item guardado'),
+        );
+      }
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalError(errorMessage(e)),
+        );
+      }
+    }
+  }
+
+  List<DropdownMenuItem> _buildItems(List opts) {
+    return opts.map((o) {
+      if (o is Map) {
+        final val = o['id'] ?? o['value'] ?? o['code'] ?? o;
+        final label =
+            (o['name'] ?? o['label'] ?? o['description'] ?? o['title'] ?? o)
+                .toString();
+        return DropdownMenuItem(value: val, child: Text(label));
+      }
+      return DropdownMenuItem(value: o, child: Text(o.toString()));
+    }).toList();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _fetchWarehouseOptions();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaffoldGetAssetsComponent(
+      codeTitle: 'Lipasam SAP',
+      keyForm: _formKey,
+      goBack: true,
+      widgetList: [
+        if (_loadingSap || _loadingSubmit) const LinearProgressIndicator(),
+        Stepper(
+          currentStep: _currentStep,
+          physics: NeverScrollableScrollPhysics(),
+          controlsBuilder: (context, details) {
+            final disabled = _loadingSap || _loadingSubmit;
+            return Row(
+              children: [
+                ElevatedButton(
+                    onPressed: disabled ? null : details.onStepContinue,
+                    child: const Text('Continuar')),
+                if (_currentStep > 0) const SizedBox(width: 8),
+                if (_currentStep > 0)
+                  OutlinedButton(
+                      onPressed: disabled ? null : details.onStepCancel,
+                      child: const Text('Atrás')),
+              ],
+            );
+          },
+          onStepContinue: () async {
+            if (_currentStep == 0) {
+              if (_formKey.currentState!.validate()) {
+                setState(() => _loadingSap = true);
+                try {
+                  final loginRes = await SapLipasamService().login();
+                  _sapToken = loginRes['token'];
+                  final consultar = await SapLipasamService().consultarPedidos(
+                    token: _sapToken!,
+                    desde: _desdeController.text,
+                    hasta: _hastaController.text,
+                    numeroPedido: _orderNumberController.text,
+                    numeroProveedor: _providerNumberController.text,
+                  );
+                  final raw = consultar['posiciones']?['item'];
+                  List<Map<String, dynamic>> pedidosMap = [];
+                  if (raw is List) {
+                    pedidosMap = raw
+                        .map((e) => Map<String, dynamic>.from(e as Map))
+                        .toList();
+                  } else if (raw is Map) {
+                    pedidosMap = [Map<String, dynamic>.from(raw)];
+                  }
+                  setState(() {
+                    _pedidosMap = pedidosMap;
+                    _currentStep = 1;
+                    _loadingSap = false;
+                  });
+                } catch (e) {
+                  if (mounted) setState(() => _loadingSap = false);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Error SAP: $e')),
+                  );
+                  return;
+                }
+              }
+            } else if (_currentStep == 1) {
+              setState(() => _currentStep = 2);
+            } else if (_currentStep == 2) {
+              if (_fechaDocumentoController.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                      content: Text('Fecha de documento es requerida')),
+                );
+                return;
+              }
+              await handleSubmitSap();
+            }
+          },
+          onStepCancel: () {
+            if (_currentStep > 0) {
+              setState(() {
+                _currentStep -= 1;
+              });
+            }
+          },
+          steps: [
+            Step(
+              title: const Text('Datos'),
+              isActive: _currentStep == 0,
+              state: _currentStep == 0 ? StepState.editing : StepState.complete,
+              content: Column(
+                children: [
+                  SelectComponent(
+                    label: 'Almacén',
+                    items: _buildItems(_apiOptions),
+                    value: _selectedWarehouse,
+                    onChanged: (v) => setState(() => _selectedWarehouse = v),
+                    validator: (v) => v == null ? 'Requerido' : null,
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _desdeController,
+                          readOnly: true,
+                          decoration: const InputDecoration(labelText: 'Desde'),
+                          onTap: () => _pickDate(_desdeController),
+                          validator: (v) => (v == null || v.isEmpty)
+                              ? 'Campo requerido'
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(width: 16.0),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _hastaController,
+                          readOnly: true,
+                          decoration: const InputDecoration(labelText: 'Hasta'),
+                          onTap: () => _pickDate(_hastaController),
+                          validator: (v) => (v == null || v.isEmpty)
+                              ? 'Campo requerido'
+                              : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16.0),
+                  DefaultTabController(
+                    length: 1,
+                    initialIndex: 0,
+                    child: Column(
+                      children: [
+                        const TabBar(
+                          dividerColor: Colors.transparent,
+                          tabs: [
+                            Tab(text: 'Número de pedido'),
+                            // Tab(text: 'Número de proveedor'),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          height: 80,
+                          child: TabBarView(
+                            physics: const NeverScrollableScrollPhysics(),
+                            children: [
+                              TextFormField(
+                                controller: _orderNumberController,
+                                decoration: const InputDecoration(
+                                    labelText: 'Número de pedido'),
+                                validator: (v) {
+                                  final order =
+                                      _orderNumberController.text.trim();
+                                  final prov =
+                                      _providerNumberController.text.trim();
+                                  if (order.isEmpty && prov.isEmpty) {
+                                    return 'Ingrese pedido o proveedor';
+                                  }
+                                  if (order.isNotEmpty && prov.isNotEmpty) {
+                                    return 'Ingrese solo uno';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              // TextFormField(
+                              //   controller: _providerNumberController,
+                              //   decoration: const InputDecoration(
+                              //       labelText: 'Número de proveedor'),
+                              //   validator: (v) {
+                              //     final order =
+                              //         _orderNumberController.text.trim();
+                              //     final prov =
+                              //         _providerNumberController.text.trim();
+                              //     if (order.isEmpty && prov.isEmpty) {
+                              //       return 'Ingrese pedido o proveedor';
+                              //     }
+                              //     if (order.isNotEmpty && prov.isNotEmpty) {
+                              //       return 'Ingrese solo uno';
+                              //     }
+                              //     return null;
+                              //   },
+                              // ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Step(
+              title: const Text('Pedidos'),
+              isActive: _currentStep >= 1,
+              state: _currentStep >= 1 ? StepState.indexed : StepState.disabled,
+              content: _pedidosMap.isEmpty
+                  ? const Text('Sin resultados')
+                  : Column(
+                      children: _pedidosMap.map((item) {
+                        final menge = item['MENGE'] ?? item['menge'] ?? '';
+                        final preis = item['PREIS'] ?? item['preis'] ?? '';
+                        final txz01 = item['TXZ01'] ?? item['txz01'] ?? '';
+                        final waers = item['WAERS'] ?? item['waers'] ?? '';
+                        final matnr = item['MATNR'] ?? item['matnr'] ?? '';
+                        final peinh = item['PEINH'] ?? item['peinh'] ?? '';
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12.0),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 8.0,
+                                  children: [
+                                    Text('Nombre del artículo',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold)),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '$txz01',
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(width: 16.0),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text('Cantidad de artículo',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold)),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '$menge',
+                                    ),
+                                  ],
+                                ),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text('Precio del artículo',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold)),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '$preis',
+                                    ),
+                                  ],
+                                ),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text('Moneda',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold)),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '$waers',
+                                    ),
+                                  ],
+                                ),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text('Código del artículo',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold)),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '$matnr',
+                                    ),
+                                  ],
+                                ),
+                                Text('Moneda (WAERS): $waers'),
+                                const SizedBox(height: 8),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: ElevatedButton(
+                                    onPressed: () => _showRecibirDialog(item),
+                                    child: const Text('Validar cantidad'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+            ),
+            Step(
+              title: const Text('Seleccionados'),
+              isActive: _currentStep >= 2,
+              state: _currentStep >= 2 ? StepState.indexed : StepState.disabled,
+              content: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: _fechaDocumentoController,
+                    readOnly: true,
+                    decoration:
+                        const InputDecoration(labelText: 'Fecha de documento'),
+                    onTap: () => _pickDate(_fechaDocumentoController),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _referenciaProveedorController,
+                    decoration: const InputDecoration(
+                        labelText: 'Referencia del proveedor'),
+                  ),
+                  const SizedBox(height: 12),
+                  if (_itemsSeleccionados.isEmpty)
+                    const Text('Sin items seleccionados')
+                  else
+                    ..._itemsSeleccionados.map((sel) {
+                      final code = sel['codeSku'] ?? '';
+                      final qty = sel['quantity'] ?? '';
+                      final desc = sel['short_desc'] ?? '';
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        child: ListTile(
+                          title: Text('$desc'),
+                          subtitle: Text('Código: $code'),
+                          trailing: Text('Cant: $qty'),
+                        ),
+                      );
+                    }).toList(),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

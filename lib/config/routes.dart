@@ -36,7 +36,10 @@ import 'package:flutter_application_1/pages/sga_etiquet_list.dart';
 import 'package:flutter_application_1/pages/sga_location_crossdoking_form.dart';
 import 'package:flutter_application_1/pages/sga_location_form.dart';
 import 'package:flutter_application_1/pages/sga_location_list.dart';
+import 'package:flutter_application_1/pages/sga_order_lipasam_sap.dart';
 import 'package:flutter_application_1/pages/sga_order_preparation_form.dart';
+import 'package:flutter_application_1/pages/sga_picking.dart';
+import 'package:flutter_application_1/pages/sga_quarantine_searh.dart';
 import 'package:flutter_application_1/pages/sga_reception_form.dart';
 import 'package:flutter_application_1/pages/sga_reception_list.dart';
 import 'package:flutter_application_1/pages/sga_transfer_article_qr.dart';
@@ -258,6 +261,21 @@ class RoutesV2 {
   }) async {
     return await Navigator.push(
         context, CupertinoPageRoute(builder: (context) => SgaLocationForm()));
+  }
+
+  sgaOrderLipasamSapRoute({required BuildContext context}) async {
+    return await Navigator.push(context,
+        CupertinoPageRoute(builder: (context) => SgaOrderLipasamSap()));
+  }
+
+  sgaPicking({required BuildContext context}) async {
+    return await Navigator.push(
+        context, CupertinoPageRoute(builder: (context) => const SgaPicking()));
+  }
+
+  sgaQuarantineSearch({required BuildContext context}) async {
+    return await Navigator.push(context,
+        CupertinoPageRoute(builder: (context) => const SgaQuarantineSearh()));
   }
 
   sgaOrderPreparationForm({
