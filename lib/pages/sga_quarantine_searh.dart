@@ -32,6 +32,9 @@ class _SgaQuarantineSearhState extends State<SgaQuarantineSearh> {
   // ignore: unused_field
   List<Map<String, dynamic>>? _savedByWarehouse;
   List<Map<String, dynamic>> _savedList = [];
+  String _movementType = 'traslado';
+  final TextEditingController _dateController = TextEditingController();
+  final TextEditingController _plateController = TextEditingController();
   final Map<int, TextEditingController> _rowControllers = {};
   final Map<int, TextEditingController> _descRowControllers = {};
 
@@ -70,6 +73,45 @@ class _SgaQuarantineSearhState extends State<SgaQuarantineSearh> {
     }
   }
 
+  handleSubmit() async {
+    // Lógica para enviar el formulario
+
+    // final FormData form = FormData.fromMap({
+    //   'id_warehouse_to': _selectedOption,
+    //   'vehicle_plate': _plateController.text.trim(),
+    //   'datetime': _dateTimeController.text.trim(),
+    //   'articles': _apiArticleFromAlbaran
+    //       .map((e) => {
+    //             'id': ((e as Map)['article'] as Map?)?['id'],
+    //             'saved': (e as Map)['saved'],
+    //             'quantity': (e as Map)['quantity'] ?? 0,
+    //             'reception_id': (e as Map)['id'],
+    //           })
+    //       .toList(),
+    //   'state': 'En proceso',
+    //   'group_uuid': DateTime.now().millisecondsSinceEpoch.toString(),
+    // });
+    // try {
+    //   await GetHttpClientCustom().postDio(
+    //     context: context,
+    //     urlPath: 'api/v1/sga/articles/transfers/create', // ajustar si aplica
+    //     jsonData: form,
+    //   );
+    //   if (mounted) {
+    //     ScaffoldMessenger.of(context).showSnackBar(
+    //       snackBarFinalSuccessful('Formulario enviado correctamente'),
+    //     );
+    //     Navigator.of(context).pop(); // Volver a la pantalla anterior
+    //   }
+    // } on DioException catch (e) {
+    //   if (mounted) {
+    //     ScaffoldMessenger.of(context).showSnackBar(
+    //       snackBarFinalError(errorMessage(e)),
+    //     );
+    //   }
+    // }
+  }
+
   List<DropdownMenuItem> _buildItems(List opts) {
     return opts.map((o) {
       if (o is Map) {
@@ -81,39 +123,6 @@ class _SgaQuarantineSearhState extends State<SgaQuarantineSearh> {
       }
       return DropdownMenuItem(value: o, child: Text(o.toString()));
     }).toList();
-  }
-
-  handleSubmit(
-      {required String quantity,
-      required String description,
-      required dynamic receptionId}) async {
-    // Lógica para enviar el formulario
-    try {
-      await GetHttpClientCustom().postDio(
-        context: context,
-        urlPath: 'api/v1/sga/locationsv2', // ajustar si aplica
-        jsonData: FormData.fromMap({
-          // 'reception_id': widget.idForm,
-          'reception id': receptionId,
-          'warehouse_id': _selectedOption,
-          'quantity': int.parse(quantity.trim()),
-          'article_location': description.trim(),
-          'internal_location': _selectedInternalOption,
-        }),
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalSuccessful('Formulario enviado correctamente'),
-        );
-        handleArticlesFetch(_selectedOption);
-      }
-    } on DioException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalError(errorMessage(e)),
-        );
-      }
-    }
   }
 
   handleArticlesFetch(v) async {
@@ -295,3 +304,4 @@ class _SgaQuarantineSearhState extends State<SgaQuarantineSearh> {
     );
   }
 }
+

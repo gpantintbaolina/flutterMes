@@ -39,7 +39,13 @@ class _SgaLocationFormState extends State<SgaPicking> {
   // Búsqueda de artículos
   final TextEditingController _articleSearchController =
       TextEditingController();
+  final TextEditingController _dateController = TextEditingController();
+  final TextEditingController _plateController = TextEditingController();
   Timer? _debounce;
+  int _currentStep = 0;
+  String _movementType = 'traslado';
+  dynamic _step1Warehouse;
+  final List<Map<String, dynamic>> _pickedItems = [];
 
   @override
   void initState() {
@@ -89,29 +95,36 @@ class _SgaLocationFormState extends State<SgaPicking> {
     }).toList();
   }
 
-  handleSubmit(
-      {required String quantity,
-      required String description,
-      required dynamic receptionId}) async {
+  handleSubmit() async {
     // Lógica para enviar el formulario
+
+    final FormData form = FormData.fromMap({
+      'id_warehouse_to': _step1Warehouse,
+      'id_warehouse_from': _selectedOption,
+      'vehicle_plate': _plateController.text.trim(),
+      'datetime': _dateController.text.trim(),
+      'articles': _pickedItems
+          .map((e) => {
+                'id': (e as Map)['article_id'],
+                'quantity': (e as Map)['quantity'] ?? 0,
+                'location_inner_id': (e as Map)['location_inner_id'],
+              })
+          .toList(),
+      'state': 'En proceso',
+      'group_uuid': DateTime.now().millisecondsSinceEpoch.toString(),
+    });
     try {
       await GetHttpClientCustom().postDio(
         context: context,
-        urlPath: 'api/v1/sga/locationsv2', // ajustar si aplica
-        jsonData: FormData.fromMap({
-          // 'reception_id': widget.idForm,
-          'reception id': receptionId,
-          'warehouse_id': _selectedOption,
-          'quantity': int.parse(quantity.trim()),
-          'article_location': description.trim(),
-          'internal_location': _selectedInternalOption,
-        }),
+        urlPath:
+            'api/v1/sga/articles/transfers/create/moving/article', // ajustar si aplica
+        jsonData: form,
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           snackBarFinalSuccessful('Formulario enviado correctamente'),
         );
-        // handleArticlesFetch(_selectedOption);
+        Navigator.of(context).pop(); // Volver a la pantalla anterior
       }
     } on DioException catch (e) {
       if (mounted) {
@@ -136,7 +149,12 @@ class _SgaLocationFormState extends State<SgaPicking> {
       );
       final List<dynamic> data = res['data'];
       if (mounted) {
-        final list = List<Map<String, dynamic>>.from(data);
+        final list = List<Map<String, dynamic>>.from(data).map((e) {
+          return {
+            ...e,
+            'stock_quantity_from_q': e['stock_quantity'] ?? 0,
+          };
+        }).toList();
         setState(() {
           _savedByWarehouse = list;
           _savedList = list;
@@ -172,6 +190,8 @@ class _SgaLocationFormState extends State<SgaPicking> {
   @override
   void dispose() {
     _articleSearchController.dispose();
+    _dateController.dispose();
+    _plateController.dispose();
     for (final c in _rowControllers.values) {
       c.dispose();
     }
@@ -187,130 +207,394 @@ class _SgaLocationFormState extends State<SgaPicking> {
     return ScaffoldGetAssetsComponent(
       keyForm: _formKey,
       widgetList: [
-        // Selector cargado desde API
-        _loadingOptions
-            ? const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8.0),
-                child: LinearProgressIndicator(),
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        Stepper(
+          currentStep: _currentStep,
+          onStepContinue: () {
+            if (_currentStep == 0) {
+              if (_movementType == 'traslado') {
+                if (_dateController.text.trim().isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    snackBarFinalError('Seleccione fecha estimada de envío'),
+                  );
+                  return;
+                }
+                if (_step1Warehouse == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    snackBarFinalError('Seleccione almacén de traslado'),
+                  );
+                  return;
+                }
+              }
+              setState(() => _currentStep = 1);
+            } else if (_currentStep == 1) {
+              if (_pickedItems.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  snackBarFinalError('Debe recoger al menos un artículo'),
+                );
+                return;
+              }
+              setState(() => _currentStep = 2);
+            } else if (_currentStep == 2) {
+              print(' qwewq');
+              handleSubmit();
+            }
+          },
+          onStepCancel: () {
+            if (_currentStep == 0) {
+              Navigator.of(context).maybePop();
+            } else {
+              setState(() => _currentStep -= 1);
+            }
+          },
+          steps: [
+            Step(
+              title: const Text('Tipo movimiento'),
+              isActive: _currentStep >= 0,
+              state: _currentStep > 0 ? StepState.complete : StepState.indexed,
+              content: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SelectComponent(
-                    label: 'Seleccionar un almacén',
-                    items: _buildItems(_apiOptions),
-                    value: _selectedOption,
-                    onChanged: (v) async {
-                      setState(() {
-                        _selectedOption = v;
-                      });
-                      if (v != null && _articleSearchQuery.isNotEmpty) {
-                        handleArticlesFetch(v, query: _articleSearchQuery);
-                      }
+                  const Text('Seleccione tipo de movimiento'),
+                  RadioListTile<String>(
+                    title: const Text('Traslado'),
+                    value: 'traslado',
+                    groupValue: _movementType,
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setState(() => _movementType = v);
                     },
-                    validator: (v) => v == null ? 'Requerido' : null,
                   ),
-                  const SizedBox(height: 12),
-                  if (_selectedOption != null) ...[
+                  RadioListTile<String>(
+                    title: const Text('Consumo (deshabilitado)'),
+                    value: 'consumo',
+                    groupValue: _movementType,
+                    onChanged: null,
+                  ),
+                  if (_movementType == 'traslado') ...[
                     const SizedBox(height: 12),
-                    TextField(
-                      controller: _articleSearchController,
+                    TextFormField(
+                      controller: _dateController,
+                      readOnly: true,
                       decoration: const InputDecoration(
-                        labelText: 'Buscar artículo',
+                        labelText: 'Fecha estimada de envío *',
                         border: OutlineInputBorder(),
                         isDense: true,
                       ),
-                      onChanged: _onArticleSearchChanged,
+                      onTap: () async {
+                        final now = DateTime.now();
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: now,
+                          firstDate: now,
+                          lastDate: DateTime(now.year + 2),
+                        );
+                        if (picked != null) {
+                          _dateController.text =
+                              picked.toIso8601String().split('T').first;
+                        }
+                      },
                     ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _plateController,
+                      decoration: const InputDecoration(
+                        labelText: 'Matrícula del vehículo',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _loadingOptions
+                        ? const LinearProgressIndicator()
+                        : SelectComponent(
+                            label: 'Almacén que recibe el traslado *',
+                            items: _buildItems(_apiOptions),
+                            value: _step1Warehouse,
+                            onChanged: (v) {
+                              setState(() {
+                                _step1Warehouse = v;
+                                if (_selectedOption == _step1Warehouse) {
+                                  _selectedOption = null;
+                                  _savedList = [];
+                                  _pickedItems.clear();
+                                }
+                              });
+                            },
+                          ),
                   ],
                 ],
               ),
-        const SizedBox(height: 12),
-        if (_savedList.isNotEmpty) ...[
-          const Text('Artículos guardados en almacén'),
-          const SizedBox(height: 8),
-          Column(
-            children: List.generate(_savedList.length, (i) {
-              final item = _savedList[i];
-              final article = item['article'];
-              final name = (article is Map)
-                  ? (article['short_desc']?.toString() ?? '')
-                  : '';
-              final saved = int.tryParse('${item['stock_quantity']}') ?? 0;
-              final ctrl = _rowControllers[i] ??
-                  TextEditingController(text: saved.toString());
-              _rowControllers[i] = ctrl;
-              final descCtrl = TextEditingController();
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
+            ),
+            Step(
+              title: const Text('Picking artículos'),
+              isActive: _currentStep >= 1,
+              state: _currentStep > 1
+                  ? StepState.complete
+                  : (_pickedItems.isNotEmpty
+                      ? StepState.editing
+                      : StepState.indexed),
+              content: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _loadingOptions
+                      ? const LinearProgressIndicator()
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SelectComponent(
+                              label: 'Seleccionar almacén origen',
+                              items: _buildItems(_apiOptions.where((o) {
+                                if (_step1Warehouse == null) return true;
+                                if (o is Map) {
+                                  final id =
+                                      o['id'] ?? o['value'] ?? o['code'] ?? o;
+                                  return id != _step1Warehouse;
+                                }
+                                return o != _step1Warehouse;
+                              }).toList()),
+                              value: _selectedOption,
+                              onChanged: (v) async {
+                                setState(() {
+                                  _selectedOption = v;
+                                });
+                                if (v != null &&
+                                    _articleSearchQuery.isNotEmpty) {
+                                  handleArticlesFetch(v,
+                                      query: _articleSearchQuery);
+                                }
+                              },
+                              validator: (v) => v == null ? 'Requerido' : null,
+                            ),
+                            const SizedBox(height: 12),
+                            if (_selectedOption != null)
+                              TextField(
+                                controller: _articleSearchController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Buscar artículo',
+                                  border: OutlineInputBorder(),
+                                  isDense: true,
+                                ),
+                                onChanged: _onArticleSearchChanged,
+                              ),
+                          ],
+                        ),
+                  const SizedBox(height: 12),
+                  if (_savedList.isNotEmpty)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(name,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold)),
-                              SizedBox(height: 12),
-                              Column(
-                                mainAxisAlignment: MainAxisAlignment.start,
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                        const Text('Artículos disponibles'),
+                        const SizedBox(height: 8),
+                        Column(
+                          children: List.generate(_savedList.length, (i) {
+                            final item = _savedList[i];
+                            final article = item['article'];
+                            final name = (article is Map)
+                                ? (article['short_desc']?.toString() ?? '')
+                                : '';
+                            final saved =
+                                int.tryParse('${item['stock_quantity']}') ?? 0;
+                            final ctrl = _rowControllers[i] ??
+                                TextEditingController(text: saved.toString());
+                            _rowControllers[i] = ctrl;
+                            final descCtrl = _descRowControllers[i] ??
+                                TextEditingController();
+                            _descRowControllers[i] = descCtrl;
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  const Text('Ubicación interna: '),
-                                  Text('${item['location_inner']?['name']}'),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(name,
+                                                style: const TextStyle(
+                                                    fontWeight:
+                                                        FontWeight.bold)),
+                                            const SizedBox(height: 12),
+                                            Column(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.start,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                const Text(
+                                                    'Ubicación interna: '),
+                                                Text(
+                                                    '${item['location_inner']?['name']}'),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 12),
+                                            Text(
+                                                'Disponible: ${item['stock_quantity']}'),
+                                          ],
+                                        ),
+                                      ),
+                                      SizedBox(
+                                        width: 100,
+                                        child: TextField(
+                                          controller: ctrl,
+                                          keyboardType: TextInputType.number,
+                                          inputFormatters: [
+                                            FilteringTextInputFormatter
+                                                .digitsOnly
+                                          ],
+                                          decoration: const InputDecoration(
+                                            isDense: true,
+                                            border: OutlineInputBorder(),
+                                          ),
+                                          onChanged: (v) {
+                                            final n = int.tryParse(v);
+                                            if (n != null && n > saved) {
+                                              ctrl.text = saved.toString();
+                                              ctrl.selection =
+                                                  TextSelection.fromPosition(
+                                                TextPosition(
+                                                    offset: ctrl.text.length),
+                                              );
+                                            }
+                                          },
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      ElevatedButton(
+                                        onPressed: () {
+                                          final qty =
+                                              int.tryParse(ctrl.text) ?? 0;
+                                          if (qty <= 0) {
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              snackBarFinalError(
+                                                  'Cantidad inválida'),
+                                            );
+                                            return;
+                                          }
+                                          final articleId = (article is Map)
+                                              ? article['id']
+                                              : null;
+                                          final existingIndex =
+                                              _pickedItems.indexWhere((e) =>
+                                                  e['article_id'] == articleId);
+                                          setState(() {
+                                            if (existingIndex >= 0) {
+                                              _pickedItems[existingIndex]
+                                                  ['quantity'] = qty;
+                                            } else {
+                                              _pickedItems.add({
+                                                'article_id': articleId,
+                                                'name': name,
+                                                'quantity': qty,
+                                                'warehouse_id': _selectedOption,
+                                                'stock_quantity_from_q': item[
+                                                    'stock_quantity_from_q'],
+                                                'location_inner_id':
+                                                    item['location_inner_id'],
+                                              });
+                                            }
+                                            // Descontar de disponible local
+                                            final newAvailable = saved - qty;
+                                            item['stock_quantity'] =
+                                                newAvailable < 0
+                                                    ? 0
+                                                    : newAvailable;
+                                            ctrl.text = item['stock_quantity']
+                                                .toString();
+                                          });
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            snackBarFinalSuccessful(
+                                                'Artículo agregado (disponible actualizado)'),
+                                          );
+                                        },
+                                        child: const Text('Recoger'),
+                                      ),
+                                    ],
+                                  ),
                                 ],
                               ),
-                              SizedBox(height: 12),
-                              Text('Disponible: $saved'),
-                            ],
-                          ),
-                        ),
-                        SizedBox(
-                          width: 100,
-                          child: TextField(
-                            controller: ctrl,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly
-                            ],
-                            decoration: const InputDecoration(
-                              isDense: true,
-                              border: OutlineInputBorder(),
-                            ),
-                            onChanged: (v) {
-                              final n = int.tryParse(v);
-                              if (n != null && n > saved) {
-                                ctrl.text = saved.toString();
-                                ctrl.selection = TextSelection.fromPosition(
-                                  TextPosition(offset: ctrl.text.length),
-                                );
-                              }
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () {
-                            // handleSubmit(
-                            //     quantity: ctrl.text,
-                            //     description: descCtrl.text,
-                            //     receptionId: item['id']);
-                          },
-                          child: const Text('Recoger'),
+                            );
+                          }),
                         ),
                       ],
                     ),
-                  ],
-                ),
-              );
-            }),
-          ),
-          const SizedBox(height: 12),
-        ],
+                ],
+              ),
+            ),
+            Step(
+              title: const Text('Resumen'),
+              isActive: _currentStep >= 2,
+              state: _currentStep == 2 ? StepState.editing : StepState.indexed,
+              content: _pickedItems.isEmpty
+                  ? const Text('No hay artículos recogidos')
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Almacén traslado: ${_apiOptions.firstWhere((o) {
+                              final id = (o is Map)
+                                  ? (o['id'] ?? o['value'] ?? o['code'] ?? o)
+                                  : o;
+                              return id == _step1Warehouse;
+                            }, orElse: () => {
+                                  'name': _step1Warehouse
+                                })['name'] ?? _step1Warehouse}'),
+                        const SizedBox(height: 8),
+                        Text('Artículos distintos: ${_pickedItems.length}'),
+                        Text(
+                            'Total unidades: ${_pickedItems.fold<int>(0, (p, e) => p + (e['quantity'] as int))}'),
+                        const SizedBox(height: 12),
+                        ..._pickedItems.map((e) => ListTile(
+                              dense: true,
+                              title: Text(e['name'] ?? ''),
+                              subtitle: Text(
+                                  'ID: ${e['article_id']} | Cantidad: ${e['quantity']}'),
+                              trailing: TextButton(
+                                onPressed: () {
+                                  setState(() {
+                                    try {
+                                      final int qty = (e['quantity'] as int);
+                                      final whId = e['warehouse_id'];
+                                      if (_selectedOption == whId) {
+                                        final idx = _savedList.indexWhere((it) {
+                                          final a = it['article'];
+                                          final id =
+                                              (a is Map) ? a['id'] : null;
+                                          return id == e['article_id'];
+                                        });
+                                        if (idx >= 0) {
+                                          final current = int.tryParse(
+                                                  '${_savedList[idx]['stock_quantity']}') ??
+                                              0;
+                                          final newVal = current + qty;
+                                          _savedList[idx]['stock_quantity'] =
+                                              newVal;
+                                          final c = _rowControllers[idx];
+                                          if (c != null)
+                                            c.text = newVal.toString();
+                                        }
+                                      }
+                                      _pickedItems.removeWhere((x) =>
+                                          x['article_id'] == e['article_id'] &&
+                                          x['warehouse_id'] == whId);
+                                    } catch (_) {}
+                                  });
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    snackBarFinalSuccessful(
+                                        'Artículo removido'),
+                                  );
+                                },
+                                child: const Text('Quitar'),
+                              ),
+                            )),
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ],
       goBack: true,
       codeTitle: 'Picking SGA',
