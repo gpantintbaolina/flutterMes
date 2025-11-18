@@ -62,6 +62,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                   'short_desc': item['TXZ01'],
                   'unit_measure': item['MEINS'],
                   'n_position_order': item['BNFPO'],
+                  'cantidad_pendiendte': item['MENGE_PDTE'],
                 });
               });
               Navigator.of(context).pop();
@@ -444,6 +445,8 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                         final waers = item['WAERS'] ?? item['waers'] ?? '';
                         final matnr = item['MATNR'] ?? item['matnr'] ?? '';
                         final peinh = item['PEINH'] ?? item['peinh'] ?? '';
+                        final importe =
+                            item['IMPORTE'] ?? item['importe'] ?? '';
                         return Card(
                           margin: const EdgeInsets.only(bottom: 12),
                           child: Padding(
@@ -481,12 +484,38 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text('Precio del artículo',
+                                    Text('Precio del artículo (PREIS)',
                                         style: const TextStyle(
                                             fontWeight: FontWeight.bold)),
                                     const SizedBox(width: 8),
                                     Text(
                                       '$preis',
+                                    ),
+                                  ],
+                                ),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text('Cantidad base precio (PEINH)',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold)),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '$peinh',
+                                    ),
+                                  ],
+                                ),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text('Importe total (IMPORTE)',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold)),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '$importe',
                                     ),
                                   ],
                                 ),
@@ -516,7 +545,6 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                                     ),
                                   ],
                                 ),
-                                Text('Moneda (WAERS): $waers'),
                                 const SizedBox(height: 8),
                                 Align(
                                   alignment: Alignment.centerRight,
