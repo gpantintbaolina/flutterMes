@@ -445,6 +445,8 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                         final waers = item['WAERS'] ?? item['waers'] ?? '';
                         final matnr = item['MATNR'] ?? item['matnr'] ?? '';
                         final peinh = item['PEINH'] ?? item['peinh'] ?? '';
+                        final mengePdte =
+                            item['MENGE_PDTE'] ?? item['menge_pdte'] ?? '';
                         final importe =
                             item['IMPORTE'] ?? item['importe'] ?? '';
                         return Card(
@@ -484,7 +486,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text('Precio del artículo (PREIS)',
+                                    Text('Precio del artículo',
                                         style: const TextStyle(
                                             fontWeight: FontWeight.bold)),
                                     const SizedBox(width: 8),
@@ -497,7 +499,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text('Cantidad base precio (PEINH)',
+                                    Text('Cantidad base precio',
                                         style: const TextStyle(
                                             fontWeight: FontWeight.bold)),
                                     const SizedBox(width: 8),
@@ -510,12 +512,25 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text('Importe total (IMPORTE)',
+                                    Text('Importe total',
                                         style: const TextStyle(
                                             fontWeight: FontWeight.bold)),
                                     const SizedBox(width: 8),
                                     Text(
                                       '$importe',
+                                    ),
+                                  ],
+                                ),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text('Cantidad pendiente',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold)),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '$mengePdte',
                                     ),
                                   ],
                                 ),
