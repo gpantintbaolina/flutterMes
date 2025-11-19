@@ -95,6 +95,20 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
   bool _loadingSubmit = false;
   List<Map<String, dynamic>> _itemsSeleccionados = [];
 
+  bool _exceedsPending(Map<String, dynamic> sel) {
+    final qty = num.tryParse((sel['quantity'] ?? '0').toString()) ?? 0;
+    final pending = num.tryParse(
+            (sel['cantidad_pendiendte'] ?? sel['cantidad_pendiente'] ?? '0')
+                .toString()) ??
+        0;
+    return qty > pending;
+  }
+
+  bool _hasUnreportedExcesses() {
+    return _itemsSeleccionados
+        .any((sel) => _exceedsPending(sel) && sel['reported_excess'] != true);
+  }
+
   Future<void> _pickDate(TextEditingController controller) async {
     final DateTime? picked = await showDatePicker(
       context: context,
@@ -134,34 +148,28 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
       final fechaDocumento = formatDateYmd(
           DateTime.tryParse(_fechaDocumentoController.text) ?? DateTime.now());
       final fechaContabilizacion = formatDateYmd(DateTime.now());
-      final formData = {
-        "fecha_documento": fechaDocumento,
-        "fecha_contabilizacion": fechaContabilizacion,
-        "pedido": _orderNumberController.text,
-        "referencia_proveedor": _referenciaProveedorController.text,
-        'posiciones': _itemsSeleccionados.map((e) {
-          return {
-            'posicion': e['codeSku'],
-            'cantidad': e['quantity'],
-          };
-        }).toList(),
-      };
 
       final pos = _itemsSeleccionados.map((e) {
-        final last6codeSku = e['codeSku'].length >= 6
-            ? e['codeSku'].substring(e['codeSku'].length - 6)
-            : e['codeSku'];
         // parsear cantidad de forma robusta (acepta "9", "9.0", 9.0, etc.)
         final num? parsed = num.tryParse(e['quantity'].toString());
         final int cantidadInt = parsed == null
             ? 0
             : (parsed is double ? parsed.round() : parsed.toInt());
         return {
-          "posicion": last6codeSku,
+          "posicion": e['n_position_order'],
           "cantidad": cantidadInt,
+          'unidadMedida': e['unit_measure'],
+          'codigoArticulo': e['codeSku'],
+          'short_desc': e['short_desc'],
         };
       }).toList();
 
+      final filterPosCantidad = pos.map((e) {
+        return {
+          "posicion": e['posicion'],
+          "cantidad": e['cantidad'],
+        };
+      }).toList();
       final loginRes = await SapLipasamService().login();
       _sapToken = loginRes['token'];
       final consultar = await SapLipasamService().generarAlbaran(
@@ -169,10 +177,20 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
         fechaDeDocumento: fechaDocumento,
         fechaDeContabilizacion: fechaContabilizacion,
         numeroPedido: _orderNumberController.text,
-        posiciones: pos,
+        posiciones: filterPosCantidad,
         referenciaProveedor: _referenciaProveedorController.text,
       );
       final codeAlbaran = consultar['albaran'];
+      final products = pos.map((e) {
+        return {
+          "code_sku": e['codigoArticulo'],
+          "quantityValidated": e['cantidad'],
+          "unit_measure": e['unidadMedida'],
+          "short_desc": e['short_desc'],
+        };
+      }).toList();
+      await handleSubmitForProduct(products,
+          {'id_albaran': codeAlbaran, 'n_pedido': _orderNumberController.text});
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           snackBarFinalSuccessful('Item guardado'),
@@ -185,23 +203,25 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
           snackBarFinalError(errorMessage(e)),
         );
       }
+    } finally {
+      if (mounted) setState(() => _loadingSubmit = false);
     }
   }
 
-  Future<void> handleSubmitForProduct(Map<String, dynamic> p) async {
+  Future<void> handleSubmitForProduct(
+      List<Map<String, dynamic>> products, Map<String, dynamic> albaran) async {
     try {
       final formData = FormData.fromMap({
         'date': DateTime.now().toIso8601String(),
         'check_albaran': 1,
-        'check_price': 1,
+        'check_price': 0,
         'images_report': jsonEncode([]),
-        'products': jsonEncode([p]),
+        'products': jsonEncode(products),
         // id_albaran DEBERA VENIR DEL SAP
-        'id_albaran': '93459049082329834023904',
         'warehouse_current_id': _selectedWarehouse,
         'n_pedido': _orderNumberController.text,
         'n_proveedor': _providerNumberController.text,
-        'id_from_sap': '93459049082329834023904',
+        'id_albaran': albaran['id_albaran'],
       });
       await GetHttpClientCustom().postDio(
         context: context,
@@ -255,7 +275,20 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
           currentStep: _currentStep,
           physics: NeverScrollableScrollPhysics(),
           controlsBuilder: (context, details) {
-            final disabled = _loadingSap || _loadingSubmit;
+            final blocking = _currentStep == 2 &&
+                _itemsSeleccionados.any((sel) {
+                  final qty =
+                      num.tryParse((sel['quantity'] ?? '0').toString()) ?? 0;
+                  final pending = num.tryParse((sel['cantidad_pendiendte'] ??
+                              sel['cantidad_pendiente'] ??
+                              '0')
+                          .toString()) ??
+                      0;
+                  return qty > pending && sel['reported_excess'] != true;
+                });
+            final noItems = _currentStep == 2 && _itemsSeleccionados.isEmpty;
+            final disabled =
+                _loadingSap || _loadingSubmit || blocking || noItems;
             return Row(
               children: [
                 ElevatedButton(
@@ -264,7 +297,9 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                 if (_currentStep > 0) const SizedBox(width: 8),
                 if (_currentStep > 0)
                   OutlinedButton(
-                      onPressed: disabled ? null : details.onStepCancel,
+                      onPressed: (_loadingSap || _loadingSubmit)
+                          ? null
+                          : details.onStepCancel,
                       child: const Text('Atrás')),
               ],
             );
@@ -308,6 +343,13 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
             } else if (_currentStep == 1) {
               setState(() => _currentStep = 2);
             } else if (_currentStep == 2) {
+              if (_hasUnreportedExcesses()) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                      content: Text('Hay items con exceso sin reportar')),
+                );
+                return;
+              }
               if (_fechaDocumentoController.text.trim().isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
@@ -603,12 +645,62 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                       final code = sel['codeSku'] ?? '';
                       final qty = sel['quantity'] ?? '';
                       final desc = sel['short_desc'] ?? '';
+                      final pending = sel['cantidad_pendiendte'] ?? '';
+                      final qtyNum = num.tryParse(qty.toString()) ?? 0;
+                      final pendingNum = num.tryParse(pending.toString()) ?? 0;
+                      final exceeds = qtyNum > pendingNum;
+                      final reported = sel['reported_excess'] == true;
                       return Card(
                         margin: const EdgeInsets.only(bottom: 12),
-                        child: ListTile(
-                          title: Text('$desc'),
-                          subtitle: Text('Código: $code'),
-                          trailing: Text('Cant: $qty'),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('$desc'),
+                              Text('Código: $code'),
+                              Text(
+                                  'Cant recibida: $qty  |  Pendiente: $pending'),
+                              const SizedBox(height: 8),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  OutlinedButton(
+                                    onPressed: () {
+                                      setState(() {
+                                        _itemsSeleccionados.remove(sel);
+                                      });
+                                    },
+                                    child: const Text('Remover'),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  if (exceeds && !reported)
+                                    OutlinedButton(
+                                      onPressed: () {
+                                        setState(() {
+                                          sel['reported_excess'] = true;
+                                          _itemsSeleccionados.remove(sel);
+                                        });
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                              content: Text(
+                                                  'Incidencia reportada y item removido')),
+                                        );
+                                      },
+                                      child: const Text('Reportar incidencia'),
+                                    ),
+                                  if (exceeds && reported)
+                                    const Padding(
+                                      padding: EdgeInsets.only(left: 8.0),
+                                      child: Text('Exceso reportado',
+                                          style:
+                                              TextStyle(color: Colors.orange)),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     }).toList(),
