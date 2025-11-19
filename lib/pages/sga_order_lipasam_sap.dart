@@ -195,6 +195,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
         ScaffoldMessenger.of(context).showSnackBar(
           snackBarFinalSuccessful('Item guardado'),
         );
+        Navigator.of(context).pop();
       }
       setState(() => _loadingSubmit = false);
     } on DioException catch (e) {
