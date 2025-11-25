@@ -25,10 +25,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
   List<dynamic> _apiOptions = [];
   dynamic _selectedOption;
 
-  // Ubicaciones internas por almacen
-  List<dynamic> _internalOptions = [];
-  dynamic _selectedInternalOption;
-
   // Datos guardados por almacén
   // ignore: unused_field
   List<Map<String, dynamic>>? _savedByWarehouse;
