@@ -75,5 +75,9 @@ final Map<String, Function(BuildContext context)> modulesActives = {
   'sgav2_incidents': (BuildContext context) {
     RoutesV2().sgaQuarantineSearch(context: context);
   },
+  'sgav2_shipments': (BuildContext context) {
+    // RoutesV2().sgaShipmentsList(context: context);
+    RoutesV2().sgaQuarantineSearch(context: context);
+  },
 };
 // "gmao_assets2"

@@ -21,6 +21,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
   List<dynamic> _apiOptions = [];
   dynamic _selectedWarehouse;
   // Selector de almacén (igual que SgaLocationForm)
+  // ignore: unused_field
   bool _loadingOptions = false;
 
   void _showRecibirDialog(Map<String, dynamic> item) {
@@ -181,6 +182,9 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
         referenciaProveedor: _referenciaProveedorController.text,
       );
       final codeAlbaran = consultar['albaran'];
+      if (codeAlbaran == null) {
+        throw Exception('No se recibió código de albarán desde SAP');
+      }
       final products = pos.map((e) {
         return {
           "code_sku": e['codigoArticulo'],
@@ -293,8 +297,19 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
             return Row(
               children: [
                 ElevatedButton(
-                    onPressed: disabled ? null : details.onStepContinue,
-                    child: const Text('Continuar')),
+                  onPressed: disabled ? null : details.onStepContinue,
+                  child: _currentStep == 2 && _loadingSubmit
+                      ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(Colors.white),
+                          ),
+                        )
+                      : const Text('Continuar'),
+                ),
                 if (_currentStep > 0) const SizedBox(width: 8),
                 if (_currentStep > 0)
                   OutlinedButton(

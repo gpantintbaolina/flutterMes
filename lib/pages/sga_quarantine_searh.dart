@@ -1,9 +1,7 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
-import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 
@@ -32,9 +30,6 @@ class _SgaQuarantineSearhState extends State<SgaQuarantineSearh> {
   // ignore: unused_field
   List<Map<String, dynamic>>? _savedByWarehouse;
   List<Map<String, dynamic>> _savedList = [];
-  String _movementType = 'traslado';
-  final TextEditingController _dateController = TextEditingController();
-  final TextEditingController _plateController = TextEditingController();
   final Map<int, TextEditingController> _rowControllers = {};
   final Map<int, TextEditingController> _descRowControllers = {};
 
@@ -231,7 +226,6 @@ class _SgaQuarantineSearhState extends State<SgaQuarantineSearh> {
               final ctrl = _rowControllers[i] ??
                   TextEditingController(text: saved.toString());
               _rowControllers[i] = ctrl;
-              final descCtrl = TextEditingController();
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Column(
@@ -304,4 +298,3 @@ class _SgaQuarantineSearhState extends State<SgaQuarantineSearh> {
     );
   }
 }
-

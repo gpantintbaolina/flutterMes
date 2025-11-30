@@ -306,7 +306,7 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
       final List<String> photoPaths =
           prephotos.map((e) => e.toString()).toList();
       setState(() {
-        _currentStep = 1;
+        // _currentStep = 1;
         _packagingDamaged = photoPaths.isEmpty ? false : true;
         _uploadedPhotoPaths = photoPaths;
         albaranCheck = widget.details!['check_albaran'] == 1;
