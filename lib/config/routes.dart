@@ -33,6 +33,7 @@ import 'package:flutter_application_1/pages/sga_albaran_list.dart';
 import 'package:flutter_application_1/pages/sga_article_transfers_list.dart';
 import 'package:flutter_application_1/pages/sga_cross_docking_all.dart';
 import 'package:flutter_application_1/pages/sga_etiquet_list.dart';
+import 'package:flutter_application_1/pages/sga_expedition_providers.dart';
 import 'package:flutter_application_1/pages/sga_location_crossdoking_form.dart';
 import 'package:flutter_application_1/pages/sga_location_form.dart';
 import 'package:flutter_application_1/pages/sga_location_list.dart';
@@ -244,6 +245,12 @@ class RoutesV2 {
         CupertinoPageRoute(
             builder: (context) =>
                 SgaReceptionForm(idForm: idForm, justPrint: justPrint)));
+  }
+
+  sgaExpeditionProviders(
+      {required BuildContext context, int? idForm, bool goBack = false}) async {
+    return await Navigator.push(context,
+        CupertinoPageRoute(builder: (context) => SgaExpeditionProviders()));
   }
 
   sgaReceptionsList({required BuildContext context}) {

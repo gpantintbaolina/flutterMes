@@ -41,6 +41,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
   int _currentStep = 0;
   String _movementType = 'traslado';
   dynamic _step1Warehouse;
+  dynamic _locationInner;
   final List<Map<String, dynamic>> _pickedItems = [];
 
   @override
@@ -91,29 +92,74 @@ class _SgaLocationFormState extends State<SgaPicking> {
     }).toList();
   }
 
+  List<DropdownMenuItem> _buildItemsInner(List opts) {
+    final inners = opts
+        .where((o) => o['id'] == _step1Warehouse)
+        .map((o) {
+          if (o is Map) {
+            final locations = o['locations_into_warehouse'] ?? [];
+            return locations;
+          }
+          return [];
+        })
+        .expand((e) => e)
+        .toList();
+    return inners.map((o) {
+      if (o is Map) {
+        final val = o['id'];
+        final label = o['name'];
+        return DropdownMenuItem(value: val, child: Text(label));
+      }
+      return DropdownMenuItem(value: o, child: Text(o.toString()));
+    }).toList();
+  }
+
   handleSubmit() async {
     // Lógica para enviar el formulario
 
-    final FormData form = FormData.fromMap({
-      'id_warehouse_to': _step1Warehouse,
-      'id_warehouse_from': _selectedOption,
-      'vehicle_plate': _plateController.text.trim(),
-      'datetime': _dateController.text.trim(),
-      'articles': _pickedItems
-          .map((e) => {
-                'id': (e as Map)['article_id'],
-                'quantity': (e as Map)['quantity'] ?? 0,
-                'location_inner_id': (e as Map)['location_inner_id'],
-              })
-          .toList(),
-      'state': 'En proceso',
-      'group_uuid': DateTime.now().millisecondsSinceEpoch.toString(),
-    });
+    // final FormData form =
+    final dictionaryForm = {
+      'traslado': FormData.fromMap({
+        'id_warehouse_to': _step1Warehouse,
+        'id_warehouse_from': _selectedOption,
+        'vehicle_plate': _plateController.text.trim(),
+        'datetime': _dateController.text.trim(),
+        'articles': _pickedItems
+            .map((e) => {
+                  'id': (e as Map)['article_id'],
+                  'quantity': (e as Map)['quantity'] ?? 0,
+                  'location_inner_id': (e as Map)['location_inner_id'],
+                })
+            .toList(),
+        'state': 'En proceso',
+        'group_uuid': DateTime.now().millisecondsSinceEpoch.toString(),
+      }),
+      'traslado_interno': FormData.fromMap({
+        'id_warehouse_from': _step1Warehouse,
+        'id_warehouse_to': _step1Warehouse,
+        'id_location_inner_to': _locationInner,
+        'articles': _pickedItems
+            .map((e) => {
+                  'id': (e as Map)['article_id'],
+                  'quantity': (e as Map)['quantity'] ?? 0,
+                  'location_inner_id': (e as Map)['location_inner_id'],
+                })
+            .toList(),
+        'state': 'Transferido',
+        'datetime': DateTime.now().toIso8601String(),
+        'group_uuid': DateTime.now().millisecondsSinceEpoch.toString(),
+      })
+    };
+    final dictionaryPath = {
+      'traslado': 'api/v1/sga/articles/transfers/create/moving/articles',
+      'traslado_interno':
+          'api/v1/sga/articles/transfers/create/moving/articles/inner',
+    };
+    final form = dictionaryForm[_movementType];
     try {
       await GetHttpClientCustom().postDio(
         context: context,
-        urlPath:
-            'api/v1/sga/articles/transfers/create/moving/article', // ajustar si aplica
+        urlPath: dictionaryPath[_movementType], // ajustar si aplica
         jsonData: form,
       );
       if (mounted) {
@@ -152,6 +198,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
           };
         }).toList();
         setState(() {
+          _pickedItems.clear();
           _savedByWarehouse = list;
           _savedList = list;
           _rowControllers.clear();
@@ -183,6 +230,24 @@ class _SgaLocationFormState extends State<SgaPicking> {
     });
   }
 
+  void _onArticleSearchChangedLocal(String v) {
+    if (_debounce?.isActive ?? false) _debounce!.cancel();
+    _debounce = Timer(const Duration(milliseconds: 800), () {
+      setState(() {
+        _savedList = _savedByWarehouse!
+            .where((e) {
+              final article = e['article'];
+              final name = (article is Map)
+                  ? (article['short_desc']?.toString() ?? '')
+                  : '';
+              return name.toLowerCase().contains(v.trim().toLowerCase());
+            })
+            .map((e) => e)
+            .toList();
+      });
+    });
+  }
+
   @override
   void dispose() {
     _articleSearchController.dispose();
@@ -198,6 +263,48 @@ class _SgaLocationFormState extends State<SgaPicking> {
     super.dispose();
   }
 
+  handleGetArticlesByWarehouseAndLocation() async {
+    try {
+      final endpoint = 'api/v1/sga/warehouses/stocks/articles/$_step1Warehouse';
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: endpoint,
+        loader: true,
+      );
+      final List<dynamic> data = res['data'];
+      if (mounted) {
+        final list = List<Map<String, dynamic>>.from(data)
+            .where((e) => e['location_inner_id'] != _locationInner)
+            .map((e) {
+          return {
+            ...e,
+            'stock_quantity_from_q': e['stock_quantity'] ?? 0,
+          };
+        }).toList();
+        setState(() {
+          _pickedItems.clear();
+          _savedByWarehouse = list;
+          _savedList = list;
+          _rowControllers.clear();
+          _descRowControllers.clear();
+          for (int i = 0; i < _savedList.length; i++) {
+            final s = int.tryParse('${_savedList[i]['stock_quantity']}') ?? 0;
+            _rowControllers[i] = TextEditingController(text: s.toString());
+            _descRowControllers[i] = TextEditingController();
+          }
+        });
+      }
+    } on DioException catch (e) {
+      if (mounted && e.response!.statusCode == 404) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalError(errorMessage(DioException(
+              requestOptions: RequestOptions(path: ''),
+              message: 'No se encontraron artículos'))),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ScaffoldGetAssetsComponent(
@@ -205,7 +312,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
       widgetList: [
         Stepper(
           currentStep: _currentStep,
-          onStepContinue: () {
+          onStepContinue: () async {
             if (_currentStep == 0) {
               if (_movementType == 'traslado') {
                 if (_dateController.text.trim().isEmpty) {
@@ -221,6 +328,21 @@ class _SgaLocationFormState extends State<SgaPicking> {
                   return;
                 }
               }
+              if (_movementType == 'traslado_interno') {
+                if (_step1Warehouse == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    snackBarFinalError('Seleccione almacén origen'),
+                  );
+                  return;
+                }
+                if (_locationInner == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    snackBarFinalError('Seleccione ubicación destino interna'),
+                  );
+                  return;
+                }
+                await handleGetArticlesByWarehouseAndLocation();
+              }
               setState(() => _currentStep = 1);
             } else if (_currentStep == 1) {
               if (_pickedItems.isEmpty) {
@@ -231,7 +353,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
               }
               setState(() => _currentStep = 2);
             } else if (_currentStep == 2) {
-              print(' qwewq');
               handleSubmit();
             }
           },
@@ -252,8 +373,17 @@ class _SgaLocationFormState extends State<SgaPicking> {
                 children: [
                   const Text('Seleccione tipo de movimiento'),
                   RadioListTile<String>(
-                    title: const Text('Traslado'),
+                    title: const Text('Traslado a otro almacén'),
                     value: 'traslado',
+                    groupValue: _movementType,
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setState(() => _movementType = v);
+                    },
+                  ),
+                  RadioListTile<String>(
+                    title: const Text('Traslado dentro del mismo almacén'),
+                    value: 'traslado_interno',
                     groupValue: _movementType,
                     onChanged: (v) {
                       if (v == null) return;
@@ -266,6 +396,48 @@ class _SgaLocationFormState extends State<SgaPicking> {
                     groupValue: _movementType,
                     onChanged: null,
                   ),
+                  if (_movementType == 'traslado_interno') ...[
+                    const SizedBox(height: 12),
+                    _loadingOptions
+                        ? const LinearProgressIndicator()
+                        : SelectComponent(
+                            label: 'Almacén origen *',
+                            items: _buildItems(_apiOptions),
+                            value: _step1Warehouse,
+                            onChanged: (v) {
+                              setState(() {
+                                _locationInner = null;
+                                _step1Warehouse = v;
+                                _pickedItems.clear();
+                                _selectedOption = null;
+                                _savedList = [];
+                                // if (_selectedOption == _step1Warehouse) {
+                                //   _selectedOption = null;
+                                //   _savedList = [];
+                                //   _pickedItems.clear();
+                                // }
+                              });
+                            },
+                          ),
+                    const SizedBox(height: 12),
+                    _loadingOptions && _step1Warehouse == null
+                        ? SizedBox.shrink()
+                        : SelectComponent(
+                            label: 'Ubicación destino interna',
+                            items: _buildItemsInner(_apiOptions),
+                            value: _locationInner,
+                            onChanged: (v) {
+                              setState(() {
+                                _locationInner = v;
+                                if (_selectedOption == _locationInner) {
+                                  _selectedOption = null;
+                                  _savedList = [];
+                                  _pickedItems.clear();
+                                }
+                              });
+                            },
+                          ),
+                  ],
                   if (_movementType == 'traslado') ...[
                     const SizedBox(height: 12),
                     TextFormField(
@@ -335,43 +507,72 @@ class _SgaLocationFormState extends State<SgaPicking> {
                   _loadingOptions
                       ? const LinearProgressIndicator()
                       : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            SelectComponent(
-                              label: 'Seleccionar almacén origen',
-                              items: _buildItems(_apiOptions.where((o) {
-                                if (_step1Warehouse == null) return true;
-                                if (o is Map) {
-                                  final id =
-                                      o['id'] ?? o['value'] ?? o['code'] ?? o;
-                                  return id != _step1Warehouse;
-                                }
-                                return o != _step1Warehouse;
-                              }).toList()),
-                              value: _selectedOption,
-                              onChanged: (v) async {
-                                setState(() {
-                                  _selectedOption = v;
-                                });
-                                if (v != null &&
-                                    _articleSearchQuery.isNotEmpty) {
-                                  handleArticlesFetch(v,
-                                      query: _articleSearchQuery);
-                                }
-                              },
-                              validator: (v) => v == null ? 'Requerido' : null,
-                            ),
-                            const SizedBox(height: 12),
-                            if (_selectedOption != null)
-                              TextField(
-                                controller: _articleSearchController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Buscar artículo',
-                                  border: OutlineInputBorder(),
-                                  isDense: true,
-                                ),
-                                onChanged: _onArticleSearchChanged,
-                              ),
+                            _movementType == 'traslado'
+                                ? Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      SelectComponent(
+                                        label: 'Seleccionar almacén origen',
+                                        items:
+                                            _buildItems(_apiOptions.where((o) {
+                                          if (_step1Warehouse == null)
+                                            return true;
+                                          if (o is Map) {
+                                            final id = o['id'] ??
+                                                o['value'] ??
+                                                o['code'] ??
+                                                o;
+                                            return id != _step1Warehouse;
+                                          }
+                                          return o != _step1Warehouse;
+                                        }).toList()),
+                                        value: _selectedOption,
+                                        onChanged: (v) async {
+                                          setState(() {
+                                            _selectedOption = v;
+                                          });
+                                          if (v != null &&
+                                              _articleSearchQuery.isNotEmpty) {
+                                            handleArticlesFetch(v,
+                                                query: _articleSearchQuery);
+                                          }
+                                        },
+                                        validator: (v) =>
+                                            v == null ? 'Requerido' : null,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      if (_selectedOption != null)
+                                        TextField(
+                                          controller: _articleSearchController,
+                                          decoration: const InputDecoration(
+                                            labelText: 'Buscar artículo',
+                                            border: OutlineInputBorder(),
+                                            isDense: true,
+                                          ),
+                                          onChanged: _onArticleSearchChanged,
+                                        ),
+                                    ],
+                                  )
+                                : SizedBox.shrink(),
+                            _movementType == 'traslado_interno'
+                                ? Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      TextField(
+                                        controller: _articleSearchController,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Buscar artículo',
+                                          border: OutlineInputBorder(),
+                                          isDense: true,
+                                        ),
+                                        onChanged: _onArticleSearchChangedLocal,
+                                      ),
+                                    ],
+                                  )
+                                : SizedBox.shrink(),
                           ],
                         ),
                   const SizedBox(height: 12),
@@ -530,14 +731,27 @@ class _SgaLocationFormState extends State<SgaPicking> {
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Almacén traslado: ${_apiOptions.firstWhere((o) {
-                              final id = (o is Map)
-                                  ? (o['id'] ?? o['value'] ?? o['code'] ?? o)
-                                  : o;
-                              return id == _step1Warehouse;
-                            }, orElse: () => {
-                                  'name': _step1Warehouse
-                                })['name'] ?? _step1Warehouse}'),
+                        _movementType == 'traslado'
+                            ? Text(
+                                'Almacén traslado: ${_apiOptions.firstWhere((o) {
+                                      final id = (o is Map)
+                                          ? (o['id'] ??
+                                              o['value'] ??
+                                              o['code'] ??
+                                              o)
+                                          : o;
+                                      return id == _step1Warehouse;
+                                    }, orElse: () => {
+                                          'name': _step1Warehouse
+                                        })['name'] ?? _step1Warehouse}')
+                            : SizedBox.shrink(),
+                        // _movementType == 'traslado_interno'
+                        //     ? Text(
+                        //         'Ubicación destino interna: ${_apiOptions.firstWhere((o) {
+                        //         final id = o['id'];
+                        //         return id == _locationInner;
+                        //       })['name']}')
+                        //     : SizedBox.shrink(),
                         const SizedBox(height: 8),
                         Text('Artículos distintos: ${_pickedItems.length}'),
                         Text(
