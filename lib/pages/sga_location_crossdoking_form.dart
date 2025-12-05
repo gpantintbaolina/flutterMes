@@ -217,13 +217,14 @@ class _SgaLocationCrossDockingFormState
                 'reception_id': (e as Map)['id'],
               })
           .toList(),
-      'state': 'En proceso',
+      'status_id': 1,
       'group_uuid': DateTime.now().millisecondsSinceEpoch.toString(),
     });
     try {
       await GetHttpClientCustom().postDio(
         context: context,
-        urlPath: 'api/v1/sga/articles/transfers/create', // ajustar si aplica
+        urlPath:
+            'api/v1/sga/articles/transfers/create/crossdocking', // ajustar si aplica
         jsonData: form,
       );
       if (mounted) {

@@ -89,7 +89,7 @@ class _SgaQuarantineSearhState extends State<SgaQuarantineSearh> {
     // try {
     //   await GetHttpClientCustom().postDio(
     //     context: context,
-    //     urlPath: 'api/v1/sga/articles/transfers/create', // ajustar si aplica
+
     //     jsonData: form,
     //   );
     //   if (mounted) {

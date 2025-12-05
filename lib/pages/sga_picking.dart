@@ -131,7 +131,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
                   'location_inner_id': (e as Map)['location_inner_id'],
                 })
             .toList(),
-        'state': 'En proceso',
+        'status_id': 1,
         'group_uuid': DateTime.now().millisecondsSinceEpoch.toString(),
       }),
       'traslado_interno': FormData.fromMap({
@@ -145,7 +145,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
                   'location_inner_id': (e as Map)['location_inner_id'],
                 })
             .toList(),
-        'state': 'Transferido',
+        'status_id': 1,
         'datetime': DateTime.now().toIso8601String(),
         'group_uuid': DateTime.now().millisecondsSinceEpoch.toString(),
       })
@@ -621,7 +621,8 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                                   CrossAxisAlignment.start,
                                               children: [
                                                 const Text(
-                                                    'Ubicación interna: '),
+                                                  'Ubicación interna: ',
+                                                ),
                                                 Text(
                                                     '${item['location_inner']?['name']}'),
                                               ],

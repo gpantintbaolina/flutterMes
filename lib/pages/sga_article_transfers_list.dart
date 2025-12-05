@@ -70,7 +70,7 @@ class _SgaArticleTransfersListState extends State<SgaArticleTransfersList> {
           'Usuario que envió': element?['responsible']?['fullName'] ?? '',
           'Cantidad enviada': element?['quantity'] ?? '',
           'Fecha de envío': element?['transfer_date'] ?? '',
-          'Estado': element?['status'] ?? '',
+          'Estado': 'En proceso',
         };
       },
     );

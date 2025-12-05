@@ -107,8 +107,7 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
             onPressed: () {
               if (formKey.currentState?.validate() != true) return;
               Navigator.of(ctx).pop();
-              _updateGroupState('faltaron articulos', transferId,
-                  saved: ctrl.text);
+              _updateGroupState(6, transferId, saved: ctrl.text);
             },
             child: const Text('Guardar'),
           ),
@@ -117,7 +116,7 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
     );
   }
 
-  Future<void> _updateGroupState(String state, String transferId,
+  Future<void> _updateGroupState(int state, String transferId,
       {String saved = '0'}) async {
     if (transferId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -129,7 +128,8 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
       await GetHttpClientCustom().postDio(
         context: context,
         urlPath: 'api/v1/sga/articles/transfers/group/$transferId',
-        jsonData: FormData.fromMap({'state': state, 'saved': saved}),
+        jsonData:
+            FormData.fromMap({'status_id': state.toInt(), 'saved': saved}),
         loader: true,
       );
       if (!mounted) return;
@@ -258,19 +258,19 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
                                 const SizedBox(height: 4),
                                 Text('Cantidad: $qty'),
                                 Text('Fecha: $date'),
-                                Text('Estado: $status'),
+                                Text('Estado: En proceso'),
                                 const SizedBox(height: 8),
                                 Wrap(
                                   children: [
                                     ElevatedButton(
                                       onPressed: () => _updateGroupState(
-                                          'Recibido', transferId.toString()),
+                                          5, transferId.toString()),
                                       child: const Text('Recibido'),
                                     ),
                                     const SizedBox(width: 8),
                                     OutlinedButton(
                                       onPressed: () => _updateGroupState(
-                                          'Denegado', transferId.toString()),
+                                          2, transferId.toString()),
                                       child: const Text('Denegado'),
                                     ),
                                     const SizedBox(width: 8),

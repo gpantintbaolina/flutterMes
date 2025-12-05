@@ -1,8 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
+import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 
@@ -75,45 +77,6 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
     }
   }
 
-  handleSubmit() async {
-    // Lógica para enviar el formulario
-
-    // final FormData form = FormData.fromMap({
-    //   'id_warehouse_to': _selectedOption,
-    //   'vehicle_plate': _plateController.text.trim(),
-    //   'datetime': _dateTimeController.text.trim(),
-    //   'articles': _apiArticleFromAlbaran
-    //       .map((e) => {
-    //             'id': ((e as Map)['article'] as Map?)?['id'],
-    //             'saved': (e as Map)['saved'],
-    //             'quantity': (e as Map)['quantity'] ?? 0,
-    //             'reception_id': (e as Map)['id'],
-    //           })
-    //       .toList(),
-    //   'state': 'En proceso',
-    //   'group_uuid': DateTime.now().millisecondsSinceEpoch.toString(),
-    // });
-    // try {
-    //   await GetHttpClientCustom().postDio(
-    //     context: context,
-    //     urlPath: 'api/v1/sga/articles/transfers/create', // ajustar si aplica
-    //     jsonData: form,
-    //   );
-    //   if (mounted) {
-    //     ScaffoldMessenger.of(context).showSnackBar(
-    //       snackBarFinalSuccessful('Formulario enviado correctamente'),
-    //     );
-    //     Navigator.of(context).pop(); // Volver a la pantalla anterior
-    //   }
-    // } on DioException catch (e) {
-    //   if (mounted) {
-    //     ScaffoldMessenger.of(context).showSnackBar(
-    //       snackBarFinalError(errorMessage(e)),
-    //     );
-    //   }
-    // }
-  }
-
   List<DropdownMenuItem> _buildItems(List opts) {
     return opts.map((o) {
       if (o is Map) {
@@ -154,6 +117,49 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
     } catch (_) {}
   }
 
+  handleSubmit() async {
+    // Lógica para enviar el formulario
+
+    final FormData form = FormData.fromMap({
+      'id_warehouse_to': null,
+      'id_warehouse_from': _selectedOption,
+      'vehicle_plate': null,
+      'datetime': DateTime.now().toIso8601String(),
+      'articles': _repairList
+          .map((e) => {
+                'id': (e as Map)['article']['id'],
+                'quantity': (e as Map)['quantity'] ?? 0,
+                'location_inner_id': (e as Map)['location_inner_id'],
+                'provider_selected_id':
+                    _selectedProviderByRepairIndex[_repairList.indexOf(e)],
+              })
+          .toList(),
+      'status_id': 4,
+      'group_uuid': DateTime.now().millisecondsSinceEpoch.toString(),
+    });
+
+    try {
+      await GetHttpClientCustom().postDio(
+        context: context,
+        urlPath:
+            'api/v1/sga/articles/transfers/create/moving/articles/storeMovingArticleToProvider', // ajustar si aplica
+        jsonData: form,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalSuccessful('Formulario enviado correctamente'),
+        );
+        Navigator.of(context).pop(); // Volver a la pantalla anterior
+      }
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalError(errorMessage(e)),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ScaffoldGetAssetsComponent(
@@ -161,10 +167,12 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
       widgetList: [
         Stepper(
           currentStep: _currentStep,
+          physics: NeverScrollableScrollPhysics(),
           onStepContinue: () {
             if (_currentStep == 0) {
               setState(() => _currentStep = 1);
             } else if (_currentStep == 1) {
+              if (!(_formKey.currentState?.validate() ?? false)) return;
               handleSubmit();
             }
           },
@@ -179,6 +187,7 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
               content: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const SizedBox(height: 12),
                   _loadingOptions
                       ? const Padding(
                           padding: EdgeInsets.symmetric(vertical: 8.0),
@@ -257,6 +266,7 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
                         final name = (article is Map)
                             ? (article['short_desc']?.toString() ?? '')
                             : '';
+
                         final saved = int.tryParse(
                                 '${_savedList[originalIndex]['stock_quantity']}') ??
                             0;
@@ -319,15 +329,47 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
                                         (r) =>
                                             (r['article'] as Map?)?['id'] ==
                                             articleId);
+                                    // actualizar o agregar si no existe y si tienen misma ubicación interna
                                     if (idxRepair >= 0) {
-                                      _repairList[idxRepair]['quantity'] =
-                                          (_repairList[idxRepair]['quantity']
-                                                  as int) +
-                                              useQty;
-                                    } else {
+                                      final existing = _repairList[idxRepair];
+                                      final idxLocationInnerExisting =
+                                          _repairList.indexWhere((r) =>
+                                              (r['article'] as Map?)?['id'] ==
+                                                  articleId &&
+                                              r['location_inner_id'] ==
+                                                  item['location_inner_id']);
+                                      if (idxLocationInnerExisting == -1) {
+                                        _repairList.add({
+                                          'article': article,
+                                          'quantity': useQty,
+                                          'location_inner_id':
+                                              item['location_inner_id'],
+                                          'location_inner':
+                                              item['location_inner'],
+                                          'providers': (article is Map &&
+                                                  article['providers'] is List)
+                                              ? List<Map<String, dynamic>>.from(
+                                                  article['providers'])
+                                              : <Map<String, dynamic>>[],
+                                        });
+                                      } else {
+                                        _repairList[idxLocationInnerExisting]
+                                            ['quantity'] = (_repairList[
+                                                    idxLocationInnerExisting]
+                                                ['quantity'] as int) +
+                                            useQty;
+                                      }
+                                      //   &&
+                                      //     item['location_inner_id'] ==
+                                      //         _repairList[idxRepair]
+                                      //             ['location_inner']['id']
+                                    }
+                                    if (idxRepair == -1) {
                                       _repairList.add({
                                         'article': article,
                                         'quantity': useQty,
+                                        'location_inner_id':
+                                            item['location_inner_id'],
                                         'location_inner':
                                             item['location_inner'],
                                         'providers': (article is Map &&
@@ -409,6 +451,8 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
                                         .toList(),
                                     onChanged: (v) => setState(() =>
                                         _selectedProviderByRepairIndex[i] = v),
+                                    validator: (v) =>
+                                        v == null ? 'Requerido' : null,
                                   ),
                               ],
                             ),
