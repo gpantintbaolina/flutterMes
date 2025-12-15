@@ -298,6 +298,52 @@ class GetHttpClientCustom {
     }
   }
 
+  getUrlAdmin(
+      {required BuildContext context,
+      required urlPath,
+      loader = true,
+      required mounted}) async {
+    final tokenUser =
+        Provider.of<SharedPreferencesProvider>(context, listen: false).tokenNew;
+    final tenant =
+        Provider.of<SharedPreferencesProvider>(context, listen: false).tenant;
+    final Uri choiceTenant =
+        Uri.parse('https://api.admin.app.getassets-e.com/$urlPath');
+    if (loader == true && mounted == true) {
+      showLoaderComponent(context);
+    }
+
+    HttpClientRequest request = await httpClient.getUrl(choiceTenant);
+    request.headers.set('content-type', 'application/json');
+    request.headers.set('accept', '*/*');
+    request.headers.set('authorization', 'Bearer $tokenUser');
+    HttpClientResponse response = await request.close();
+
+    if (loader == true && mounted == true) {
+      // ignore: use_build_context_synchronously
+      closeDialog(context);
+    }
+
+    if (response.statusCode == 200) {
+      final reply = await response.transform(utf8.decoder).join();
+      final Map map = jsonDecode(reply);
+      return map;
+    } else {
+      // ignore: use_build_context_synchronously
+      if (response.statusCode == 302 || response.statusCode == 401) {
+        await urlTokenDie(resStatus: 401, context: context, map: {});
+      } else {
+        final reply = await response.transform(utf8.decoder).join();
+        print(reply);
+        final Map map = reply.toLowerCase().contains('<!doctype html>')
+            ? {}
+            : jsonDecode(reply);
+        await urlTokenDie(
+            resStatus: response.statusCode, context: context, map: map);
+      }
+    }
+  }
+
   postUrl(
       {required BuildContext context,
       required urlPath,

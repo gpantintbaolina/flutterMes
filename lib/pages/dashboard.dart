@@ -18,6 +18,7 @@ import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:in_app_update/in_app_update.dart';
+import 'package:in_app_update_me/in_app_update_me.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 
@@ -36,6 +37,7 @@ class DashboardPage extends StatefulWidget {
 class _DashboardPageState extends State<DashboardPage> {
   // DashboardPage _player = DashboardPage();
   // AppUpdateInfo? _updateInfo;
+  final InAppUpdateMe _inAppUpdate = InAppUpdateMe();
   double currentSeg = 0;
   List<Module> currentModules = [];
   Set<int> aa = {};
@@ -54,7 +56,9 @@ class _DashboardPageState extends State<DashboardPage> {
     super.initState();
 
     handleModules();
-    checkForUpdate();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      checkDirectUpdate2();
+    });
   }
 
   handleNotification() {
@@ -93,6 +97,17 @@ class _DashboardPageState extends State<DashboardPage> {
     }).catchError((e) {
       snackBarFinalErrorFull(context: context, e: e.toString());
     });
+  }
+
+  Future<void> checkDirectUpdate2() async {
+    final updateInfo = await GetHttpClientCustom().getUrlAdmin(
+        context: context, mounted: mounted, urlPath: 'api/v1/apk/1');
+    // print('$updateInfo updateInfo $currentVersion');
+    if (updateInfo['data'] == true) {
+      // Download and install directly
+      await _inAppUpdate.downloadAndInstallUpdate(
+          'https://api.admin.app.getassets-e.com/api/v1/download/apk');
+    }
   }
 
   handleModules() async {
@@ -227,7 +242,7 @@ class _DashboardPageState extends State<DashboardPage> {
                               onPressed: () async {
                                 Navigator.pop(context);
                                 await handleModules();
-                                await checkForUpdate();
+                                checkDirectUpdate2();
                               },
                               child: 'Recargar Menu')
                         ],
