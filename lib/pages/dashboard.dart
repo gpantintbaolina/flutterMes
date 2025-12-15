@@ -244,7 +244,13 @@ class _DashboardPageState extends State<DashboardPage> {
                                 await handleModules();
                                 checkDirectUpdate2();
                               },
-                              child: 'Recargar Menu')
+                              child: 'Recargar Menu'),
+                          ButtonElevatorComponent(
+                              onPressed: () {
+                                Navigator.pop(context);
+                                checkDirectUpdate2();
+                              },
+                              child: 'Actualizar aplicación'),
                         ],
                       ));
                 }),
