@@ -28,8 +28,9 @@ echo "Versión actualizada a $new_version"
 
 echo "String currentVersion = '$new_version';" > lib/config/version.dart
 
-# Ejecuta el comando de Flutter y espera a que termine
-flutter build appbundle --release &&
+# Ejecuta el comando de Flutter y espera a que termin
+# flutter build appbundle --release
+flutter build apk &&
 
 # Continúa con el resto de las tareas solo si el build fue exitoso
 echo "String domainDefine = 'preprod-dynamic.getassets-e.com/';
