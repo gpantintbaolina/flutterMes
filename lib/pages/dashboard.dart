@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:android_intent_plus/android_intent.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -100,16 +103,30 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> checkDirectUpdate2() async {
-    final updateInfo = await GetHttpClientCustom().getUrlAdmin(
-        context: context,
-        mounted: mounted,
-        urlPath: 'api/v1/apk/$currentVersion');
-    print('$updateInfo updateInfo $currentVersion');
-    if (updateInfo['data'] == true) {
-      // Download and install directly
-      await _inAppUpdate.downloadAndInstallUpdate(
-          'https://api.admin.app.getassets-e.com/api/v1/download/apk');
+    if (Platform.isAndroid) {
+      // final intent = AndroidIntent(
+      //     action: 'android.settings.MANAGE_UNKNOWN_APP_SOURCES',
+      //     data: 'package:com.get.assets');
+      // await intent.launch();
+      final updateInfo = await GetHttpClientCustom().getUrlAdmin(
+          context: context,
+          mounted: mounted,
+          urlPath: 'api/v1/apk/$currentVersion');
+      print('$updateInfo updateInfo $currentVersion');
+      if (updateInfo['data'] == true) {
+        // Download and install directly
+        downloadApk();
+      }
     }
+  }
+
+  downloadApk() {
+    // Abrir navegador para descargar el APK
+    final intent = AndroidIntent(
+        action: 'action_view',
+        package: 'com.android.chrome',
+        data: 'https://api.admin.app.getassets-e.com/api/v1/download/apk');
+    intent.launch();
   }
 
   handleModules() async {
