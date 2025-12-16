@@ -34,6 +34,7 @@ import 'package:flutter_application_1/interfaces_frontend/general_doc_interface.
 import 'package:flutter_application_1/interfaces_frontend/gmao_asset_interface.dart';
 import 'package:flutter_application_1/interfaces_frontend/gmao_monitoreo_interface.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
+import 'package:flutter_application_1/provider/tenant_client.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:provider/provider.dart';
 
@@ -96,6 +97,12 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     // TODO: implement dispose
     super.dispose();
     detenerTimer();
+  }
+
+  bool shouldHideComponent(String componentKey, String subKey) {
+    final tenantClientProvider =
+        Provider.of<TenantClientProvider>(context, listen: false);
+    return tenantClientProvider.hasToHideComponent(componentKey, subKey);
   }
 
   void diferenciaEnSegundos(String fechaString) {
@@ -440,8 +447,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
             urlPath: 'api/v1/gmao/order2/docs/${widget.id}',
             jsonData: formDataFull);
         // ignore: use_build_context_synchronously
-        ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalSuccessful('Documento adjuntado'));
+        // ScaffoldMessenger.of(context)
+        //     .showSnackBar(snackBarFinalSuccessful('Documento adjuntado'));
       }
       handleRegister();
     } on DioException catch (e) {
@@ -484,6 +491,9 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   }
 
   Widget btnFinDeJornada() {
+    if (shouldHideComponent('gmao_operations_edit', 'btn_fin_de_jornada')) {
+      return SizedBox.shrink();
+    }
     return ButtonElevatorComponent(
         colorBg: Theme.of(context).colorScheme.onSurface,
         colorString: Theme.of(context).colorScheme.surface,
@@ -548,6 +558,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   }
 
   Widget btnFaltaRecambio() {
+    if (shouldHideComponent(
+        'gmao_operations_edit', 'btn_no_work_by_recambios')) {
+      return SizedBox.shrink();
+    }
     return ButtonElevatorComponent(
       onPressed: () async {
         final DateTime currentTime = DateTime.timestamp();
@@ -722,25 +736,30 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                               : Padding(
                                   padding:
                                       const EdgeInsets.symmetric(vertical: 8.0),
-                                  child: Row(
-                                    children: [
-                                      Flexible(
-                                        child: CheckboxComponent(
-                                            onChanged: (a) {
-                                              setState(() {
-                                                makeChecklist = !makeChecklist;
-                                              });
-                                            },
-                                            value: makeChecklist),
-                                      ),
-                                      Flexible(
-                                        child: TextSingleComponent(
-                                            fontWeight: FontWeight.bold,
-                                            textContent:
-                                                'Hacer checklist de calidad'),
-                                      )
-                                    ],
-                                  ),
+                                  child: !shouldHideComponent(
+                                          'gmao_operations_edit',
+                                          'checklist_de_calidad')
+                                      ? Row(
+                                          children: [
+                                            Flexible(
+                                              child: CheckboxComponent(
+                                                  onChanged: (a) {
+                                                    setState(() {
+                                                      makeChecklist =
+                                                          !makeChecklist;
+                                                    });
+                                                  },
+                                                  value: makeChecklist),
+                                            ),
+                                            Flexible(
+                                              child: TextSingleComponent(
+                                                  fontWeight: FontWeight.bold,
+                                                  textContent:
+                                                      'Hacer checklist de calidad'),
+                                            )
+                                          ],
+                                        )
+                                      : SizedBox.shrink(),
                                 ),
                           TextFieldComponent(
                             label: 'Notas',
@@ -1336,18 +1355,20 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                 // TextButtonWithIcon(label: 'Recambios', icon: Icons.list_alt, onClick: () {
                 //   showDialogComponent(context, content: ,)
                 // },),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8.0),
-                  child: ExpansionTileComponent(
-                      childTitle: TextButtonWithIconChildren(
-                        label: 'Tareas',
-                        icon: Icons.list_alt,
-                        offBorder: true,
-                        // width: 300,
-                        onClick: taskss.isEmpty ? null : () {},
-                      ),
-                      children: [...tasks()]),
-                ),
+                !shouldHideComponent('gmao_operations_edit', 'btn_tasks')
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8.0),
+                        child: ExpansionTileComponent(
+                            childTitle: TextButtonWithIconChildren(
+                              label: 'Tareas',
+                              icon: Icons.list_alt,
+                              offBorder: true,
+                              // width: 300,
+                              onClick: taskss.isEmpty ? null : () {},
+                            ),
+                            children: [...tasks()]),
+                      )
+                    : SizedBox.shrink(),
 
                 TextButtonWithIcon(
                   label: 'Tomar Foto',
@@ -1388,7 +1409,9 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         label: 'Documentos',
                         onChanged: (a) {},
                       ),
-                monitoreoInterface == null
+                monitoreoInterface == null &&
+                        !shouldHideComponent(
+                            'gmao_operations_edit', 'btn_request_recambios')
                     ? ReplacementListComponentGmaoOperations(
                         id: idAssetGeneral ?? 0,
                         idOrder: widget.id,
@@ -1397,7 +1420,9 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         onChanged: (a) {},
                       )
                     : SizedBox.shrink(),
-                monitoreoInterface == null
+                monitoreoInterface == null &&
+                        !shouldHideComponent(
+                            'gmao_operations_edit', 'btn_list_recambios')
                     ? Padding(
                         padding: const EdgeInsets.only(bottom: 16.0),
                         child: TextButtonWithIcon(

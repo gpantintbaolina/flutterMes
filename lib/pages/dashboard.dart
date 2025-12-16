@@ -19,9 +19,9 @@ import 'package:flutter_application_1/interfaces_frontend/menu_interface.dart';
 import 'package:flutter_application_1/lang/global.dart';
 import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
+import 'package:flutter_application_1/provider/tenant_client.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:in_app_update/in_app_update.dart';
-import 'package:in_app_update_me/in_app_update_me.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 
@@ -40,7 +40,6 @@ class DashboardPage extends StatefulWidget {
 class _DashboardPageState extends State<DashboardPage> {
   // DashboardPage _player = DashboardPage();
   // AppUpdateInfo? _updateInfo;
-  final InAppUpdateMe _inAppUpdate = InAppUpdateMe();
   double currentSeg = 0;
   List<Module> currentModules = [];
   Set<int> aa = {};
@@ -58,8 +57,13 @@ class _DashboardPageState extends State<DashboardPage> {
   void initState() {
     super.initState();
 
-    handleModules();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      handleModules();
+      final tenant =
+          Provider.of<SharedPreferencesProvider>(context, listen: false)
+              .justTenant;
+      Provider.of<TenantClientProvider>(context, listen: false)
+          .updateTenantClient(tenant);
       checkDirectUpdate2();
     });
   }
