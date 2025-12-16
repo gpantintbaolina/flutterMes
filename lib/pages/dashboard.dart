@@ -101,8 +101,10 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> checkDirectUpdate2() async {
     final updateInfo = await GetHttpClientCustom().getUrlAdmin(
-        context: context, mounted: mounted, urlPath: 'api/v1/apk/1');
-    // print('$updateInfo updateInfo $currentVersion');
+        context: context,
+        mounted: mounted,
+        urlPath: 'api/v1/apk/$currentVersion');
+    print('$updateInfo updateInfo $currentVersion');
     if (updateInfo['data'] == true) {
       // Download and install directly
       await _inAppUpdate.downloadAndInstallUpdate(
@@ -250,6 +252,8 @@ class _DashboardPageState extends State<DashboardPage> {
                                 Navigator.pop(context);
                                 checkDirectUpdate2();
                               },
+                              colorString:
+                                  Theme.of(context).colorScheme.onSecondary,
                               child: 'Actualizar aplicación'),
                         ],
                       ));

@@ -60,7 +60,6 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
         context: context,
         urlPath: 'api/v1/gmao/monitoring/${widget.gmaoMonitoreoInterface.id}',
       );
-
       setState(() {
         gmaoMonitoreoInterfaceFull =
             GmaoMonitoreoInterface.fromJson(response['data']);
@@ -507,8 +506,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
                 },
               ).toList();
 
-              if (keyForm.currentState?.validate() == true &&
-                  validator.isEmpty) {
+              if (keyForm.currentState?.validate() == true) {
                 final a = await showDialogComponent(context,
                     content: Column(
                       mainAxisSize: MainAxisSize.min,

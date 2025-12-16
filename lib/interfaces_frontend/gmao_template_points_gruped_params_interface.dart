@@ -18,14 +18,14 @@ class GmaoTemplatePointsGrupedParamsInterface {
   final int? requested;
   final Map others;
   final GmaoMonitereoSelector? gmaoMonitoreoSelector;
-  final GmaoAssetInterface asset;
+  final GmaoAssetInterface? asset;
   final TextEditingController controller = TextEditingController();
   final FocusNode focusNode = FocusNode();
 
   GmaoTemplatePointsGrupedParamsInterface(
       {required this.id,
       required this.monitoringTemplateId,
-      required this.asset,
+      this.asset,
       this.parameterTypeId,
       required this.individualAssetId,
       required this.parameterName,
@@ -45,7 +45,9 @@ class GmaoTemplatePointsGrupedParamsInterface {
       id: json['id'],
       parameterName: json['parameter_name'],
       parameterTypeId: json['parameter_type_id'],
-      asset: GmaoAssetInterface.fromJson(json['individual_asset']),
+      asset: json['individual_asset'] != null
+          ? GmaoAssetInterface.fromJson(json['individual_asset'])
+          : null,
       monitoringTemplateId: json['monitoring_template_id'],
       individualAssetId: json['individual_asset_id'],
       unitOfMeasurement: json['unit_of_measure'],
