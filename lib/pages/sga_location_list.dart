@@ -81,10 +81,8 @@ class _SgaLocationListState extends State<SgaLocationList> {
         }), // ajustar si aplica
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalSucessFull(
-              context: context, e: 'Artículo actualizado correctamente'),
-        );
+        snackBarFinalSucessFull(
+            context: context, e: 'Artículo actualizado correctamente');
       }
     } catch (e) {
       if (mounted) {
@@ -334,7 +332,8 @@ class _SgaLocationListState extends State<SgaLocationList> {
                   ),
                   actions: [
                     TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(),
+                      onPressed: () =>
+                          {confirmed = false, Navigator.of(ctx).pop()},
                       child: const Text('Cancelar'),
                     ),
                     ElevatedButton(
