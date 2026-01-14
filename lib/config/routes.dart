@@ -34,6 +34,7 @@ import 'package:flutter_application_1/pages/sga_article_transfers_list.dart';
 import 'package:flutter_application_1/pages/sga_cross_docking_all.dart';
 import 'package:flutter_application_1/pages/sga_etiquet_list.dart';
 import 'package:flutter_application_1/pages/sga_expedition_providers.dart';
+import 'package:flutter_application_1/pages/sga_list_qr_report.dart';
 import 'package:flutter_application_1/pages/sga_location_crossdoking_form.dart';
 import 'package:flutter_application_1/pages/sga_location_form.dart';
 import 'package:flutter_application_1/pages/sga_location_list.dart';
@@ -271,6 +272,11 @@ class RoutesV2 {
   }
 
   sgaOrderLipasamSapRoute({required BuildContext context}) async {
+    return await Navigator.push(
+        context, CupertinoPageRoute(builder: (context) => SgaPedidosList()));
+  }
+
+  sgaOrderCreateLipasamSapRoute({required BuildContext context}) async {
     return await Navigator.push(context,
         CupertinoPageRoute(builder: (context) => SgaOrderLipasamSap()));
   }
