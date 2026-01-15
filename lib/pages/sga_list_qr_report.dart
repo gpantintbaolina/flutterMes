@@ -115,26 +115,12 @@ class _SgaPedidosListState extends State<SgaPedidosList> {
   @override
   Widget build(BuildContext context) {
     return MesDataTablePage(
-      codeTitle: 'Pedidos SGA',
+      codeTitle: 'Incidentes SGA por validar guardado',
       urlGet: 'api/v1/sga/incidents/justPrintedQrFalse',
       reload: reloder,
       listAll: true,
       longstring: 50,
-      widgetsAppbar: [
-        TextButton(
-            child: Icon(
-              Icons.add,
-              color: Theme.of(context).colorScheme.onPrimary,
-            ),
-            onPressed: () async {
-              await RoutesV2().sgaOrderCreateLipasamSapRoute(
-                context: context,
-              );
-              setState(() {
-                reloder = !reloder;
-              });
-            }),
-      ],
+      widgetsAppbar: [],
       onClick: (element) async {
         bool confirmed = false;
         await showDialog(

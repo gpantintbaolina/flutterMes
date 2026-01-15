@@ -54,11 +54,11 @@ final Map<String, Function(BuildContext context)> modulesActives = {
   'sgav2_locations': (BuildContext context) {
     RoutesV2().sgaLocations(context: context);
   },
+  // 'sgav2_etiquet': (BuildContext context) {
+  //   RoutesV2().sgaEtiquetList(context: context);
+  // },
   'sgav2_receptions': (BuildContext context) {
     RoutesV2().sgaReceptionsList(context: context);
-  },
-  'sgav2_etiquet': (BuildContext context) {
-    RoutesV2().sgaEtiquetList(context: context);
   },
   'sgav2_delivery_notes': (BuildContext context) {
     RoutesV2().sgaAlbaranesList(context: context);
@@ -67,13 +67,13 @@ final Map<String, Function(BuildContext context)> modulesActives = {
     RoutesV2().sgaArticleTransfersList(context: context);
   },
   'sgav2_orders_lipasam': (BuildContext context) {
-    RoutesV2().sgaOrderLipasamSapRoute(context: context);
+    RoutesV2().sgaOrderCreateLipasamSapRoute(context: context);
   },
   'sgav2_picking_lipasam': (BuildContext context) {
     RoutesV2().sgaPicking(context: context);
   },
   'sgav2_incidents': (BuildContext context) {
-    RoutesV2().sgaQuarantineSearch(context: context);
+    RoutesV2().sgaOrderLipasamSapRoute(context: context);
   },
   'sgav2_shipments': (BuildContext context) {
     RoutesV2().sgaExpeditionProviders(context: context);

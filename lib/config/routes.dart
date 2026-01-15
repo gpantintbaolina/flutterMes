@@ -1,5 +1,4 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_application_1/final/page_builder.dart';
 import 'package:flutter_application_1/interfaces_frontend/gmao_monitoreo_interface.dart';
 import 'package:flutter_application_1/pages/cae_access.dart';
@@ -242,10 +241,7 @@ class RoutesV2 {
       int? idForm,
       bool justPrint = false}) async {
     return await Navigator.push(
-        context,
-        CupertinoPageRoute(
-            builder: (context) =>
-                SgaReceptionForm(idForm: idForm, justPrint: justPrint)));
+        context, CupertinoPageRoute(builder: (context) => SgaReceptionForm()));
   }
 
   sgaExpeditionProviders(

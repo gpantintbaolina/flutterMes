@@ -836,6 +836,11 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                                                                 x is List
                                                                     ? x
                                                                     : [x])
+                                                            .where((y) {
+                                                              return y[
+                                                                      'location_types_id'] ==
+                                                                  2;
+                                                            })
                                                             .toList(),
                                                       ),
                                                       value:
