@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/interfaces_frontend/incidets_sga.dart';
+import 'package:qr_code_scanner/qr_code_scanner.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
@@ -19,6 +21,13 @@ class SgaLocationForm extends StatefulWidget {
 }
 
 class _SgaLocationFormState extends State<SgaLocationForm> {
+  final GlobalKey qrKey = GlobalKey(debugLabel: 'QR');
+  QRViewController? _qrController;
+  String? _lastScanned;
+  Map<String, int>? _parsedData;
+  String? _errorMsg;
+  int? idIncident;
+  List<IncidetsSga> incidentsSgaList = [];
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
   // Selector desde API
@@ -41,11 +50,15 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // setState(() {
-      //   _qtyController.text = widget.amountArticles.toString();
-      // });
       _fetchOptions();
+      callShowIncidentApi('10');
     });
+  }
+
+  @override
+  void dispose() {
+    _qrController?.dispose();
+    super.dispose();
   }
 
   Future<void> _fetchOptions() async {
@@ -72,6 +85,87 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
     }
   }
 
+  void _showError(String msg) {
+    setState(() {
+      _errorMsg = msg;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(msg));
+  }
+
+  bool _isValidPayload(Map<String, dynamic> m) {
+    const requiredKeys = ['id_incident'];
+    print(m);
+    for (final k in requiredKeys) {
+      if (!m.containsKey(k)) return false;
+      // if (m[k] is! int) return false;
+    }
+    return true;
+  }
+
+  Map<String, int> _toIntMap(Map<String, dynamic> m) {
+    return m.map((key, value) => MapEntry(key, value as int));
+  }
+
+  void _handleScan(String? code) async {
+    if (code == null || code.trim().isEmpty) {
+      _showError('QR vacío o inválido');
+      return;
+    }
+
+    if (_lastScanned == code) return;
+    _lastScanned = code;
+    try {
+      final decoded = jsonDecode(code);
+      print('query code: $decoded');
+      if (decoded is! Map<String, dynamic>) {
+        _showError('Formato inválido: esperaba objeto JSON');
+        return;
+      }
+
+      await _qrController?.pauseCamera();
+      print('Código escaneado: $decoded');
+      setState(() {
+        _parsedData = decoded.map((key, value) => MapEntry(key, value as int));
+      });
+      callShowIncidentApi(decoded['id_incident']);
+    } catch (e) {
+      _showError('No se pudo interpretar el QR');
+    }
+  }
+
+  callShowIncidentApi(idIncidentlocal) async {
+    // if (idIncident == null) return;
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: 'api/v1/sga/incidents/$idIncidentlocal',
+        loader: true,
+      );
+
+      // RES['data'] IS MAP
+      // KEYs : id,article_in_warehouse_id,status_id,description,created_at,updated_at,printed_qr,type_id,currentTotal,isIncident
+      if (!mounted) return;
+      final data = res['data'];
+      final IncidetsSga incident = IncidetsSga.fromJson(data);
+      print('Incident data: $incident');
+      setState(() {
+        // Agregar a la lista o actualizar si ya existe
+        final index = incidentsSgaList.indexWhere((i) => i.id == incident.id);
+        if (index != -1) {
+          incidentsSgaList[index] = incident;
+          return;
+        } else {
+          incidentsSgaList.add(incident);
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo encontrar el incidente')),
+      );
+    }
+  }
+
   List<DropdownMenuItem> _buildItems(List opts) {
     return opts.map((o) {
       if (o is Map) {
@@ -89,6 +183,10 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
       {required String quantity,
       required String description,
       required dynamic receptionId,
+      required int articleInWarehouseId,
+      required int warehouseId,
+      required IncidetsSga item,
+      required List<dynamic> listapioptions,
       String? height,
       String? depth,
       String? width,
@@ -98,11 +196,12 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
       final quantityInt = int.parse(quantity.trim());
       final payload = {
         // 'reception_id': widget.idForm,
-        'reception id': receptionId,
-        'warehouse_id': _selectedOption,
+        'reception_id': receptionId,
+        'articleInWarehouseId': articleInWarehouseId,
+        'warehouse_id': warehouseId,
         'quantity': quantityInt,
         'article_location': description.trim(),
-        'internal_location': jsonEncode(_internalOptions.map((o) {
+        'internal_location': jsonEncode(listapioptions.map((o) {
           return o['id'];
         }).toList()),
       };
@@ -120,8 +219,8 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
         ScaffoldMessenger.of(context).showSnackBar(
           snackBarFinalSuccessful('Formulario enviado correctamente'),
         );
-        handleArticlesFetch(_selectedOption);
       }
+      callShowIncidentApi(item.id.toString());
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -161,67 +260,140 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
     return ScaffoldGetAssetsComponent(
       keyForm: _formKey,
       widgetList: [
-        // Selector cargado desde API
-        _loadingOptions
-            ? const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8.0),
-                child: LinearProgressIndicator(),
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        SizedBox(
+          height: 220,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: QRView(
+              key: qrKey,
+              onQRViewCreated: (ctrl) {
+                _qrController = ctrl;
+                ctrl.scannedDataStream.listen((scanData) {
+                  _handleScan(scanData.code);
+                });
+              },
+              onPermissionSet: (ctrl, p) {
+                if (!p) _showError('Permiso de cámara denegado');
+              },
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            ElevatedButton.icon(
+              onPressed: () async {
+                await _qrController?.resumeCamera();
+                setState(() {
+                  _lastScanned = null;
+                });
+              },
+              icon: const Icon(Icons.qr_code_scanner),
+              label: const Text('Reescanear'),
+            ),
+            const SizedBox(width: 12),
+            ElevatedButton.icon(
+              onPressed: () async {
+                final hasFlash = await _qrController?.getFlashStatus();
+                if (hasFlash != null) {
+                  await _qrController?.toggleFlash();
+                  setState(() {});
+                }
+              },
+              icon: const Icon(Icons.flash_on),
+              label: const Text('Flash'),
+            ),
+          ],
+        ),
+        if (_parsedData != null) ...[
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SelectComponent(
-                    label: 'Seleccionar un almacén',
-                    items: _buildItems(_apiOptions),
-                    value: _selectedOption,
-                    onChanged: (v) async {
-                      setState(() {
-                        _selectedOption = v;
-                        _selectedInternalOption = null;
-                        final sel = _apiOptions.firstWhere(
-                          (o) {
-                            if (o is Map) {
-                              final val =
-                                  o['id'] ?? o['value'] ?? o['code'] ?? o;
-                              return val == v;
-                            }
-                            return o == v;
-                          },
-                          orElse: () => null,
-                        );
-                        _internalOptions = (sel is Map &&
-                                sel['locations_into_warehouse'] is List)
-                            ? List<dynamic>.from(
-                                sel['locations_into_warehouse'])
-                            : [];
-                        handleArticlesFetch(v);
-                      });
-                    },
-                    validator: (v) => v == null ? 'Requerido' : null,
-                  ),
-                  // const SizedBox(height: 12),
-                  // SelectComponent(
-                  //   label: 'Ubicación interna',
-                  //   items: _buildItems(_internalOptions),
-                  //   value: _selectedInternalOption,
-                  //   onChanged: (v) =>
-                  //       setState(() => _selectedInternalOption = v),
-                  //   validator: (v) => v == null ? 'Requerido' : null,
-                  // ),
+                  const Text('JSON válido escaneado:'),
+                  const SizedBox(height: 8),
+                  Text(jsonEncode(_parsedData)),
                 ],
               ),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
-        if (_savedList.isNotEmpty) ...[
+        // Selector cargado desde API
+        // _loadingOptions
+        //     ? const Padding(
+        //         padding: EdgeInsets.symmetric(vertical: 8.0),
+        //         child: LinearProgressIndicator(),
+        //       )
+        //     : Column(
+        //         crossAxisAlignment: CrossAxisAlignment.stretch,
+        //         children: [
+        //           SelectComponent(
+        //             label: 'Seleccionar un almacén',
+        //             items: _buildItems(_apiOptions),
+        //             value: _selectedOption,
+        //             onChanged: (v) async {
+        //               setState(() {
+        //                 _selectedOption = v;
+        //                 _selectedInternalOption = null;
+        //                 final sel = _apiOptions.firstWhere(
+        //                   (o) {
+        //                     if (o is Map) {
+        //                       final val =
+        //                           o['id'] ?? o['value'] ?? o['code'] ?? o;
+        //                       return val == v;
+        //                     }
+        //                     return o == v;
+        //                   },
+        //                   orElse: () => null,
+        //                 );
+        //                 _internalOptions = (sel is Map &&
+        //                         sel['locations_into_warehouse'] is List)
+        //                     ? List<dynamic>.from(
+        //                         sel['locations_into_warehouse'])
+        //                     : [];
+        //                 handleArticlesFetch(v);
+        //               });
+        //             },
+        //             validator: (v) => v == null ? 'Requerido' : null,
+        //           ),
+        //           // const SizedBox(height: 12),
+        //           // SelectComponent(
+        //           //   label: 'Ubicación interna',
+        //           //   items: _buildItems(_internalOptions),
+        //           //   value: _selectedInternalOption,
+        //           //   onChanged: (v) =>
+        //           //       setState(() => _selectedInternalOption = v),
+        //           //   validator: (v) => v == null ? 'Requerido' : null,
+        //           // ),
+        //         ],
+        //       ),
+        const SizedBox(height: 12),
+        if (incidentsSgaList.isNotEmpty) ...[
           const Text('Artículos guardados en almacén'),
           const SizedBox(height: 8),
           Column(
-            children: List.generate(_savedList.length, (i) {
-              final item = _savedList[i];
-              final article = item['article'];
+            children: List.generate(incidentsSgaList.length, (i) {
+              final item = incidentsSgaList[i];
+              final article = item.extraData['article_in_warehouse']['article'];
+              final warehouseId =
+                  item.extraData['article_in_warehouse']['warehouse_id'];
+              final reception =
+                  item.extraData['article_in_warehouse']['reception'];
               final name = (article is Map)
                   ? (article['short_desc']?.toString() ?? '')
                   : '';
-              final saved = int.tryParse('${item['saved']}') ?? 0;
+              final saved = int.tryParse('${reception['saved']}') ?? 0;
+              final listapioptions = _apiOptions
+                  .firstWhere(
+                      (o) => o['id'] == warehouseId)['locations_into_warehouse']
+                  .where((loc) => loc['location_types_id'] == 1)
+                  .toList();
+
+              print('listapioptions: $listapioptions');
               final ctrl = _rowControllers[i] ??
                   TextEditingController(text: saved.toString());
               _rowControllers[i] = ctrl;
@@ -402,13 +574,19 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
                             if (result == null) return;
 
                             handleSubmit(
+                              articleInWarehouseId: item.articleInWarehouseId!,
                               quantity: ctrl.text,
                               description: descCtrl.text,
-                              receptionId: item['id'],
+                              warehouseId: warehouseId,
+                              receptionId:
+                                  item.extraData['article_in_warehouse']
+                                      ['reception_id'],
                               height: result['height'],
                               width: result['width'],
                               weight: result['weight'],
                               depth: result['depth'],
+                              listapioptions: listapioptions,
+                              item: item,
                             );
                           },
                           child: const Text('Guardar'),

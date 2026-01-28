@@ -205,12 +205,19 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
+  changerNameModule({required String key, required originalName}) {
+    final dictionary = {
+      'sgav2_incidents': 'Articulos a validar guardado',
+    };
+    return dictionary[key] ?? originalName;
+  }
+
   List<Widget> handleModulesBtns() {
     List<Widget> modulesBtns = [];
     for (var element in currentModules) {
       final Module module = element;
       modulesBtns.add(ButtonElevatorComponent(
-        child: module.name,
+        child: changerNameModule(key: module.key, originalName: module.name),
         colorString: Theme.of(context).colorScheme.surface,
         onPressed: () {
           final Function tpye = modulesActives[module.key]!;
