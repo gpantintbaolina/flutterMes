@@ -55,10 +55,8 @@ class _SgaLocationFormState extends State<SgaPicking> {
 
   @override
   void initState() {
-    print('[CONSUMO DEBUG] initState: Iniciando widget');
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      print('[CONSUMO DEBUG] initState: PostFrameCallback ejecutado');
       // setState(() {
       //   _qtyController.text = widget.amountArticles.toString();
       // });
@@ -79,37 +77,29 @@ class _SgaLocationFormState extends State<SgaPicking> {
         }
       } catch (e) {
         // Ignorar errores de SnackBar si el widget ya no está montado
-        print('Error al mostrar SnackBar: $e');
       }
     });
   }
 
   Future<void> _fetchOptions() async {
-    print('[CONSUMO DEBUG] _fetchOptions: Iniciando carga de almacenes');
     setState(() => _loadingOptions = true);
     try {
-      print('[CONSUMO DEBUG] _fetchOptions: Haciendo llamada HTTP');
       final res = await GetHttpClientCustom().getDio(
         context: context,
         urlPath: 'api/v1/sga/warehouses/list', // ajustar si aplica
       );
-      print('[CONSUMO DEBUG] _fetchOptions: Respuesta recibida, procesando datos');
       final data = (res is Map && res['data'] is List)
           ? res['data']
           : (res is List ? res : []);
-      print('[CONSUMO DEBUG] _fetchOptions: Datos procesados, cantidad: ${data.length}');
       setState(() {
         _apiOptions = data;
       });
-      print('[CONSUMO DEBUG] _fetchOptions: setState completado');
     } catch (e) {
-      print('[CONSUMO DEBUG] _fetchOptions: ERROR - $e');
       if (mounted) {
         _showSnackBarSafe('No se pudieron cargar las opciones');
       }
     } finally {
       if (mounted) {
-        print('[CONSUMO DEBUG] _fetchOptions: Finalizando, mounted: $mounted');
         setState(() => _loadingOptions = false);
       }
     }
@@ -119,10 +109,8 @@ class _SgaLocationFormState extends State<SgaPicking> {
   Future<void> _fetchPickingOrders(int warehouseId) async {
     if (!mounted) return;
     
-    print('[CONSUMO DEBUG] _fetchPickingOrders: Iniciando, warehouseId: $warehouseId');
     
     try {
-      print('[CONSUMO DEBUG] _fetchPickingOrders: Haciendo llamada HTTP');
       // Método simplificado: obtener todas las órdenes de picking de tipo output
       // y filtrar por estado. La verificación del tipo de orden de salida se hará
       // cuando el usuario seleccione una orden específica
@@ -135,7 +123,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
           loader: true, // Mostrar loader para que el usuario sepa que está cargando
         );
       } catch (e) {
-        print('[CONSUMO DEBUG] _fetchPickingOrders: Error con endpoint sin paginate, intentando con paginate=0: $e');
         res = await GetHttpClientCustom().getDio(
           context: context,
           urlPath: 'api/v1/sga/picking/orders/list?paginate=0',
@@ -144,15 +131,12 @@ class _SgaLocationFormState extends State<SgaPicking> {
       }
       
       if (!mounted) {
-        print('[CONSUMO DEBUG] _fetchPickingOrders: Widget desmontado después de HTTP');
         return;
       }
       
-      print('[CONSUMO DEBUG] _fetchPickingOrders: Respuesta recibida, tipo: ${res.runtimeType}');
       
       // Verificar si la respuesta es un error HTML
       if (res is String && res.contains('<!doctype html>')) {
-        print('[CONSUMO DEBUG] _fetchPickingOrders: ERROR - Respuesta HTML recibida (error del servidor)');
         if (mounted) {
           setState(() => _loadingPickingOrders = false);
           _showSnackBarSafe('Error del servidor al cargar órdenes de picking. Por favor, intente más tarde.');
@@ -166,39 +150,25 @@ class _SgaLocationFormState extends State<SgaPicking> {
               ? res['data']
               : (res is List ? res : []);
       
-      print('[CONSUMO DEBUG] _fetchPickingOrders: Datos extraídos, cantidad: ${data.length}');
-      
-      // Log de las órdenes para debug
-      for (int i = 0; i < data.length; i++) {
-        final order = data[i];
-        print('[CONSUMO DEBUG] _fetchPickingOrders: Orden $i - origin_type: ${order['origin_type']}, observations: ${order['observations']}, code: ${order['code']}');
-      }
       
       // Filtrar órdenes: origin_type="output" y que tengan "Consumo interno" en observations
       // El estado se verificará cuando se seleccione la orden (consultando la orden de salida asociada)
       final filtered = data.where((order) {
         final originType = order['origin_type']?.toString().toLowerCase();
         final observations = order['observations']?.toString().toLowerCase() ?? '';
-        final code = order['code'] ?? 'N/A';
-        print('[CONSUMO DEBUG] _fetchPickingOrders: Evaluando orden $code - origin_type: "$originType", observations: "$observations"');
         final matches = originType == 'output' && 
                observations.contains('consumo interno');
-        print('[CONSUMO DEBUG] _fetchPickingOrders: Orden $code - ¿Cumple filtro?: $matches');
         return matches;
       }).toList();
       
-      print('[CONSUMO DEBUG] _fetchPickingOrders: Órdenes filtradas, cantidad: ${filtered.length}');
       
       if (mounted) {
         setState(() {
           _pickingOrders = filtered.cast<Map<String, dynamic>>();
           _loadingPickingOrders = false;
         });
-        print('[CONSUMO DEBUG] _fetchPickingOrders: Estado actualizado, _pickingOrders.length: ${_pickingOrders.length}');
       }
-    } catch (e, stackTrace) {
-      print('[CONSUMO DEBUG] _fetchPickingOrders: ERROR - $e');
-      print('[CONSUMO DEBUG] _fetchPickingOrders: StackTrace: $stackTrace');
+    } catch (e) {
       if (mounted) {
         setState(() => _loadingPickingOrders = false);
         _showSnackBarSafe('No se pudieron cargar las órdenes de picking: ${e.toString()}');
@@ -236,10 +206,8 @@ class _SgaLocationFormState extends State<SgaPicking> {
         }
       } catch (e) {
         // No se encontró tipo de movimiento de salida
-        print('No se encontró tipo de movimiento de salida');
       }
     } catch (e) {
-      print('Error al obtener tipo de movimiento: $e');
     }
   }
 
@@ -247,28 +215,15 @@ class _SgaLocationFormState extends State<SgaPicking> {
   Future<void> _loadPickingOrderDetails(int orderId) async {
     if (!mounted) return;
     
-    print('[CONSUMO DEBUG] _loadPickingOrderDetails: Iniciando, orderId: $orderId');
     
     try {
-      print('[CONSUMO DEBUG] _loadPickingOrderDetails: Haciendo llamada HTTP');
       final res = await GetHttpClientCustom().getDio(
         context: context,
         urlPath: 'api/v1/sga/picking/orders/$orderId',
         loader: true,
       );
       
-      print('[CONSUMO DEBUG] _loadPickingOrderDetails: Respuesta recibida, tipo: ${res.runtimeType}');
       final orderData = res is Map && res['data'] is Map ? res['data'] : res;
-      print('[CONSUMO DEBUG] _loadPickingOrderDetails: orderData procesado, tipo: ${orderData.runtimeType}');
-      print('[CONSUMO DEBUG] _loadPickingOrderDetails: orderData keys: ${orderData is Map ? orderData.keys.toList() : 'No es Map'}');
-      print('[CONSUMO DEBUG] _loadPickingOrderDetails: tiene details: ${orderData is Map && orderData['details'] != null}');
-      if (orderData is Map && orderData['details'] != null) {
-        print('[CONSUMO DEBUG] _loadPickingOrderDetails: details tipo: ${orderData['details'].runtimeType}');
-        print('[CONSUMO DEBUG] _loadPickingOrderDetails: details length: ${(orderData['details'] as List).length}');
-        if ((orderData['details'] as List).isNotEmpty) {
-          print('[CONSUMO DEBUG] _loadPickingOrderDetails: Primer detalle: ${orderData['details'][0]}');
-        }
-      }
       
       // Obtener información de la orden de salida asociada
       final entities = orderData['entities'] as List?;
@@ -299,7 +254,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
             }
           } catch (e) {
             // Si falla, continuar sin la info de la orden de salida
-            print('Error al cargar orden de salida: $e');
           }
         }
       }
@@ -313,7 +267,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
         
         // Cargar artículos de la orden
         final details = orderData['details'] as List? ?? [];
-        print('[CONSUMO DEBUG] _loadPickingOrderDetails: Cantidad de detalles: ${details.length}');
         await _loadArticlesFromPickingOrder(details);
       }
     } catch (e) {
@@ -325,18 +278,12 @@ class _SgaLocationFormState extends State<SgaPicking> {
 
   // FASE 4.2: Cargar artículos desde orden de picking
   Future<void> _loadArticlesFromPickingOrder(List<dynamic> details) async {
-    print('[CONSUMO] _loadArticlesFromPickingOrder: INICIO');
-    print('[CONSUMO] _loadArticlesFromPickingOrder: _step1Warehouse: $_step1Warehouse');
-    print('[CONSUMO] _loadArticlesFromPickingOrder: mounted: $mounted');
-    print('[CONSUMO] _loadArticlesFromPickingOrder: details.length: ${details.length}');
     
     if (_step1Warehouse == null || !mounted) {
-      print('[CONSUMO] _loadArticlesFromPickingOrder: ERROR - No se puede cargar - _step1Warehouse: $_step1Warehouse, mounted: $mounted');
       return;
     }
     
     if (details.isEmpty) {
-      print('[CONSUMO] _loadArticlesFromPickingOrder: WARNING - No hay detalles en la orden');
       if (mounted) {
         setState(() {
           _savedList = [];
@@ -352,12 +299,9 @@ class _SgaLocationFormState extends State<SgaPicking> {
       for (int i = 0; i < details.length; i++) {
         final detail = details[i];
         if (!mounted) {
-          print('[CONSUMO] _loadArticlesFromPickingOrder: Widget desmontado, deteniendo bucle');
           break;
         }
         
-        print('[CONSUMO] _loadArticlesFromPickingOrder: === Procesando detalle $i ===');
-        print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle completo: $detail');
         
         final articleId = detail['article_id'];
         final originId = detail['origin_id'];
@@ -365,23 +309,17 @@ class _SgaLocationFormState extends State<SgaPicking> {
         final pickedQty = detail['picked_quantity'] ?? 0;
         final remainingQty = requestedQty - pickedQty;
         
-        print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - article_id: $articleId');
-        print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - origin_id: $originId');
-        print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - requested: $requestedQty, picked: $pickedQty, remaining: $remainingQty');
         
         // Omitir si ya está completo
         if (remainingQty <= 0) {
-          print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i OMITIDO (remainingQty <= 0)');
           continue;
         }
         
         // Buscar el artículo en el stock del almacén
         try {
           final article = detail['article'];
-          print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - article presente: ${article != null}');
           
           if (article == null) {
-            print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - ERROR: article es null');
             // Intentar agregar el artículo de todas formas con información mínima
             articlesList.add({
               'article_id': articleId,
@@ -396,16 +334,13 @@ class _SgaLocationFormState extends State<SgaPicking> {
               'warehouse_id': _step1Warehouse,
               'article': {'id': articleId, 'code': '', 'short_desc': 'Artículo $articleId'},
             });
-            print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - Artículo agregado sin información completa');
             continue;
           }
           
           final articleCode = article['code'] ?? article['id']?.toString() ?? '';
-          print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - articleCode: "$articleCode"');
           
           // Intentar consultar stock incluso si articleCode está vacío
           if (articleCode.isEmpty) {
-            print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - articleCode vacío, agregando artículo sin stock');
             articlesList.add({
               'article_id': articleId,
               'article': article,
@@ -419,11 +354,9 @@ class _SgaLocationFormState extends State<SgaPicking> {
               'location_inner_id': originId,
               'warehouse_id': _step1Warehouse,
             });
-            print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - Artículo agregado sin stock (articleCode vacío)');
             continue;
           }
           
-          print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - Consultando stock para articleCode: $articleCode, warehouse: $_step1Warehouse');
           final stockRes = await GetHttpClientCustom().getDio(
             context: context,
             urlPath: 'api/v1/sga/warehouses/stocks/article/stock/$articleCode/warehouse/$_step1Warehouse',
@@ -431,20 +364,15 @@ class _SgaLocationFormState extends State<SgaPicking> {
           );
           
           if (!mounted) {
-            print('[CONSUMO] _loadArticlesFromPickingOrder: Widget desmontado después de consultar stock');
             break;
           }
           
-          print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - Respuesta stock recibida: ${stockRes.runtimeType}');
           final List<dynamic> stockData = stockRes['data'] ?? [];
-          print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - Stock encontrado: ${stockData.length} ubicaciones');
           
           if (stockData.isNotEmpty) {
-            print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - Primer stock item: ${stockData[0]}');
           }
           
           // Buscar el stock en la ubicación origen, o en cualquier ubicación si no hay en la específica
-          print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - Buscando stock en origin_id: $originId');
           dynamic stockItem = stockData.firstWhere(
             (s) => s['location_inner_id'] == originId,
             orElse: () => null,
@@ -452,14 +380,11 @@ class _SgaLocationFormState extends State<SgaPicking> {
           
           // Si no hay stock en la ubicación específica, buscar en cualquier ubicación del almacén
           if (stockItem == null && stockData.isNotEmpty) {
-            print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - No hay stock en origin_id, usando primera ubicación disponible');
             stockItem = stockData.first; // Tomar la primera ubicación disponible
           }
           
           if (stockItem != null) {
             final availableStock = stockItem['stock_quantity'] ?? 0;
-            final actualLocationId = stockItem['location_inner_id'];
-            print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - Stock encontrado: $availableStock en location: $actualLocationId');
             
             // Agregar el artículo incluso si no hay stock (mostrará 0)
             final articleData = Map<String, dynamic>.from({
@@ -474,10 +399,8 @@ class _SgaLocationFormState extends State<SgaPicking> {
               'article': article,
             });
             articlesList.add(articleData);
-            print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - Artículo AGREGADO a la lista');
           } else {
             // Si no hay stock en ninguna ubicación, aún así agregar el artículo con stock 0
-            print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - No hay stock en ninguna ubicación, agregando con stock 0');
             articlesList.add({
               'article_id': articleId,
               'article': article,
@@ -491,11 +414,8 @@ class _SgaLocationFormState extends State<SgaPicking> {
               'location_inner_id': originId,
               'warehouse_id': _step1Warehouse,
             });
-            print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - Artículo agregado sin stock');
           }
-        } catch (e, stackTrace) {
-          print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - ERROR al procesar: $e');
-          print('[CONSUMO] _loadArticlesFromPickingOrder: StackTrace: $stackTrace');
+        } catch (e) {
           // Continuar con el siguiente artículo incluso si hay error
           // Intentar agregar el artículo con información mínima
           try {
@@ -513,18 +433,13 @@ class _SgaLocationFormState extends State<SgaPicking> {
               'location_inner_id': originId,
               'warehouse_id': _step1Warehouse,
             });
-            print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - Artículo agregado después de error');
           } catch (e2) {
-            print('[CONSUMO] _loadArticlesFromPickingOrder: Detalle $i - ERROR al agregar artículo después de error: $e2');
           }
         }
       }
       
-      print('[CONSUMO] _loadArticlesFromPickingOrder: === FIN DEL BUCLE ===');
-      print('[CONSUMO] _loadArticlesFromPickingOrder: Total artículos en articlesList: ${articlesList.length}');
       
       if (mounted) {
-        print('[CONSUMO] _loadArticlesFromPickingOrder: Ejecutando setState...');
         setState(() {
           _pickedItems.clear();
           _savedByWarehouse = articlesList;
@@ -532,7 +447,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
           _rowControllers.clear();
           _descRowControllers.clear();
           
-          print('[CONSUMO] _loadArticlesFromPickingOrder: Inicializando controladores para ${_savedList.length} artículos');
           
           for (int i = 0; i < _savedList.length; i++) {
             final remaining = _savedList[i]['remaining_quantity'] ?? 0;
@@ -540,27 +454,19 @@ class _SgaLocationFormState extends State<SgaPicking> {
             final initialQty = remaining < available ? remaining : available;
             _rowControllers[i] = TextEditingController(text: initialQty.toString());
             _descRowControllers[i] = TextEditingController();
-            print('[CONSUMO] _loadArticlesFromPickingOrder: Artículo $i - remaining: $remaining, available: $available, initialQty: $initialQty');
           }
           
-          print('[CONSUMO] _loadArticlesFromPickingOrder: setState completado, _savedList.length: ${_savedList.length}');
         });
-        print('[CONSUMO] _loadArticlesFromPickingOrder: setState ejecutado exitosamente');
       } else {
-        print('[CONSUMO] _loadArticlesFromPickingOrder: ERROR - Widget no montado, no se puede ejecutar setState');
       }
-    } catch (e, stackTrace) {
-      print('[CONSUMO] _loadArticlesFromPickingOrder: ERROR GENERAL - $e');
-      print('[CONSUMO] _loadArticlesFromPickingOrder: StackTrace: $stackTrace');
+    } catch (e) {
       if (mounted) {
         _showSnackBarSafe('Error al cargar artículos de la orden: ${e.toString()}');
       }
     }
-    print('[CONSUMO] _loadArticlesFromPickingOrder: FIN');
   }
 
   List<DropdownMenuItem> _buildItems(List opts) {
-    print('[CONSUMO DEBUG] _buildItems: Iniciando, opts.length: ${opts.length}');
     try {
       return opts.map((o) {
         if (o is Map) {
@@ -572,9 +478,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
         }
         return DropdownMenuItem(value: o, child: Text(o.toString()));
       }).toList();
-    } catch (e, stackTrace) {
-      print('[CONSUMO DEBUG] _buildItems: ERROR - $e');
-      print('[CONSUMO DEBUG] _buildItems: StackTrace: $stackTrace');
+    } catch (e) {
       return [];
     }
   }
@@ -603,7 +507,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
 
   // FASE 7: Función de submit para consumo interno
   Future<void> _handleSubmitConsumo() async {
-    print('[CONSUMO DEBUG] _handleSubmitConsumo: Iniciando');
     
     // Validaciones
     if (_selectedPickingOrder == null) {
@@ -627,7 +530,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
       return;
     }
     
-    print('[CONSUMO DEBUG] _handleSubmitConsumo: Validaciones pasadas');
     
     try {
       final pickingCode = _pickingOrderDetails!['code'] ?? '';
@@ -649,7 +551,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
       }
       
       // 7.2: Registrar movimientos de salida para cada artículo
-      print('[CONSUMO DEBUG] _handleSubmitConsumo: Registrando ${_pickedItems.length} movimientos');
       int successCount = 0;
       int errorCount = 0;
       
@@ -673,10 +574,8 @@ class _SgaLocationFormState extends State<SgaPicking> {
           );
           
           successCount++;
-          print('[CONSUMO DEBUG] _handleSubmitConsumo: Movimiento ${item['article_id']} registrado exitosamente');
         } catch (e) {
           errorCount++;
-          print('[CONSUMO DEBUG] _handleSubmitConsumo: ERROR al registrar movimiento ${item['article_id']}: $e');
           // Continuar con los demás movimientos
         }
       }
@@ -686,7 +585,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
       }
       
       // 7.3: Actualizar orden de picking
-      print('[CONSUMO DEBUG] _handleSubmitConsumo: Actualizando orden de picking');
       final details = _pickingOrderDetails!['details'] ?? [];
       final updatedDetails = details.map<Map<String, dynamic>>((detail) {
         // Buscar si este detalle fue recogido
@@ -728,15 +626,12 @@ class _SgaLocationFormState extends State<SgaPicking> {
           jsonData: pickingUpdateData,
           loader: false,
         );
-        print('[CONSUMO DEBUG] _handleSubmitConsumo: Orden de picking actualizada');
       } catch (e) {
-        print('[CONSUMO DEBUG] _handleSubmitConsumo: ERROR al actualizar orden de picking: $e');
         // Continuar con la actualización de orden de salida
       }
       
       // 7.4: Actualizar orden de salida
       if (outputOrderId != null) {
-        print('[CONSUMO DEBUG] _handleSubmitConsumo: Actualizando orden de salida $outputOrderId');
         
         // Determinar nuevo estado
         final allCompleted = updatedDetails.every((d) => d['line_status'] == 'Completado');
@@ -758,9 +653,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
             jsonData: outputUpdateData,
             loader: false,
           );
-          print('[CONSUMO DEBUG] _handleSubmitConsumo: Orden de salida actualizada');
         } catch (e) {
-          print('[CONSUMO DEBUG] _handleSubmitConsumo: ERROR al actualizar orden de salida: $e');
         }
       }
       
@@ -768,9 +661,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
         _showSnackBarSafe('Consumo interno registrado exitosamente', isError: false);
         Navigator.of(context).pop();
       }
-    } catch (e, stackTrace) {
-      print('[CONSUMO DEBUG] _handleSubmitConsumo: ERROR general: $e');
-      print('[CONSUMO DEBUG] _handleSubmitConsumo: StackTrace: $stackTrace');
+    } catch (e) {
       if (mounted) {
         _showSnackBarSafe('Error al procesar consumo interno: ${e.toString()}');
       }
@@ -963,8 +854,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
 
   @override
   Widget build(BuildContext context) {
-    print('[CONSUMO DEBUG] build: Iniciando build, _movementType: $_movementType, _currentStep: $_currentStep');
-    print('[CONSUMO DEBUG] build: _loadingOptions: $_loadingOptions, _apiOptions.length: ${_apiOptions.length}');
     return ScaffoldGetAssetsComponent(
       keyForm: _formKey,
       widgetList: [
@@ -1087,23 +976,16 @@ class _SgaLocationFormState extends State<SgaPicking> {
                     value: 'consumo',
                     groupValue: _movementType,
                     onChanged: (v) {
-                      print('[CONSUMO DEBUG] RadioListTile onChanged: Valor recibido: $v');
                       if (v == null || v != 'consumo') {
-                        print('[CONSUMO DEBUG] RadioListTile onChanged: Valor inválido, retornando');
                         return;
                       }
-                      print('[CONSUMO DEBUG] RadioListTile onChanged: Valor válido, programando Future.microtask');
                       // Usar Future.microtask para evitar bloqueos durante el build
                       Future.microtask(() {
-                        print('[CONSUMO DEBUG] RadioListTile onChanged: Future.microtask ejecutado');
                         if (!mounted) {
-                          print('[CONSUMO DEBUG] RadioListTile onChanged: Widget no montado, retornando');
                           return;
                         }
-                        print('[CONSUMO DEBUG] RadioListTile onChanged: Ejecutando setState');
                         try {
                           setState(() {
-                            print('[CONSUMO DEBUG] RadioListTile onChanged: Dentro de setState');
                             _currentStep = 0;
                             _movementType = v;
                             // Resetear variables de consumo interno
@@ -1115,15 +997,10 @@ class _SgaLocationFormState extends State<SgaPicking> {
                             _step1Warehouse = null;
                             _pickingOrders = [];
                             _loadingPickingOrders = false;
-                            print('[CONSUMO DEBUG] RadioListTile onChanged: Variables reseteadas');
                           });
-                          print('[CONSUMO DEBUG] RadioListTile onChanged: setState completado exitosamente');
-                        } catch (e, stackTrace) {
-                          print('[CONSUMO DEBUG] RadioListTile onChanged: ERROR en setState - $e');
-                          print('[CONSUMO DEBUG] RadioListTile onChanged: StackTrace: $stackTrace');
+                        } catch (_) {
                         }
                       });
-                      print('[CONSUMO DEBUG] RadioListTile onChanged: Función onChanged finalizada');
                     },
                   ),
                   if (_movementType == 'traslado_interno') ...[
@@ -1223,30 +1100,20 @@ class _SgaLocationFormState extends State<SgaPicking> {
                   // FASE 2: Selector de almacén para consumo interno
                   Builder(
                     builder: (context) {
-                      print('[CONSUMO DEBUG] build: ANTES del if consumo, _movementType: $_movementType');
                       return const SizedBox.shrink();
                     },
                   ),
                   if (_movementType == 'consumo') ...[
                     Builder(
                       builder: (context) {
-                        print('[CONSUMO DEBUG] build: Construyendo selector de almacén para consumo');
-                        print('[CONSUMO DEBUG] build: _loadingOptions: $_loadingOptions, _apiOptions.isEmpty: ${_apiOptions.isEmpty}');
-                        print('[CONSUMO DEBUG] build: _apiOptions: $_apiOptions');
                         try {
                           if (_loadingOptions) {
-                            print('[CONSUMO DEBUG] build: Mostrando LinearProgressIndicator');
                             return const SizedBox(height: 12, child: LinearProgressIndicator());
                           }
                           if (_apiOptions.isEmpty) {
-                            print('[CONSUMO DEBUG] build: Mostrando "Cargando almacenes..."');
                             return const SizedBox(height: 12, child: Text('Cargando almacenes...'));
                           }
-                          print('[CONSUMO DEBUG] build: Construyendo SelectComponent');
-                          print('[CONSUMO DEBUG] build: Llamando _buildItems');
                           final items = _buildItems(_apiOptions);
-                          print('[CONSUMO DEBUG] build: Items construidos: ${items.length}');
-                          print('[CONSUMO DEBUG] build: Creando SelectComponent');
                           return Padding(
                             padding: const EdgeInsets.only(top: 12.0),
                             child: SelectComponent(
@@ -1254,10 +1121,8 @@ class _SgaLocationFormState extends State<SgaPicking> {
                               items: items,
                               value: _step1Warehouse,
                               onChanged: (v) {
-                                print('[CONSUMO DEBUG] SelectComponent onChanged: Almacén seleccionado: $v');
                                 try {
                                   setState(() {
-                                    print('[CONSUMO DEBUG] SelectComponent onChanged: Dentro de setState');
                                     _step1Warehouse = v;
                                     // Limpiar datos relacionados
                                     _selectedPickingOrder = null;
@@ -1267,20 +1132,14 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                     _outputOrderInfo = null;
                                     _pickingOrders = [];
                                     _loadingPickingOrders = false;
-                                    print('[CONSUMO DEBUG] SelectComponent onChanged: Variables actualizadas');
                                   });
-                                  print('[CONSUMO DEBUG] SelectComponent onChanged: setState completado');
-                                } catch (e, stackTrace) {
-                                  print('[CONSUMO DEBUG] SelectComponent onChanged: ERROR - $e');
-                                  print('[CONSUMO DEBUG] SelectComponent onChanged: StackTrace: $stackTrace');
+                                } catch (_) {
                                 }
                                 // NO cargar automáticamente - se cargará cuando avance al siguiente paso
                               },
                             ),
                           );
-                        } catch (e, stackTrace) {
-                          print('[CONSUMO DEBUG] build: ERROR al construir selector - $e');
-                          print('[CONSUMO DEBUG] build: StackTrace: $stackTrace');
+                        } catch (e) {
                           return Text('Error: $e');
                         }
                       },
@@ -1328,9 +1187,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
                     ],
                     Builder(
                       builder: (context) {
-                        print('[CONSUMO DEBUG] build: Construyendo selector de órdenes de picking');
-                        print('[CONSUMO DEBUG] build: _loadingPickingOrders: $_loadingPickingOrders');
-                        print('[CONSUMO DEBUG] build: _pickingOrders.length: ${_pickingOrders.length}');
                         
                         if (_loadingPickingOrders) {
                           return const LinearProgressIndicator();
@@ -1340,7 +1196,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
                           return const Text('No hay órdenes de picking disponibles');
                         }
                         
-                        print('[CONSUMO DEBUG] build: Construyendo SelectComponent con ${_pickingOrders.length} órdenes');
                         return SelectComponent(
                           label: 'Orden de picking *',
                           items: _pickingOrders.map((order) {
@@ -1354,12 +1209,9 @@ class _SgaLocationFormState extends State<SgaPicking> {
                           }).toList(),
                           value: _selectedPickingOrder,
                           onChanged: (v) {
-                            print('[CONSUMO DEBUG] SelectComponent orden picking: Orden seleccionada: $v');
                             if (!mounted || v == null) {
-                              print('[CONSUMO DEBUG] SelectComponent orden picking: v es null o widget no montado');
                               return;
                             }
-                            print('[CONSUMO DEBUG] SelectComponent orden picking: Ejecutando setState');
                             setState(() {
                               _selectedPickingOrder = v;
                               _pickingOrderDetails = null;
@@ -1367,15 +1219,11 @@ class _SgaLocationFormState extends State<SgaPicking> {
                               _savedList = [];
                               _outputOrderInfo = null;
                             });
-                            print('[CONSUMO DEBUG] SelectComponent orden picking: setState completado, llamando _loadPickingOrderDetails');
                             // Cargar detalles de la orden seleccionada
                             _loadPickingOrderDetails(v).then((_) {
-                              print('[CONSUMO DEBUG] SelectComponent orden picking: _loadPickingOrderDetails completado');
                               if (mounted) {
-                                print('[CONSUMO DEBUG] SelectComponent orden picking: _savedList.length después de cargar: ${_savedList.length}');
                               }
                             }).catchError((e) {
-                              print('[CONSUMO DEBUG] SelectComponent orden picking: ERROR en _loadPickingOrderDetails: $e');
                             });
                           },
                         );
@@ -1469,7 +1317,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
                   const SizedBox(height: 12),
                   Builder(
                     builder: (context) {
-                      print('[CONSUMO DEBUG] build: Step Picking artículos - _movementType: $_movementType, _savedList.length: ${_savedList.length}, _selectedPickingOrder: $_selectedPickingOrder');
                       if (_savedList.isEmpty) {
                         if (_movementType == 'consumo' && _selectedPickingOrder != null) {
                           return const Padding(
@@ -1566,121 +1413,107 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.stretch,
                                     children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(name,
-                                                    style: const TextStyle(
-                                                        fontWeight:
-                                                            FontWeight.bold)),
-                                                const SizedBox(height: 8),
-                                                if (_movementType == 'consumo') ...[
-                                                  Text('Solicitado: $requestedQty'),
-                                                  Text('Ya recogido: $pickedQty'),
-                                                  Text('Pendiente: $remainingQty', 
-                                                    style: TextStyle(
-                                                      color: remainingQty > 0 ? Colors.orange : Colors.green,
-                                                      fontWeight: FontWeight.bold,
-                                                    )),
-                                                  const SizedBox(height: 4),
-                                                ],
-                                                Text('Ubicación: ${item['location_inner']?['name'] ?? 'N/A'}'),
-                                                const SizedBox(height: 4),
-                                                Text('Disponible: $saved',
-                                                  style: TextStyle(
-                                                    color: saved < remainingQty ? Colors.red : Colors.black,
-                                                  )),
-                                              ],
-                                            ),
+                                      // Nombre + datos del artículo (todo debajo del nombre)
+                                      Text(
+                                        name.toUpperCase(),
+                                        style: const TextStyle(fontWeight: FontWeight.bold),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      if (_movementType == 'consumo') ...[
+                                        Text('Solicitado: $requestedQty'),
+                                        Text('Ya recogido: $pickedQty'),
+                                        Text(
+                                          'Pendiente: $remainingQty',
+                                          style: TextStyle(
+                                            color: remainingQty > 0 ? Colors.orange : Colors.green,
+                                            fontWeight: FontWeight.bold,
                                           ),
-                                          SizedBox(
-                                            width: 100,
-                                            child: TextField(
-                                              controller: ctrl,
-                                              keyboardType: TextInputType.number,
-                                              inputFormatters: [
-                                                FilteringTextInputFormatter
-                                                    .digitsOnly
-                                              ],
-                                              decoration: const InputDecoration(
-                                                isDense: true,
-                                                border: OutlineInputBorder(),
-                                                labelText: 'Cantidad',
-                                              ),
-                                              onChanged: (v) {
-                                                final n = int.tryParse(v) ?? 0;
-                                                // Validar que no exceda lo permitido
-                                                if (n > maxQty) {
-                                                  ctrl.text = maxQty.toString();
-                                                  ctrl.selection =
-                                                      TextSelection.fromPosition(
-                                                    TextPosition(
-                                                        offset: ctrl.text.length),
-                                                  );
-                                                  _showSnackBarSafe('La cantidad no puede exceder $maxQty (pendiente: $remainingQty, disponible: $saved)');
-                                                }
-                                              },
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          ElevatedButton(
-                                            onPressed: remainingQty <= 0 ? null : () {
-                                              final qty =
-                                                  int.tryParse(ctrl.text) ?? 0;
-                                              if (qty <= 0) {
-                                                _showSnackBarSafe('Cantidad inválida');
-                                                return;
-                                              }
-                                              if (qty > maxQty) {
-                                                _showSnackBarSafe('La cantidad no puede exceder $maxQty');
-                                                return;
-                                              }
-                                              final articleId = (article is Map)
-                                                  ? article['id']
-                                                  : null;
-                                              final existingIndex =
-                                                  _pickedItems.indexWhere((e) =>
+                                        ),
+                                        const SizedBox(height: 4),
+                                      ],
+                                      Text('Ubicación: ${item['location_inner']?['name'] ?? 'N/A'}'),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Disponible: $saved',
+                                        style: TextStyle(
+                                          color: saved < remainingQty ? Colors.red : Colors.black,
+                                        ),
+                                      ),
+
+                                      // Campo cantidad debajo de los datos
+                                      const SizedBox(height: 12),
+                                      TextField(
+                                        controller: ctrl,
+                                        keyboardType: TextInputType.number,
+                                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                        decoration: const InputDecoration(
+                                          isDense: true,
+                                          border: OutlineInputBorder(),
+                                          labelText: 'Cantidad',
+                                        ),
+                                        onChanged: (v) {
+                                          final n = int.tryParse(v) ?? 0;
+                                          // Validar que no exceda lo permitido
+                                          if (n > maxQty) {
+                                            ctrl.text = maxQty.toString();
+                                            ctrl.selection = TextSelection.fromPosition(
+                                              TextPosition(offset: ctrl.text.length),
+                                            );
+                                            _showSnackBarSafe(
+                                              'La cantidad no puede exceder $maxQty (pendiente: $remainingQty, disponible: $saved)',
+                                            );
+                                          }
+                                        },
+                                      ),
+
+                                      // Botón recoger debajo del campo cantidad
+                                      const SizedBox(height: 10),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: ElevatedButton(
+                                          onPressed: remainingQty <= 0
+                                              ? null
+                                              : () {
+                                                  final qty = int.tryParse(ctrl.text) ?? 0;
+                                                  if (qty <= 0) {
+                                                    _showSnackBarSafe('Cantidad inválida');
+                                                    return;
+                                                  }
+                                                  if (qty > maxQty) {
+                                                    _showSnackBarSafe('La cantidad no puede exceder $maxQty');
+                                                    return;
+                                                  }
+                                                  final articleId = (article is Map) ? article['id'] : null;
+                                                  final existingIndex = _pickedItems.indexWhere((e) =>
                                                       e['article_id'] == articleId &&
                                                       e['picking_detail_id'] == item['picking_detail_id']);
-                                              setState(() {
-                                                if (existingIndex >= 0) {
-                                                  _pickedItems[existingIndex]
-                                                      ['quantity'] = qty;
-                                                } else {
-                                                  _pickedItems.add({
-                                                    'article_id': articleId,
-                                                    'name': name,
-                                                    'quantity': qty,
-                                                    'warehouse_id': _step1Warehouse,
-                                                    'stock_quantity_from_q': item[
-                                                        'stock_quantity_from_q'],
-                                                    'location_inner_id':
-                                                        item['location_inner_id'],
-                                                    'origin_id': item['origin_id'],
-                                                    'picking_detail_id': item['picking_detail_id'],
-                                                    'requested_quantity': requestedQty,
-                                                    'picked_quantity': pickedQty,
-                                                    'remaining_quantity': remainingQty,
+                                                  setState(() {
+                                                    if (existingIndex >= 0) {
+                                                      _pickedItems[existingIndex]['quantity'] = qty;
+                                                    } else {
+                                                      _pickedItems.add({
+                                                        'article_id': articleId,
+                                                        'name': name,
+                                                        'quantity': qty,
+                                                        'warehouse_id': _step1Warehouse,
+                                                        'stock_quantity_from_q': item['stock_quantity_from_q'],
+                                                        'location_inner_id': item['location_inner_id'],
+                                                        'origin_id': item['origin_id'],
+                                                        'picking_detail_id': item['picking_detail_id'],
+                                                        'requested_quantity': requestedQty,
+                                                        'picked_quantity': pickedQty,
+                                                        'remaining_quantity': remainingQty,
+                                                      });
+                                                    }
+                                                    // Descontar de disponible local
+                                                    final newAvailable = saved - qty;
+                                                    item['stock_quantity'] = newAvailable < 0 ? 0 : newAvailable;
+                                                    ctrl.text = item['stock_quantity'].toString();
                                                   });
-                                                }
-                                                // Descontar de disponible local
-                                                final newAvailable = saved - qty;
-                                                item['stock_quantity'] =
-                                                    newAvailable < 0
-                                                        ? 0
-                                                        : newAvailable;
-                                                ctrl.text = item['stock_quantity']
-                                                    .toString();
-                                              });
-                                              _showSnackBarSafe('Artículo agregado', isError: false);
-                                            },
-                                            child: const Text('Recoger'),
-                                          ),
-                                        ],
+                                                  _showSnackBarSafe('Artículo agregado', isError: false);
+                                                },
+                                          child: const Text('Recoger'),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -1825,7 +1658,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                               x['warehouse_id'] == whId);
                                         }
                                       } catch (err) {
-                                        print('[CONSUMO DEBUG] Error al quitar artículo: $err');
                                       }
                                     });
                                     _showSnackBarSafe('Artículo removido', isError: false);
