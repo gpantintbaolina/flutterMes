@@ -4,6 +4,7 @@ import 'package:flutter_application_1/components/button_filled_icon_text_compone
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/nfc.dart';
+import 'package:flutter_application_1/interfaces_frontend/colors_cards.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:flutter_application_1/components/select_component.dart';
@@ -578,6 +579,10 @@ class _SgaListActivesState extends State<SgaListActives> {
       urlGet: 'api/v1/sga/sgaAssets',
       reload: reloder,
       longstring: 50,
+      coloring: ColorsCards(key: '#gp_state', colors: {
+        'Activo ocupado': Colors.orange,
+        'Activo disponible': Colors.purple,
+      }),
       widgetsAppbar: [
         IconButton(
           icon: Icon(
@@ -596,6 +601,9 @@ class _SgaListActivesState extends State<SgaListActives> {
         }
       },
       format: (element) {
+        final status = (element['location_id'] == null &&
+                element['assigned_staff'] == null) ||
+            element['assigned_staff'] != null;
         return {
           'gp_id': element?['id'] ?? '',
           'Activo': element['name'] ?? '',
@@ -607,11 +615,14 @@ class _SgaListActivesState extends State<SgaListActives> {
           // 'Personal asignado': element['assigned_staff']['fullName'] ?? '',
           // 'Ubicación': element['location']['name'] ?? '',
           // 'Codigo NFC': element['code'] ?? '',
-          'Acciones': (element['location_id'] == null &&
-                      element['assigned_staff'] == null) ||
-                  element['assigned_staff'] != null
+          '#gp_state': status ? 'Activo ocupado' : 'Activo disponible',
+          'Acciones': status
               ? ButtonFilledIconTextComponent(
                   iconAlignment: IconAlignment.start,
+                  color: Theme.of(context).colorScheme.primary,
+                  styles: ButtonStyle(
+                    backgroundColor: WidgetStatePropertyAll(Colors.white),
+                  ),
                   onPressed: () {
                     _openAssignLocationDialog(element);
                   },
@@ -619,6 +630,10 @@ class _SgaListActivesState extends State<SgaListActives> {
                   icon: Icons.add_location)
               : ButtonFilledIconTextComponent(
                   iconAlignment: IconAlignment.start,
+                  color: Theme.of(context).colorScheme.primary,
+                  styles: ButtonStyle(
+                    backgroundColor: WidgetStatePropertyAll(Colors.white),
+                  ),
                   onPressed: () {
                     setState(() {
                       currentActive = element;

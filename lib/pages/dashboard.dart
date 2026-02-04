@@ -133,6 +133,47 @@ class _DashboardPageState extends State<DashboardPage> {
     intent.launch();
   }
 
+  List<Module> menuConfigDashboard(List<Module> modules) {
+    // GET CURRENT TENANT
+    /**
+     * Debe ordenar los modulos en funcion del tenant activo, toma en cuenta que este el orden base.
+     * Pueden tener otros modulos adicionales que se deben agregar al final del listado.
+     */
+    const sortModulesByTenat = {
+      ['demosga', 'lipasam']: [
+        'sgav2_orders_lipasam',
+        'sgav2_receptions',
+        'sgav2_locations',
+        'sgav2_incidents',
+        'sgav2_article_transfers',
+        'sgav2_picking_lipasam',
+        'sga_nfc_exchange_actives',
+      ]
+    };
+    final tenant =
+        Provider.of<SharedPreferencesProvider>(context, listen: false)
+            .justTenant;
+
+    List<Module> sortedModules = [];
+    for (var tenantKey in sortModulesByTenat.keys) {
+      if (tenantKey.contains(tenant)) {
+        final moduleOrder = sortModulesByTenat[tenantKey]!;
+        for (var moduleKey in moduleOrder) {
+          final module = modules.firstWhere((mod) => mod.key == moduleKey,
+              orElse: () => Module(name: '', key: ''));
+          if (module.key != '') {
+            sortedModules.add(module);
+          }
+        }
+      }
+    }
+    final additionalModules = modules
+        .where((mod) => !sortedModules.any((sorted) => sorted.key == mod.key))
+        .toList();
+    sortedModules.addAll(additionalModules);
+    return sortedModules;
+  }
+
   handleModules() async {
     await Provider.of<SharedPreferencesProvider>(context, listen: false).init();
     try {
@@ -147,7 +188,6 @@ class _DashboardPageState extends State<DashboardPage> {
           // ignore: use_build_context_synchronously
           Provider.of<SharedPreferencesProvider>(context, listen: false).lang;
       // api/v1/login
-
       List<Module> modules = [];
       final modulesRaw = response['data'];
       for (var element in modulesRaw) {
@@ -168,6 +208,7 @@ class _DashboardPageState extends State<DashboardPage> {
       setState(() {
         currentModules = listModulesActives;
       });
+      currentModules = menuConfigDashboard(currentModules);
       handleNotification();
     } on String catch (e) {
       if (reloadMenu) {
