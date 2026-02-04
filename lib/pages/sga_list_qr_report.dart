@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/config/routes.dart';
@@ -115,7 +117,7 @@ class _SgaPedidosListState extends State<SgaPedidosList> {
   @override
   Widget build(BuildContext context) {
     return MesDataTablePage(
-      codeTitle: 'Incidentes SGA por validar guardado',
+      codeTitle: 'Articulos a validar guardado',
       urlGet: 'api/v1/sga/incidents/justPrintedQrFalse',
       reload: reloder,
       listAll: true,
@@ -142,8 +144,8 @@ class _SgaPedidosListState extends State<SgaPedidosList> {
                           width: 200,
                           height: 200,
                           child: QrFromString(
-                            data: {'id_incident': element?['gp_id'] ?? ''}
-                                .toString(),
+                            data: jsonEncode(
+                                {"id_incident": "${element?['gp_id']}"}),
                             size: 200,
                           ),
                         ),
@@ -152,18 +154,17 @@ class _SgaPedidosListState extends State<SgaPedidosList> {
                       Row(
                         children: [
                           ElevatedButton.icon(
-                            onPressed: () => _printQr({
-                              'id_incident': element?['gp_id'] ?? ''
-                            }.toString()),
+                            onPressed: () => _printQr(jsonEncode(
+                                {"id_incident": "${element?['gp_id']}"})),
                             icon: const Icon(Icons.print),
                             label: const Text('Imprimir'),
                           ),
                           const SizedBox(width: 12),
                           ElevatedButton.icon(
                             onPressed: () => _downloadQr(
-                                {'id_incident': element?['gp_id'] ?? ''}
-                                    .toString(),
-                                fileName: 'qr_${element?['gp_id'] ?? ''}'),
+                                jsonEncode(
+                                    {"id_incident": "${element?['gp_id']}"}),
+                                fileName: 'qr_${element?['gp_id']}'),
                             icon: const Icon(Icons.download),
                             label: const Text('Descargar'),
                           ),

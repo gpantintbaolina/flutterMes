@@ -63,20 +63,24 @@ final Map<String, Function(BuildContext context)> modulesActives = {
   'sgav2_delivery_notes': (BuildContext context) {
     RoutesV2().sgaAlbaranesList(context: context);
   },
-  'sgav2_article_transfers': (BuildContext context) {
-    RoutesV2().sgaArticleTransfersList(context: context);
-  },
+  // 'sgav2_article_transfers': (BuildContext context) {
+  //   RoutesV2().sgaArticleTransfersList(context: context);
+  // },
   'sgav2_orders_lipasam': (BuildContext context) {
     RoutesV2().sgaOrderCreateLipasamSapRoute(context: context);
   },
   'sgav2_picking_lipasam': (BuildContext context) {
     RoutesV2().sgaPicking(context: context);
   },
+  // Articulos a validar guardado
   'sgav2_incidents': (BuildContext context) {
     RoutesV2().sgaOrderLipasamSapRoute(context: context);
   },
   'sgav2_shipments': (BuildContext context) {
     RoutesV2().sgaExpeditionProviders(context: context);
+  },
+  'sga_nfc_exchange_actives': (BuildContext context) {
+    RoutesV2().sgaNfcExchangeActives(context: context);
   },
 };
 // "gmao_assets2"

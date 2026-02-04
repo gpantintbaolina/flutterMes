@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -89,6 +90,8 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
       TextEditingController();
   final TextEditingController _referenciaProveedorController =
       TextEditingController();
+  final TextEditingController _fechaContabilizacionController =
+      TextEditingController();
 
   int _currentStep = 0;
   String? _sapToken;
@@ -149,7 +152,9 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
     try {
       final fechaDocumento = formatDateYmd(
           DateTime.tryParse(_fechaDocumentoController.text) ?? DateTime.now());
-      final fechaContabilizacion = formatDateYmd(DateTime.now());
+      final fechaContabilizacion = formatDateYmd(
+          DateTime.tryParse(_fechaContabilizacionController.text) ??
+              DateTime.now());
 
       final pos = _itemsSeleccionados.map((e) {
         // parsear cantidad de forma robusta (acepta "9", "9.0", 9.0, etc.)
@@ -185,8 +190,13 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
       final codeAlbaran = consultar['albaran'];
       if (codeAlbaran == null) {
         if (consultar['log'] is Map && mounted) {
-          snackBarFinalErrorFull(
-              context: context, e: 'Error desconocido desde SAP');
+          final errorNoKnown = {"MESSAGE": "Error desconocido desde SAP"};
+          final List logList = consultar['log']['item'] is List
+              ? consultar['log']['item'] as List
+              : [];
+          final first = logList.isNotEmpty ? logList[0] : errorNoKnown;
+          final message = first['MESSAGE'] ?? 'Error desconocido desde SAP';
+          snackBarFinalErrorFull(context: context, e: message.toString());
         }
         return;
       }
@@ -452,6 +462,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                     pedidosMap = [Map<String, dynamic>.from(raw)];
                   }
                   setState(() {
+                    _itemsSeleccionados = [];
                     _pedidosMap = pedidosMap;
                     _currentStep = 1;
                     _loadingSap = false;
@@ -754,6 +765,13 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                     decoration:
                         const InputDecoration(labelText: 'Fecha de documento'),
                     onTap: () => _pickDate(_fechaDocumentoController),
+                  ),
+                  TextField(
+                    controller: _fechaContabilizacionController,
+                    readOnly: true,
+                    decoration: const InputDecoration(
+                        labelText: 'Fecha de contabilización'),
+                    onTap: () => _pickDate(_fechaContabilizacionController),
                   ),
                   const SizedBox(height: 12),
                   TextField(
