@@ -1,6 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
@@ -46,26 +44,13 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
             onPressed: () {
               final qty = qtyCtrl.text.trim();
               setState(() {
-                final existingIndex = _itemsSeleccionados
-                    .indexWhere((it) => it['codeSku'] == item['MATNR']);
-                final newQtyNum = double.tryParse(qty) ?? 0;
-                // if (existingIndex >= 0) {
-                //   final oldQtyNum = double.tryParse(
-                //           _itemsSeleccionados[existingIndex]['quantity']
-                //               .toString()) ??
-                //       0;
-                //   _itemsSeleccionados[existingIndex]['quantity'] =
-                //       (oldQtyNum + newQtyNum).toString();
-                // } else {
-
-                // }
                 _itemsSeleccionados.add({
                   'codeSku': item['MATNR'],
                   'quantity': qty,
                   'short_desc': item['TXZ01'],
                   'unit_measure': item['MEINS'],
                   'n_position_order': item['BNFPO'],
-                  'cantidad_pendiendte': item['MENGE_PDTE'],
+                  'cantidad_pendiente': item['MENGE_PDTE'],
                 });
               });
               Navigator.of(context).pop();
@@ -103,7 +88,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
   bool _exceedsPending(Map<String, dynamic> sel) {
     final qty = num.tryParse((sel['quantity'] ?? '0').toString()) ?? 0;
     final pending = num.tryParse(
-            (sel['cantidad_pendiendte'] ?? sel['cantidad_pendiente'] ?? '0')
+            (sel['cantidad_pendiente'] ?? sel['cantidad_pendiente'] ?? '0')
                 .toString()) ??
         0;
     return qty > pending;
@@ -402,7 +387,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                 _itemsSeleccionados.any((sel) {
                   final qty =
                       num.tryParse((sel['quantity'] ?? '0').toString()) ?? 0;
-                  final pending = num.tryParse((sel['cantidad_pendiendte'] ??
+                  final pending = num.tryParse((sel['cantidad_pendiente'] ??
                               sel['cantidad_pendiente'] ??
                               '0')
                           .toString()) ??
@@ -732,8 +717,14 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                                         style: const TextStyle(
                                             fontWeight: FontWeight.bold)),
                                     const SizedBox(width: 8),
-                                    Text(
-                                      '$matnr',
+                                    Flexible(
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8.0),
+                                        child: Text(
+                                          '$matnr',
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -787,7 +778,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                       final code = sel['codeSku'] ?? '';
                       final qty = sel['quantity'] ?? '';
                       final desc = sel['short_desc'] ?? '';
-                      final pending = sel['cantidad_pendiendte'] ?? '';
+                      final pending = sel['cantidad_pendiente'] ?? '';
                       final qtyNum = num.tryParse(qty.toString()) ?? 0;
                       final pendingNum = num.tryParse(pending.toString()) ?? 0;
                       final exceeds = qtyNum > pendingNum;
@@ -797,15 +788,15 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                         child: Padding(
                           padding: const EdgeInsets.all(12.0),
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Text('$desc'),
                               Text('Código: $code'),
                               Text(
                                   'Cant recibida: $qty  |  Pendiente: $pending'),
                               const SizedBox(height: 8),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
+                              Column(
                                 children: [
                                   OutlinedButton(
                                     onPressed: () {
@@ -815,7 +806,22 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                                     },
                                     child: const Text('Remover'),
                                   ),
-                                  const SizedBox(width: 8),
+                                  OutlinedButton(
+                                    onPressed: () {
+                                      handleSubmitForProduct([
+                                        {
+                                          "code_sku": sel['codeSku'],
+                                          "quantityValidated": sel['quantity'],
+                                          "unit_measure": sel['unit_measure'],
+                                          "short_desc": sel['short_desc'],
+                                        }
+                                      ], {
+                                        'id_albaran': 'PRUEBA12345',
+                                        'n_pedido': _orderNumberController.text
+                                      });
+                                    },
+                                    child: const Text('Enviar a SGA (PRUEBA)'),
+                                  ),
                                   if (exceeds && !reported)
                                     OutlinedButton(
                                       onPressed: () {

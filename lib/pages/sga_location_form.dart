@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_application_1/interfaces_frontend/incidets_sga.dart';
-import 'package:qr_code_scanner/qr_code_scanner.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_application_1/interfaces_frontend/incidets_sga.dart';
+import 'package:flutter_application_1/components/qr_scanner_component.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
@@ -20,15 +20,6 @@ class SgaLocationForm extends StatefulWidget {
 }
 
 class _SgaLocationFormState extends State<SgaLocationForm> {
-  final GlobalKey qrKey = GlobalKey(debugLabel: 'QR');
-  QRViewController? _qrController;
-  String? _lastScanned;
-  Map<String, int>? _parsedData;
-  String? errorMsg;
-  int? idIncident;
-  List<IncidetsSga> incidentsSgaList = [];
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-
   // Selector desde API
   bool loadingOptions = false;
   List<dynamic> _apiOptions = [];
@@ -40,6 +31,8 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
   final Map<int, TextEditingController> _rowControllers = {};
   final Map<int, TextEditingController> _descRowControllers = {};
 
+  List<IncidetsSga> incidentsSgaList = [];
+
   @override
   void initState() {
     super.initState();
@@ -50,7 +43,6 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
 
   @override
   void dispose() {
-    _qrController?.dispose();
     super.dispose();
   }
 
@@ -75,73 +67,6 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
       }
     } finally {
       if (mounted) setState(() => loadingOptions = false);
-    }
-  }
-
-  void _showError(String msg) {
-    setState(() {
-      errorMsg = msg;
-    });
-    ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(msg));
-  }
-
-  void _handleScan(String? code) async {
-    if (code == null || code.trim().isEmpty) {
-      _showError('QR vacío o inválido');
-      return;
-    }
-
-    if (_lastScanned == code) return;
-    _lastScanned = code;
-    try {
-      final decoded = jsonDecode(code);
-      print('query code: $decoded');
-      if (decoded is! Map<String, dynamic>) {
-        _showError('Formato inválido: esperaba objeto JSON');
-        return;
-      }
-
-      await _qrController?.pauseCamera();
-      print('Código escaneado: $decoded');
-      setState(() {
-        _parsedData = decoded.map((key, value) => MapEntry(key, value as int));
-      });
-      callShowIncidentApi(decoded['id_incident']);
-    } catch (e) {
-      _showError('No se pudo interpretar el QR');
-    }
-  }
-
-  callShowIncidentApi(idIncidentlocal) async {
-    // if (idIncident == null) return;
-    try {
-      final res = await GetHttpClientCustom().getDio(
-        context: context,
-        urlPath: 'api/v1/sga/incidents/$idIncidentlocal',
-        loader: true,
-      );
-
-      // RES['data'] IS MAP
-      // KEYs : id,article_in_warehouse_id,status_id,description,created_at,updated_at,printed_qr,type_id,currentTotal,isIncident
-      if (!mounted) return;
-      final data = res['data'];
-      final IncidetsSga incident = IncidetsSga.fromJson(data);
-      print('Incident data: $incident');
-      setState(() {
-        // Agregar a la lista o actualizar si ya existe
-        final index = incidentsSgaList.indexWhere((i) => i.id == incident.id);
-        if (index != -1) {
-          incidentsSgaList[index] = incident;
-          return;
-        } else {
-          incidentsSgaList.add(incident);
-        }
-      });
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo encontrar el incidente')),
-      );
     }
   }
 
@@ -188,7 +113,6 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
           snackBarFinalSuccessful('Formulario enviado correctamente'),
         );
       }
-      callShowIncidentApi(item.id.toString());
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -226,69 +150,14 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
   @override
   Widget build(BuildContext context) {
     return ScaffoldGetAssetsComponent(
-      keyForm: _formKey,
       widgetList: [
-        SizedBox(
-          height: 220,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: QRView(
-              key: qrKey,
-              onQRViewCreated: (ctrl) {
-                _qrController = ctrl;
-                ctrl.scannedDataStream.listen((scanData) {
-                  _handleScan(scanData.code);
-                });
-              },
-              onPermissionSet: (ctrl, p) {
-                if (!p) _showError('Permiso de cámara denegado');
-              },
-            ),
-          ),
+        QrScannerComponent(
+          onIncidentsScanned: (incidents) {
+            setState(() {
+              incidentsSgaList = incidents;
+            });
+          },
         ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            ElevatedButton.icon(
-              onPressed: () async {
-                await _qrController?.resumeCamera();
-                setState(() {
-                  _lastScanned = null;
-                });
-              },
-              icon: const Icon(Icons.qr_code_scanner),
-              label: const Text('Reescanear'),
-            ),
-            const SizedBox(width: 12),
-            ElevatedButton.icon(
-              onPressed: () async {
-                final hasFlash = await _qrController?.getFlashStatus();
-                if (hasFlash != null) {
-                  await _qrController?.toggleFlash();
-                  setState(() {});
-                }
-              },
-              icon: const Icon(Icons.flash_on),
-              label: const Text('Flash'),
-            ),
-          ],
-        ),
-        if (_parsedData != null) ...[
-          const SizedBox(height: 8),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('JSON válido escaneado:'),
-                  const SizedBox(height: 8),
-                  Text(jsonEncode(_parsedData)),
-                ],
-              ),
-            ),
-          ),
-        ],
         const SizedBox(height: 12),
         // Selector cargado desde API
         // loadingOptions
@@ -432,158 +301,184 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
                                 final widthCtrl = TextEditingController();
                                 final weightCtrl = TextEditingController();
                                 final depthCtrl = TextEditingController();
+                                // TextNode
+                                /**
+                                 * add focus to height field when modal is opened
+                                 */
                                 String? objectConditionSheet;
+
                                 return StatefulBuilder(
                                     builder: (context, setInnerState) {
-                                  return Padding(
-                                    padding: EdgeInsets.only(
-                                      bottom:
-                                          MediaQuery.of(ctx).viewInsets.bottom,
-                                      left: 16,
-                                      right: 16,
-                                      top: 0,
-                                    ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        const Text('Dimensiones',
-                                            style: TextStyle(
-                                                fontWeight: FontWeight.bold)),
-                                        const Text(
-                                            'Ingrese las dimensiones de un artículo(s)'),
-                                        const SizedBox(height: 16),
-                                        Center(
-                                          child: Text(
-                                            '¿El artículo(s) es frágil o tiene superficie irregular?',
-                                            textAlign: TextAlign.center,
-                                            style: const TextStyle(
-                                                fontWeight: FontWeight.bold),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 16),
-                                        Column(
+                                  return SafeArea(
+                                    child: Padding(
+                                      padding: EdgeInsets.only(
+                                        bottom: MediaQuery.of(ctx)
+                                            .viewInsets
+                                            .bottom,
+                                        left: 16,
+                                        right: 16,
+                                        top: 0,
+                                      ),
+                                      child: SingleChildScrollView(
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
                                           children: [
-                                            RadioListTile<String>(
-                                              title: const Text(
-                                                  'Si, es frágil o irregular'),
-                                              value: 'IRREGULAR',
-                                              groupValue: objectConditionSheet,
-                                              onChanged: (v) {
-                                                setInnerState(() {
-                                                  objectConditionSheet = v;
+                                            const Text('Dimensiones',
+                                                style: TextStyle(
+                                                    fontWeight:
+                                                        FontWeight.bold)),
+                                            const Text(
+                                                'Ingrese las dimensiones de un artículo(s)'),
+                                            const SizedBox(height: 16),
+                                            Center(
+                                              child: Text(
+                                                '¿El artículo(s) es frágil o tiene superficie irregular?',
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(
+                                                    fontWeight:
+                                                        FontWeight.bold),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 16),
+                                            Column(
+                                              children: [
+                                                RadioListTile<String>(
+                                                  title: const Text(
+                                                      'Si, es frágil o irregular'),
+                                                  value: 'IRREGULAR',
+                                                  groupValue:
+                                                      objectConditionSheet,
+                                                  onChanged: (v) {
+                                                    setInnerState(() {
+                                                      objectConditionSheet = v;
+                                                    });
+                                                  },
+                                                ),
+                                                RadioListTile<String>(
+                                                  title: const Text(
+                                                      'No, es un objeto normal'),
+                                                  value: 'BOX',
+                                                  groupValue:
+                                                      objectConditionSheet,
+                                                  onChanged: (v) {
+                                                    setInnerState(() {
+                                                      objectConditionSheet = v;
+                                                    });
+                                                  },
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 12),
+                                            TextField(
+                                              controller: heightCtrl,
+                                              autofocus: true,
+                                              keyboardType: const TextInputType
+                                                  .numberWithOptions(
+                                                  decimal: true),
+                                              inputFormatters: [
+                                                FilteringTextInputFormatter
+                                                    .allow(RegExp(r'[0-9.,]'))
+                                              ],
+                                              decoration: const InputDecoration(
+                                                  labelText: 'Altura (cm)',
+                                                  border: OutlineInputBorder(),
+                                                  isDense: true),
+                                            ),
+                                            const SizedBox(height: 12),
+                                            TextField(
+                                              controller: depthCtrl,
+                                              keyboardType: const TextInputType
+                                                  .numberWithOptions(
+                                                  decimal: true),
+                                              inputFormatters: [
+                                                FilteringTextInputFormatter
+                                                    .allow(RegExp(r'[0-9.,]'))
+                                              ],
+                                              decoration: const InputDecoration(
+                                                  labelText: 'Profundidad (cm)',
+                                                  border: OutlineInputBorder(),
+                                                  isDense: true),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            TextField(
+                                              controller: widthCtrl,
+                                              keyboardType: const TextInputType
+                                                  .numberWithOptions(
+                                                  decimal: true),
+                                              inputFormatters: [
+                                                FilteringTextInputFormatter
+                                                    .allow(RegExp(r'[0-9.,]'))
+                                              ],
+                                              decoration: const InputDecoration(
+                                                  labelText: 'Ancho (cm)',
+                                                  border: OutlineInputBorder(),
+                                                  isDense: true),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            TextField(
+                                              controller: weightCtrl,
+                                              keyboardType: const TextInputType
+                                                  .numberWithOptions(
+                                                  decimal: true),
+                                              inputFormatters: [
+                                                FilteringTextInputFormatter
+                                                    .allow(RegExp(r'[0-9.,]'))
+                                              ],
+                                              decoration: const InputDecoration(
+                                                  labelText: 'Peso (Kg)',
+                                                  border: OutlineInputBorder(),
+                                                  isDense: true),
+                                            ),
+                                            const SizedBox(height: 12),
+                                            ElevatedButton(
+                                              onPressed: () {
+                                                String h =
+                                                    heightCtrl.text.trim();
+                                                String w =
+                                                    widthCtrl.text.trim();
+                                                String p =
+                                                    weightCtrl.text.trim();
+                                                String d =
+                                                    depthCtrl.text.trim();
+                                                if (h.isEmpty ||
+                                                    w.isEmpty ||
+                                                    d.isEmpty ||
+                                                    p.isEmpty) {
+                                                  ScaffoldMessenger.of(ctx)
+                                                      .showSnackBar(const SnackBar(
+                                                          content: Text(
+                                                              'Altura, ancho, profundidad y peso son requeridos')));
+                                                  return;
+                                                }
+                                                if (objectConditionSheet ==
+                                                        null ||
+                                                    objectConditionSheet!
+                                                        .isEmpty) {
+                                                  ScaffoldMessenger.of(ctx)
+                                                      .showSnackBar(
+                                                    const SnackBar(
+                                                        content: Text(
+                                                            'Seleccione si es frágil o superficie irregular')),
+                                                  );
+                                                  return;
+                                                }
+                                                Navigator.of(ctx).pop({
+                                                  'height': h,
+                                                  'width': w,
+                                                  'weight': p,
+                                                  'depth':
+                                                      depthCtrl.text.trim(),
+                                                  'object_condition':
+                                                      objectConditionSheet,
                                                 });
                                               },
-                                            ),
-                                            RadioListTile<String>(
-                                              title: const Text(
-                                                  'No, es un objeto normal'),
-                                              value: 'BOX',
-                                              groupValue: objectConditionSheet,
-                                              onChanged: (v) {
-                                                setInnerState(() {
-                                                  objectConditionSheet = v;
-                                                });
-                                              },
+                                              child: const Text('Enviar'),
                                             ),
                                           ],
                                         ),
-                                        const SizedBox(height: 12),
-                                        TextField(
-                                          controller: heightCtrl,
-                                          keyboardType: const TextInputType
-                                              .numberWithOptions(decimal: true),
-                                          inputFormatters: [
-                                            FilteringTextInputFormatter.allow(
-                                                RegExp(r'[0-9.,]'))
-                                          ],
-                                          decoration: const InputDecoration(
-                                              labelText: 'Altura (cm)',
-                                              border: OutlineInputBorder(),
-                                              isDense: true),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        TextField(
-                                          controller: depthCtrl,
-                                          keyboardType: const TextInputType
-                                              .numberWithOptions(decimal: true),
-                                          inputFormatters: [
-                                            FilteringTextInputFormatter.allow(
-                                                RegExp(r'[0-9.,]'))
-                                          ],
-                                          decoration: const InputDecoration(
-                                              labelText: 'Profundidad (cm)',
-                                              border: OutlineInputBorder(),
-                                              isDense: true),
-                                        ),
-                                        const SizedBox(height: 8),
-                                        TextField(
-                                          controller: widthCtrl,
-                                          keyboardType: const TextInputType
-                                              .numberWithOptions(decimal: true),
-                                          inputFormatters: [
-                                            FilteringTextInputFormatter.allow(
-                                                RegExp(r'[0-9.,]'))
-                                          ],
-                                          decoration: const InputDecoration(
-                                              labelText: 'Ancho (cm)',
-                                              border: OutlineInputBorder(),
-                                              isDense: true),
-                                        ),
-                                        const SizedBox(height: 8),
-                                        TextField(
-                                          controller: weightCtrl,
-                                          keyboardType: const TextInputType
-                                              .numberWithOptions(decimal: true),
-                                          inputFormatters: [
-                                            FilteringTextInputFormatter.allow(
-                                                RegExp(r'[0-9.,]'))
-                                          ],
-                                          decoration: const InputDecoration(
-                                              labelText: 'Peso (Kg)',
-                                              border: OutlineInputBorder(),
-                                              isDense: true),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        ElevatedButton(
-                                          onPressed: () {
-                                            String h = heightCtrl.text.trim();
-                                            String w = widthCtrl.text.trim();
-                                            String p = weightCtrl.text.trim();
-                                            String d = depthCtrl.text.trim();
-                                            if (h.isEmpty ||
-                                                w.isEmpty ||
-                                                d.isEmpty ||
-                                                p.isEmpty) {
-                                              ScaffoldMessenger.of(ctx)
-                                                  .showSnackBar(const SnackBar(
-                                                      content: Text(
-                                                          'Altura, ancho, profundidad y peso son requeridos')));
-                                              return;
-                                            }
-                                            if (objectConditionSheet == null ||
-                                                objectConditionSheet!.isEmpty) {
-                                              ScaffoldMessenger.of(ctx)
-                                                  .showSnackBar(
-                                                const SnackBar(
-                                                    content: Text(
-                                                        'Seleccione si es frágil o superficie irregular')),
-                                              );
-                                              return;
-                                            }
-                                            Navigator.of(ctx).pop({
-                                              'height': h,
-                                              'width': w,
-                                              'weight': p,
-                                              'depth': depthCtrl.text.trim(),
-                                              'object_condition':
-                                                  objectConditionSheet,
-                                            });
-                                          },
-                                          child: const Text('Enviar'),
-                                        ),
-                                      ],
+                                      ),
                                     ),
                                   );
                                 });
