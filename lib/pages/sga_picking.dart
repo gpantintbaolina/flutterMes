@@ -181,8 +181,9 @@ class _SgaLocationFormState extends State<SgaPicking> {
   }
 
   // FASE 3.2: Obtener tipo de movimiento de salida
-  Future<void> _fetchMovementTypeSalida() async {
-    if (!mounted) return;
+  /// Retorna true si se encontró, false si no (para validar antes de avanzar)
+  Future<bool> _fetchMovementTypeSalida() async {
+    if (!mounted) return false;
 
     try {
       final res = await GetHttpClientCustom().getDio(
@@ -198,21 +199,31 @@ class _SgaLocationFormState extends State<SgaPicking> {
                   ? res['data']
                   : (res is List ? res : []);
 
-      // Buscar tipo de movimiento de salida (is_outcoming = 1)
+      // Buscar tipo de movimiento de salida (is_outcoming = 1 o true o "1")
+      bool isOutcoming(dynamic t) {
+        final v = t['is_outcoming'] ?? t['isOutcoming'];
+        return v == 1 || v == true || v == '1' || v == 'true';
+      }
+
       try {
-        final salidaType = data.firstWhere(
-          (type) => type['is_outcoming'] == 1 || type['is_outcoming'] == true,
-        ) as Map<String, dynamic>?;
+        final salidaType = data.firstWhere(isOutcoming) as Map<String, dynamic>?;
 
         if (salidaType != null && mounted) {
-          setState(() {
-            _movementTypeIdSalida = salidaType['id'];
-          });
+          final id = salidaType['id'];
+          if (id != null) {
+            setState(() {
+              _movementTypeIdSalida = id is int ? id : int.tryParse(id.toString());
+            });
+            return true;
+          }
         }
       } catch (e) {
         // No se encontró tipo de movimiento de salida
       }
-    } catch (e) {}
+      return false;
+    } catch (e) {
+      return false;
+    }
   }
 
   // FASE 4.1: Cargar detalles de orden de picking
@@ -527,7 +538,10 @@ class _SgaLocationFormState extends State<SgaPicking> {
       return;
     }
     if (_movementTypeIdSalida == null) {
-      _showSnackBarSafe('No se encontró el tipo de movimiento de salida');
+      _showSnackBarSafe(
+        'No se encontró el tipo de movimiento de salida. '
+        'Configure en el backend un tipo con is_outcoming=1 en el catálogo de tipos de movimiento.',
+      );
       return;
     }
     if (_pickedItems.isEmpty) {
@@ -893,10 +907,19 @@ class _SgaLocationFormState extends State<SgaPicking> {
                   _showSnackBarSafe('Seleccione almacén');
                   return;
                 }
-                // Cargar órdenes de picking y tipo de movimiento antes de avanzar
+                // Cargar tipo de movimiento de salida PRIMERO (requerido para el submit)
                 setState(() => _loadingPickingOrders = true);
                 try {
-                  await _fetchMovementTypeSalida();
+                  final ok = await _fetchMovementTypeSalida();
+                  if (!ok || !mounted) {
+                    setState(() => _loadingPickingOrders = false);
+                    _showSnackBarSafe(
+                      'No se encontró el tipo de movimiento de salida. '
+                      'Configure en el backend al menos un tipo con is_outcoming=1 '
+                      '(catálogo de tipos de movimiento).',
+                    );
+                    return;
+                  }
                   await _fetchPickingOrders(_step1Warehouse);
                 } catch (e) {
                   if (mounted) {
@@ -906,6 +929,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
                   }
                 }
                 if (mounted) {
+                  setState(() => _loadingPickingOrders = false);
                   setState(() => _currentStep = 1);
                 }
               }
@@ -1428,27 +1452,40 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                 final remainingQty =
                                     item['remaining_quantity'] ?? 0;
 
+                                // Para consumo: cantidad inicial = pendiente; para otros = menor entre pendiente y disponible
+                                final initialQty = _movementType == 'consumo'
+                                    ? remainingQty
+                                    : (remainingQty < saved
+                                            ? remainingQty
+                                            : saved);
                                 final ctrl = _rowControllers[i] ??
                                     TextEditingController(
-                                        text: (remainingQty < saved
-                                                ? remainingQty
-                                                : saved)
-                                            .toString());
+                                        text: initialQty.toString());
                                 _rowControllers[i] = ctrl;
                                 final descCtrl = _descRowControllers[i] ??
                                     TextEditingController();
                                 _descRowControllers[i] = descCtrl;
 
-                                // Calcular cantidad máxima permitida
-                                final maxQty =
-                                    remainingQty < saved ? remainingQty : saved;
+                                // Calcular cantidad máxima permitida y pendiente tras lo recogido en sesión
+                                final artId = (article is Map) ? article['id'] : null;
+                                final pickedInSessionForLine = _movementType == 'consumo' && artId != null && item['picking_detail_id'] != null
+                                    ? _pickedItems
+                                        .where((e) =>
+                                            e['article_id'] == artId &&
+                                            e['picking_detail_id'] == item['picking_detail_id'])
+                                        .fold<int>(0, (s, e) => s + ((e['quantity'] as int?) ?? 0))
+                                    : 0;
+                                final pendingAfterSession = remainingQty - pickedInSessionForLine;
+                                final maxQty = _movementType == 'consumo'
+                                    ? (pendingAfterSession < saved ? pendingAfterSession : saved)
+                                    : (remainingQty < saved ? remainingQty : saved);
                                 bool scanned =
                                     false; // Aquí podrías agregar lógica para marcar si el artículo ya fue escaneado en esta sesión
                                 return Padding(
                                   padding:
                                       const EdgeInsets.symmetric(vertical: 6),
                                   child: Card(
-                                    color: remainingQty <= 0
+                                    color: (_movementType == 'consumo' ? pendingAfterSession <= 0 : remainingQty <= 0)
                                         ? Colors.grey.shade200
                                         : null,
                                     child: Padding(
@@ -1492,6 +1529,31 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                                 fontWeight: FontWeight.bold,
                                               ),
                                             ),
+                                            // Línea en verde cuando ya se recogió en esta sesión (con cantidad)
+                                            if (_movementType == 'consumo') ...[
+                                              Builder(builder: (context) {
+                                                final articleId = (article is Map) ? article['id'] : null;
+                                                final pickedDetailId = item['picking_detail_id'];
+                                                final qtyInSession = articleId != null && pickedDetailId != null
+                                                    ? _pickedItems
+                                                        .where((e) =>
+                                                            e['article_id'] == articleId &&
+                                                            e['picking_detail_id'] == pickedDetailId)
+                                                        .fold<int>(0, (s, e) => s + ((e['quantity'] as int?) ?? 0))
+                                                    : 0;
+                                                if (qtyInSession <= 0) return const SizedBox.shrink();
+                                                return Padding(
+                                                  padding: const EdgeInsets.only(top: 4.0),
+                                                  child: Text(
+                                                    'Seleccionado en esta sesión: $qtyInSession',
+                                                    style: TextStyle(
+                                                      color: Colors.green.shade700,
+                                                      fontWeight: FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                );
+                                              }),
+                                            ],
                                             const SizedBox(height: 4),
                                           ],
                                           Text(
@@ -1542,9 +1604,13 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                           SizedBox(
                                             width: double.infinity,
                                             child: ElevatedButton(
-                                              onPressed: remainingQty <= 0
+                                                  onPressed: (_movementType == 'consumo' ? pendingAfterSession <= 0 : remainingQty <= 0)
                                                   ? null
                                                   : () {
+                                                      // No hacer nada si ya se cubrió el pendiente
+                                                      if (_movementType == 'consumo' && pendingAfterSession <= 0) {
+                                                        return;
+                                                      }
                                                       final qty = int.tryParse(
                                                               ctrl.text) ??
                                                           0;
@@ -1570,18 +1636,34 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                                                   item[
                                                                       'picking_detail_id']);
                                                       setState(() {
-                                                        if (existingIndex >=
-                                                            0) {
+                                                        // Para consumo: SUMAR a lo ya recogido (no reemplazar), cap al pendiente
+                                                        int effectiveQtyToAdd = qty;
+                                                        int newTotalPicked;
+                                                        if (_movementType == 'consumo') {
+                                                          final currentInSession = existingIndex >= 0
+                                                              ? ((_pickedItems[existingIndex]['quantity'] as int?) ?? 0)
+                                                              : 0;
+                                                          effectiveQtyToAdd = qty < pendingAfterSession ? qty : pendingAfterSession;
+                                                          newTotalPicked = currentInSession + effectiveQtyToAdd;
+                                                          if (newTotalPicked > remainingQty) {
+                                                            newTotalPicked = remainingQty;
+                                                            effectiveQtyToAdd = remainingQty - currentInSession;
+                                                          }
+                                                        } else {
+                                                          newTotalPicked = qty;
+                                                        }
+                                                        if (existingIndex >= 0) {
                                                           _pickedItems[
-                                                                  existingIndex]
-                                                              [
-                                                              'quantity'] = qty;
+                                                                  existingIndex]['quantity'] =
+                                                              _movementType == 'consumo'
+                                                                  ? newTotalPicked
+                                                                  : qty;
                                                         } else {
                                                           _pickedItems.add({
                                                             'article_id':
                                                                 articleId,
                                                             'name': name,
-                                                            'quantity': qty,
+                                                            'quantity': _movementType == 'consumo' ? newTotalPicked : qty,
                                                             'warehouse_id':
                                                                 _step1Warehouse,
                                                             'stock_quantity_from_q':
@@ -1603,16 +1685,24 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                                                 remainingQty,
                                                           });
                                                         }
-                                                        // Descontar de disponible local
+                                                        // Descontar solo el incremento del disponible local (no el total)
+                                                        final qtyToDeduct = _movementType == 'consumo' ? effectiveQtyToAdd : qty;
                                                         final newAvailable =
-                                                            saved - qty;
+                                                            saved - qtyToDeduct;
                                                         item['stock_quantity'] =
                                                             newAvailable < 0
                                                                 ? 0
                                                                 : newAvailable;
-                                                        ctrl.text = item[
-                                                                'stock_quantity']
-                                                            .toString();
+                                                        // Mostrar pendientes después de recoger
+                                                        final totalPickedInSession = _movementType == 'consumo'
+                                                            ? newTotalPicked
+                                                            : _pickedItems
+                                                                .where((e) =>
+                                                                    e['article_id'] == articleId &&
+                                                                    e['picking_detail_id'] == item['picking_detail_id'])
+                                                                .fold<int>(0, (s, e) => s + ((e['quantity'] as int?) ?? 0));
+                                                        final newPending = remainingQty - totalPickedInSession;
+                                                        ctrl.text = (newPending < 0 ? 0 : newPending).toString();
                                                       });
                                                       _showSnackBarSafe(
                                                           'Artículo agregado',
