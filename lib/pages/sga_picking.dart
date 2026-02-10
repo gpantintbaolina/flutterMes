@@ -1440,10 +1440,8 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                           Text(
                                             'Disponible: $saved',
                                             style: TextStyle(
-                                              color: saved < remainingQty
-                                                  ? Colors.red
-                                                  : Colors.black,
-                                            ),
+                                                color: Colors.black,
+                                                fontWeight: FontWeight.bold),
                                           ),
                                           if (selectedQty > 0) ...[
                                             Text(
@@ -1574,6 +1572,13 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                                                   'La cantidad no puede exceder $maxQty');
                                                               return;
                                                             }
+                                                            if (requestedQty <
+                                                                selectedQty +
+                                                                    qty) {
+                                                              _showSnackBarSafe(
+                                                                  'La cantidad no puede exceder a lo pedido ($requestedQty)');
+                                                              return;
+                                                            }
                                                             final articleId =
                                                                 (article is Map)
                                                                     ? article[
@@ -1589,10 +1594,21 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                                             setState(() {
                                                               if (existingIndex >=
                                                                   0) {
+                                                                print(
+                                                                    'existingIndex: $_pickedItems');
+                                                                final itemsPickedsWithSameArticle = _pickedItems
+                                                                    .where((e) =>
+                                                                        e['article_id'] ==
+                                                                        articleId)
+                                                                    .toList();
+
                                                                 _pickedItems[
-                                                                        existingIndex]
-                                                                    [
-                                                                    'quantity'] = qty;
+                                                                        existingIndex][
+                                                                    'quantity'] = _pickedItems[
+                                                                            existingIndex]
+                                                                        [
+                                                                        'quantity'] +
+                                                                    qty;
                                                               } else {
                                                                 _pickedItems
                                                                     .add({
@@ -1620,6 +1636,9 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                                                       pickedQty,
                                                                   'remaining_quantity':
                                                                       remainingQty,
+                                                                  'id_incident':
+                                                                      item[
+                                                                          'id_incident'],
                                                                 });
                                                               }
                                                               // Descontar de disponible local
