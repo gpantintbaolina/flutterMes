@@ -304,6 +304,8 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
           'status_id': 1,
           'type_id': 1,
           'printed_qr': 0,
+          'reception_id': null,
+          'isIncident': 1,
           'currentTotal': e['stock_quantity'],
         }),
       );
@@ -816,7 +818,8 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                                           "short_desc": sel['short_desc'],
                                         }
                                       ], {
-                                        'id_albaran': 'PRUEBA12345',
+                                        'id_albaran':
+                                            'PRUEBA-${DateTime.now().millisecondsSinceEpoch}',
                                         'n_pedido': _orderNumberController.text
                                       });
                                     },

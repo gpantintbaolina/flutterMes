@@ -75,7 +75,6 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
         );
         return;
       }
-      handleSubmit();
     }
   }
 
@@ -266,11 +265,10 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
         'id_albaran': widget.idAlbaran,
         'warehouse_current_id': _selectedWarehouse,
       });
+      print(formData.fields);
       final Response res = await GetHttpClientCustom().postDio(
         context: context,
-        urlPath: widget.idForm == null
-            ? 'api/v1/sga/receptionsv2'
-            : 'api/v1/sga/receptionsv2/${widget.idForm}',
+        urlPath: 'api/v1/sga/receptionsv2/${widget.idForm}',
         jsonData: formData,
       );
 
@@ -360,6 +358,7 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
           'status_id': 1,
           'type_id': 2,
           'printed_qr': 0,
+          'reception_id': widget.idForm,
           'currentTotal': e['stock_quantity'],
         }),
       );
@@ -387,6 +386,7 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
           'printed_qr': 0,
           'isIncident': 0,
           'currentTotal': e['stock_quantity'],
+          'reception_id': widget.idForm,
           'description': 'No incidencia automatica',
         }),
       );
@@ -404,7 +404,6 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
 
   handleSender(sel, dialogSelectedWarehouse, text) async {
     try {
-      print('$sel - $dialogSelectedWarehouse - $text');
       // Actualizar los checkboxes en el producto seleccionado
       await handleSubmitForProduct(sel, returnValue: true);
       // Guardar en almacén
@@ -1110,16 +1109,7 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
       ],
       goBack: true,
       codeTitle: 'Formulario de Albarán SGA',
-      listWidgetBaseAppBar: [
-        IconButton(
-          icon: Icon(
-            Icons.save,
-            color: Theme.of(context).colorScheme.onSecondary,
-          ),
-          tooltip: 'Sincronizar datos',
-          onPressed: onPress,
-        ),
-      ],
+      listWidgetBaseAppBar: [],
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
     );
   }
