@@ -33,6 +33,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
   List<Map<String, dynamic>> _savedList = [];
   final Map<int, TextEditingController> _rowControllers = {};
   final Map<int, TextEditingController> _descRowControllers = {};
+  final Map<int, bool> _scannedByIndex = {};
   String _articleSearchQuery = '';
   // Búsqueda de artículos
   final TextEditingController _articleSearchController =
@@ -315,9 +316,8 @@ class _SgaLocationFormState extends State<SgaPicking> {
         }
 
         // Buscar el artículo en el stock del almacén
+        final article = detail['article'];
         try {
-          final article = detail['article'];
-
           if (article == null) {
             // Intentar agregar el artículo de todas formas con información mínima
             articlesList.add({
@@ -373,43 +373,10 @@ class _SgaLocationFormState extends State<SgaPicking> {
           }
 
           final List<dynamic> stockData = stockRes['data'] ?? [];
-
-          if (stockData.isNotEmpty) {}
-
-          // Buscar el stock en la ubicación origen, o en cualquier ubicación si no hay en la específica
-          dynamic stockItem = stockData.firstWhere(
-            (s) =>
-                s['location_inner'] != null &&
-                s['location_inner']['location_types_id'] == 1,
-            orElse: () => null,
-          );
-
-          // Si no hay stock en la ubicación específica, buscar en cualquier ubicación del almacén
-          if (stockItem == null && stockData.isNotEmpty) {
-            stockItem =
-                stockData.first; // Tomar la primera ubicación disponible
-          }
-
-          if (stockItem != null) {
-            final availableStock = stockItem['stock_quantity'] ?? 0;
-
-            // Agregar el artículo incluso si no hay stock (mostrará 0)
-            final articleData = Map<String, dynamic>.from({
-              ...Map<String, dynamic>.from(stockItem),
-              'article_id': articleId,
-              'requested_quantity': requestedQty,
-              'picked_quantity': pickedQty,
-              'remaining_quantity': remainingQty,
-              'origin_id':
-                  originId, // Mantener el origin_id original de la orden
-              'picking_detail_id': detail['id'],
-              'stock_quantity_from_q': availableStock,
-              'article': article,
-            });
-            articlesList.add(articleData);
-          } else {
-            // Si no hay stock en ninguna ubicación, aún así agregar el artículo con stock 0
-            articlesList.add({
+          articlesList.addAll(stockData
+              .where((s) => s['id_incident'] != null)
+              .map<Map<String, dynamic>>((s) {
+            return {
               'article_id': articleId,
               'article': article,
               'requested_quantity': requestedQty,
@@ -417,36 +384,20 @@ class _SgaLocationFormState extends State<SgaPicking> {
               'remaining_quantity': remainingQty,
               'origin_id': originId,
               'picking_detail_id': detail['id'],
-              'stock_quantity': 0,
-              'stock_quantity_from_q': 0,
-              'location_inner_id': originId,
+              'stock_quantity': s['total_items'] ?? 0,
+              'stock_quantity_from_q': s['total_items'] ?? 0,
+              'location_inner_id': s['shelf']['location_inner']['id'],
+              'location_name':
+                  '${s['shelf']['location_inner']['name']} Repisa: ${s['shelf']['name']}',
+              'id_incident': s['id_incident'],
               'warehouse_id': _step1Warehouse,
-            });
-          }
+            };
+          }).toList());
         } catch (e) {
-          // Continuar con el siguiente artículo incluso si hay error
-          // Intentar agregar el artículo con información mínima
-          try {
-            final article = detail['article'];
-            articlesList.add({
-              'article_id': articleId,
-              'article': article ??
-                  {
-                    'id': articleId,
-                    'code': '',
-                    'short_desc': 'Artículo $articleId'
-                  },
-              'requested_quantity': requestedQty,
-              'picked_quantity': pickedQty,
-              'remaining_quantity': remainingQty,
-              'origin_id': originId,
-              'picking_detail_id': detail['id'],
-              'stock_quantity': 0,
-              'stock_quantity_from_q': 0,
-              'location_inner_id': originId,
-              'warehouse_id': _step1Warehouse,
-            });
-          } catch (e2) {}
+          snackBarFinalErrorFull(
+              context: context,
+              e: 'Articulo ${article['short_desc'] ?? articleId}: no disponible en el stock del almacén');
+          // Si falla la consulta de stock, agregar el artículo con stock 0 para que el usuario lo vea y pueda reportar el error
         }
       }
 
@@ -455,6 +406,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
           _pickedItems.clear();
           _savedByWarehouse = articlesList;
           _savedList = articlesList;
+          _scannedByIndex.clear();
           _rowControllers.clear();
           _descRowControllers.clear();
 
@@ -767,6 +719,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
           _pickedItems.clear();
           _savedByWarehouse = list;
           _savedList = list;
+          _scannedByIndex.clear();
           _rowControllers.clear();
           _descRowControllers.clear();
           for (int i = 0; i < _savedList.length; i++) {
@@ -777,7 +730,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
         });
       }
     } on DioException catch (e) {
-      if (mounted && e.response!.statusCode == 404) {
+      if (mounted) {
         _showSnackBarSafe('No se encontraron artículos');
       }
     }
@@ -847,6 +800,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
           _pickedItems.clear();
           _savedByWarehouse = list;
           _savedList = list;
+          _scannedByIndex.clear();
           _rowControllers.clear();
           _descRowControllers.clear();
           for (int i = 0; i < _savedList.length; i++) {
@@ -1000,6 +954,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
                               _pickingOrderDetails = null;
                               _pickedItems.clear();
                               _savedList = [];
+                              _scannedByIndex.clear();
                               _outputOrderInfo = null;
                               _step1Warehouse = null;
                               _pickingOrders = [];
@@ -1055,10 +1010,10 @@ class _SgaLocationFormState extends State<SgaPicking> {
                           'Escanear los artículos a trasladar dentro del almacén:'),
                       const SizedBox(height: 12),
                       QrScannerComponent(
-                          onIncidentsScanned: (incidents) {
-                            print('incidents: $incidents');
-                          },
-                          debugIncidentId: 2)
+                        onIncidentsScanned: (incidents) {
+                          print('incidents: $incidents');
+                        },
+                      )
                     ],
                     if (_movementType == 'traslado') ...[
                       const SizedBox(height: 12),
@@ -1147,6 +1102,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                       _pickingOrderDetails = null;
                                       _pickedItems.clear();
                                       _savedList = [];
+                                      _scannedByIndex.clear();
                                       _outputOrderInfo = null;
                                       _pickingOrders = [];
                                       _loadingPickingOrders = false;
@@ -1204,6 +1160,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
                         ),
                         const SizedBox(height: 12),
                       ],
+                      const SizedBox(height: 12),
                       Builder(
                         builder: (context) {
                           if (_loadingPickingOrders) {
@@ -1237,12 +1194,9 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                 _pickingOrderDetails = null;
                                 _pickedItems.clear();
                                 _savedList = [];
+                                _scannedByIndex.clear();
                                 _outputOrderInfo = null;
                               });
-                              // Cargar detalles de la orden seleccionada
-                              _loadPickingOrderDetails(v).then((_) {
-                                if (mounted) {}
-                              }).catchError((e) {});
                             },
                           );
                         },
@@ -1292,12 +1246,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                             setState(() {
                                               _selectedOption = v;
                                             });
-                                            if (v != null &&
-                                                _articleSearchQuery
-                                                    .isNotEmpty) {
-                                              handleArticlesFetch(v,
-                                                  query: _articleSearchQuery);
-                                            }
                                           },
                                           validator: (v) =>
                                               v == null ? 'Requerido' : null,
@@ -1427,6 +1375,25 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                 final pickedQty = item['picked_quantity'] ?? 0;
                                 final remainingQty =
                                     item['remaining_quantity'] ?? 0;
+                                final articleId =
+                                    (article is Map) ? article['id'] : null;
+                                final selectedIndex = _pickedItems.indexWhere(
+                                  (e) {
+                                    if (e['article_id'] != articleId) {
+                                      return false;
+                                    }
+                                    if (_movementType == 'consumo') {
+                                      return e['picking_detail_id'] ==
+                                          item['picking_detail_id'];
+                                    }
+                                    return true;
+                                  },
+                                );
+                                final selectedQty = selectedIndex >= 0
+                                    ? (_pickedItems[selectedIndex]
+                                            ['quantity'] ??
+                                        0)
+                                    : 0;
 
                                 final ctrl = _rowControllers[i] ??
                                     TextEditingController(
@@ -1442,8 +1409,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                 // Calcular cantidad máxima permitida
                                 final maxQty =
                                     remainingQty < saved ? remainingQty : saved;
-                                bool scanned =
-                                    false; // Aquí podrías agregar lógica para marcar si el artículo ya fue escaneado en esta sesión
+                                final scanned = _scannedByIndex[i] ?? false;
                                 return Padding(
                                   padding:
                                       const EdgeInsets.symmetric(vertical: 6),
@@ -1466,45 +1432,90 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                           const SizedBox(height: 8),
                                           if (_movementType == 'consumo') ...[
                                             Text('Solicitado: $requestedQty'),
-                                            Text('Ya recogido: $pickedQty'),
-                                            TextButton(
-                                              onPressed: () {
-                                                setState(() {
-                                                  scanned = !scanned;
-                                                });
-                                              },
-                                              child: Text(
-                                                scanned
-                                                    ? 'Activo recogido escaneado'
-                                                    : 'Escanear activo recogido',
-                                                style: TextStyle(
-                                                    color: scanned
-                                                        ? Colors.green
-                                                        : Colors.red),
-                                              ),
-                                            ),
-                                            Text(
-                                              'Pendiente: $remainingQty',
-                                              style: TextStyle(
-                                                color: remainingQty > 0
-                                                    ? Colors.orange
-                                                    : Colors.green,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
                                             const SizedBox(height: 4),
                                           ],
                                           Text(
-                                              'Ubicación: ${item['location_inner']?['name'] ?? 'N/A'}'),
-                                          const SizedBox(height: 4),
+                                              'Ubicación: ${item['location_name'] ?? 'N/A'}'),
+                                          const SizedBox(height: 24),
                                           Text(
                                             'Disponible: $saved',
                                             style: TextStyle(
-                                              color: saved < remainingQty
-                                                  ? Colors.red
-                                                  : Colors.black,
-                                            ),
+                                                color: Colors.black,
+                                                fontWeight: FontWeight.bold),
                                           ),
+                                          if (selectedQty > 0) ...[
+                                            Text(
+                                              'Cantidad de artículos recogidos: $selectedQty',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                color:
+                                                    requestedQty == selectedQty
+                                                        ? Colors.green
+                                                        : Colors.red,
+                                              ),
+                                            ),
+                                            // TextButton(
+                                            //   onPressed: () {
+                                            //     showDialog(
+                                            //       context: context,
+                                            //       builder: (context) {
+                                            //         return AlertDialog(
+                                            //           title: const Text(
+                                            //               'Confirmar escaneo'),
+                                            //           content: Column(
+                                            //             mainAxisSize:
+                                            //                 MainAxisSize.min,
+                                            //             children: [
+                                            //               QrScannerComponent(
+                                            //                   onIncidentsScanned:
+                                            //                       (incidents) {
+                                            //                 print(
+                                            //                     'incidents: $incidents');
+                                            //               }),
+                                            //             ],
+                                            //           ),
+                                            //           actions: [
+                                            //             TextButton(
+                                            //               onPressed: () {
+                                            //                 Navigator.of(
+                                            //                         context)
+                                            //                     .pop();
+                                            //               },
+                                            //               child:
+                                            //                   const Text('No'),
+                                            //             ),
+                                            //             TextButton(
+                                            //               onPressed: () {
+                                            //                 setState(() {
+                                            //                   _scannedByIndex[
+                                            //                       i] = !scanned;
+                                            //                 });
+                                            //                 Navigator.of(
+                                            //                         context)
+                                            //                     .pop();
+                                            //               },
+                                            //               child:
+                                            //                   const Text('Sí'),
+                                            //             ),
+                                            //           ],
+                                            //         );
+                                            //       },
+                                            //     );
+                                            //     // setState(() {
+                                            //     //   _scannedByIndex[i] = !scanned;
+                                            //     // });
+                                            //   },
+                                            //   child: Text(
+                                            //     scanned
+                                            //         ? 'Activo recogido escaneado'
+                                            //         : 'Escanear activo recogido',
+                                            //     style: TextStyle(
+                                            //         color: scanned
+                                            //             ? Colors.green
+                                            //             : Colors.red),
+                                            //   ),
+                                            // ),
+                                          ],
 
                                           // Campo cantidad debajo de los datos
                                           const SizedBox(height: 12),
@@ -1539,88 +1550,117 @@ class _SgaLocationFormState extends State<SgaPicking> {
 
                                           // Botón recoger debajo del campo cantidad
                                           const SizedBox(height: 10),
-                                          SizedBox(
-                                            width: double.infinity,
-                                            child: ElevatedButton(
-                                              onPressed: remainingQty <= 0
-                                                  ? null
-                                                  : () {
-                                                      final qty = int.tryParse(
-                                                              ctrl.text) ??
-                                                          0;
-                                                      if (qty <= 0) {
-                                                        _showSnackBarSafe(
-                                                            'Cantidad inválida');
-                                                        return;
-                                                      }
-                                                      if (qty > maxQty) {
-                                                        _showSnackBarSafe(
-                                                            'La cantidad no puede exceder $maxQty');
-                                                        return;
-                                                      }
-                                                      final articleId =
-                                                          (article is Map)
-                                                              ? article['id']
-                                                              : null;
-                                                      final existingIndex =
-                                                          _pickedItems.indexWhere((e) =>
-                                                              e['article_id'] ==
-                                                                  articleId &&
-                                                              e['picking_detail_id'] ==
-                                                                  item[
-                                                                      'picking_detail_id']);
-                                                      setState(() {
-                                                        if (existingIndex >=
-                                                            0) {
-                                                          _pickedItems[
-                                                                  existingIndex]
-                                                              [
-                                                              'quantity'] = qty;
-                                                        } else {
-                                                          _pickedItems.add({
-                                                            'article_id':
-                                                                articleId,
-                                                            'name': name,
-                                                            'quantity': qty,
-                                                            'warehouse_id':
-                                                                _step1Warehouse,
-                                                            'stock_quantity_from_q':
-                                                                item[
-                                                                    'stock_quantity_from_q'],
-                                                            'location_inner_id':
-                                                                item[
-                                                                    'location_inner_id'],
-                                                            'origin_id': item[
-                                                                'origin_id'],
-                                                            'picking_detail_id':
-                                                                item[
-                                                                    'picking_detail_id'],
-                                                            'requested_quantity':
-                                                                requestedQty,
-                                                            'picked_quantity':
-                                                                pickedQty,
-                                                            'remaining_quantity':
-                                                                remainingQty,
-                                                          });
-                                                        }
-                                                        // Descontar de disponible local
-                                                        final newAvailable =
-                                                            saved - qty;
-                                                        item['stock_quantity'] =
-                                                            newAvailable < 0
-                                                                ? 0
-                                                                : newAvailable;
-                                                        ctrl.text = item[
-                                                                'stock_quantity']
-                                                            .toString();
-                                                      });
-                                                      _showSnackBarSafe(
-                                                          'Artículo agregado',
-                                                          isError: false);
-                                                    },
-                                              child: const Text('Recoger'),
-                                            ),
-                                          ),
+                                          requestedQty == selectedQty
+                                              ? SizedBox.shrink()
+                                              : SizedBox(
+                                                  width: double.infinity,
+                                                  child: ElevatedButton(
+                                                    onPressed: remainingQty <= 0
+                                                        ? null
+                                                        : () {
+                                                            final qty =
+                                                                int.tryParse(ctrl
+                                                                        .text) ??
+                                                                    0;
+                                                            if (qty <= 0) {
+                                                              _showSnackBarSafe(
+                                                                  'Cantidad inválida');
+                                                              return;
+                                                            }
+                                                            if (qty > maxQty) {
+                                                              _showSnackBarSafe(
+                                                                  'La cantidad no puede exceder $maxQty');
+                                                              return;
+                                                            }
+                                                            if (requestedQty <
+                                                                selectedQty +
+                                                                    qty) {
+                                                              _showSnackBarSafe(
+                                                                  'La cantidad no puede exceder a lo pedido ($requestedQty)');
+                                                              return;
+                                                            }
+                                                            final articleId =
+                                                                (article is Map)
+                                                                    ? article[
+                                                                        'id']
+                                                                    : null;
+                                                            final existingIndex =
+                                                                _pickedItems.indexWhere((e) =>
+                                                                    e['article_id'] ==
+                                                                        articleId &&
+                                                                    e['picking_detail_id'] ==
+                                                                        item[
+                                                                            'picking_detail_id']);
+                                                            setState(() {
+                                                              if (existingIndex >=
+                                                                  0) {
+                                                                print(
+                                                                    'existingIndex: $_pickedItems');
+                                                                final itemsPickedsWithSameArticle = _pickedItems
+                                                                    .where((e) =>
+                                                                        e['article_id'] ==
+                                                                        articleId)
+                                                                    .toList();
+
+                                                                _pickedItems[
+                                                                        existingIndex][
+                                                                    'quantity'] = _pickedItems[
+                                                                            existingIndex]
+                                                                        [
+                                                                        'quantity'] +
+                                                                    qty;
+                                                              } else {
+                                                                _pickedItems
+                                                                    .add({
+                                                                  'article_id':
+                                                                      articleId,
+                                                                  'name': name,
+                                                                  'quantity':
+                                                                      qty,
+                                                                  'warehouse_id':
+                                                                      _step1Warehouse,
+                                                                  'stock_quantity_from_q':
+                                                                      item[
+                                                                          'stock_quantity_from_q'],
+                                                                  'location_inner_id':
+                                                                      item[
+                                                                          'location_inner_id'],
+                                                                  'origin_id': item[
+                                                                      'origin_id'],
+                                                                  'picking_detail_id':
+                                                                      item[
+                                                                          'picking_detail_id'],
+                                                                  'requested_quantity':
+                                                                      requestedQty,
+                                                                  'picked_quantity':
+                                                                      pickedQty,
+                                                                  'remaining_quantity':
+                                                                      remainingQty,
+                                                                  'id_incident':
+                                                                      item[
+                                                                          'id_incident'],
+                                                                });
+                                                              }
+                                                              // Descontar de disponible local
+                                                              final newAvailable =
+                                                                  saved - qty;
+                                                              item['stock_quantity'] =
+                                                                  newAvailable <
+                                                                          0
+                                                                      ? 0
+                                                                      : newAvailable;
+                                                              ctrl.text = item[
+                                                                      'stock_quantity']
+                                                                  .toString();
+                                                            });
+                                                            _showSnackBarSafe(
+                                                                'Artículo agregado',
+                                                                isError: false);
+                                                          },
+                                                    child:
+                                                        const Text('Recoger'),
+                                                  ),
+                                                ),
                                         ],
                                       ),
                                     ),

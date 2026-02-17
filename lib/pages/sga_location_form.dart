@@ -74,10 +74,10 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
       {required String quantity,
       required String description,
       required dynamic receptionId,
-      required int articleInWarehouseId,
       required int warehouseId,
       required IncidetsSga item,
       required List<dynamic> listapioptions,
+      required num saved,
       String? height,
       String? depth,
       String? width,
@@ -89,10 +89,10 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
       final payload = {
         // 'reception_id': widget.idForm,
         'reception_id': receptionId,
-        'articleInWarehouseId': articleInWarehouseId,
         'warehouse_id': warehouseId,
         'quantity': quantityInt,
         'article_location': description.trim(),
+        'id_incident': item.id,
         'object_condition': objectCondition,
         'internal_location': jsonEncode(listapioptions.map((o) {
           return o['id'];
@@ -113,6 +113,21 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
           snackBarFinalSuccessful('Formulario enviado correctamente'),
         );
       }
+
+      // Descontar la cantidad ingresada del listado actual
+      setState(() {
+        final newSaved = saved - quantityInt;
+        _rowControllers[item.id]?.text = newSaved.toString();
+        // También actualizar en la lista de incidentes si es necesario
+        final index = incidentsSgaList.indexWhere((inc) => inc.id == item.id);
+        if (index != -1) {
+          incidentsSgaList[index] = IncidetsSga(
+            id: item.id,
+            currentTotal: newSaved,
+            extraData: item.extraData,
+          );
+        }
+      });
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -153,10 +168,12 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
       widgetList: [
         QrScannerComponent(
           onIncidentsScanned: (incidents) {
+            print('incidents: $incidents');
             setState(() {
               incidentsSgaList = incidents;
             });
           },
+          debugIncidentId: 17,
         ),
         const SizedBox(height: 12),
         // Selector cargado desde API
@@ -215,15 +232,13 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
           Column(
             children: List.generate(incidentsSgaList.length, (i) {
               final item = incidentsSgaList[i];
-              final article = item.extraData['article_in_warehouse']['article'];
+              final article = item.extraData['reception']['article'];
               final warehouseId =
-                  item.extraData['article_in_warehouse']['warehouse_id'];
-              final reception =
-                  item.extraData['article_in_warehouse']['reception'];
+                  item.extraData['reception']['warehouse_current_id'];
               final name = (article is Map)
                   ? (article['short_desc']?.toString() ?? '')
                   : '';
-              final saved = int.tryParse('${reception['saved']}') ?? 0;
+              final saved = item.currentTotal ?? 0;
               final listapioptions = _apiOptions
                   .firstWhere(
                       (o) => o['id'] == warehouseId)['locations_into_warehouse']
@@ -468,6 +483,7 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
                                                   'height': h,
                                                   'width': w,
                                                   'weight': p,
+                                                  'saved': saved,
                                                   'depth':
                                                       depthCtrl.text.trim(),
                                                   'object_condition':
@@ -486,15 +502,13 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
                             );
 
                             if (result == null) return;
-
+                            print('result from modal: $result');
                             handleSubmit(
-                              articleInWarehouseId: item.articleInWarehouseId!,
                               quantity: ctrl.text,
                               description: descCtrl.text,
                               warehouseId: warehouseId,
-                              receptionId:
-                                  item.extraData['article_in_warehouse']
-                                      ['reception_id'],
+                              saved: saved,
+                              receptionId: item.extraData['reception']['id'],
                               height: result['height'],
                               width: result['width'],
                               weight: result['weight'],
