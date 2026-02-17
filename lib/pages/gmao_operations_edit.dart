@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:android_intent_plus/android_intent.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
@@ -81,6 +82,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   Map formRaw = {};
   bool makeChecklist = false;
   int? idAssetGeneral;
+  bool geoAsset2Enabled = false;
+  bool geoBuildingEnabled = false;
+  double? latitudeAsset;
+  double? longitudeAsset;
   final GlobalKey<FormState> formKeyFinish = GlobalKey<FormState>();
 
   @override
@@ -103,6 +108,274 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     final tenantClientProvider =
         Provider.of<TenantClientProvider>(context, listen: false);
     return tenantClientProvider.hasToHideComponent(componentKey, subKey);
+  }
+
+  int? dynamicToInt(dynamic value) {
+    if (value == null) {
+      return null;
+    }
+    if (value is int) {
+      return value;
+    }
+    if (value is num) {
+      return value.toInt();
+    }
+    if (value is String) {
+      return int.tryParse(value);
+    }
+    return null;
+  }
+
+  double? dynamicToDouble(dynamic value) {
+    if (value == null) {
+      return null;
+    }
+    if (value is num) {
+      return value.toDouble();
+    }
+    if (value is String) {
+      return double.tryParse(value.trim().replaceAll(',', '.'));
+    }
+    return null;
+  }
+
+  bool isGeoEntityEnabled(List listRaw, String entityType) {
+    for (final dynamic element in listRaw) {
+      if (element is Map && element['entity_type'] == entityType) {
+        return element['enabled'] == true;
+      }
+    }
+    return false;
+  }
+
+  dynamic getPayload(dynamic response) {
+    if (response is Map) {
+      return response['data'] ?? response;
+    }
+    return null;
+  }
+
+  Map<String, dynamic>? normalizeGeolocation(dynamic response) {
+    final payload = getPayload(response);
+    final geolocation = payload is Map ? payload['geolocation'] ?? payload : null;
+    if (geolocation is! Map) {
+      return null;
+    }
+    final lat = dynamicToDouble(geolocation['latitud']);
+    final lng = dynamicToDouble(geolocation['longitud']);
+    if (lat == null || lng == null) {
+      return null;
+    }
+    return {
+      'latitud': lat,
+      'longitud': lng,
+    };
+  }
+
+  Future<void> handleGetGeolocationConfig() async {
+    try {
+      final response = await GetHttpClientCustom().getDio(
+        context: context,
+        loader: false,
+        urlPath: 'api/v1/gmao/geolocation-config',
+      );
+      final listRaw = getPayload(response);
+      if (listRaw is List && mounted) {
+        setState(() {
+          geoAsset2Enabled = isGeoEntityEnabled(listRaw, 'gmao_asset2');
+          geoBuildingEnabled = isGeoEntityEnabled(listRaw, 'gmao_building');
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          geoAsset2Enabled = false;
+          geoBuildingEnabled = false;
+        });
+      }
+    }
+  }
+
+  Future<Map<String, dynamic>?> getGeolocationByPath(String urlPath) async {
+    try {
+      final response = await GetHttpClientCustom().getDio(
+        context: context,
+        loader: false,
+        urlPath: urlPath,
+      );
+      return normalizeGeolocation(response);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> handleLoadGeolocation(Map register) async {
+    if (register['monitor'] is Map) {
+      if (mounted) {
+        setState(() {
+          latitudeAsset = null;
+          longitudeAsset = null;
+        });
+      }
+      return;
+    }
+
+    final int? individualAssetId = dynamicToInt(
+      register['individual_asset_id'] ?? register['individual']?['id'],
+    );
+    if (individualAssetId == null) {
+      if (mounted) {
+        setState(() {
+          latitudeAsset = null;
+          longitudeAsset = null;
+        });
+      }
+      return;
+    }
+
+    await handleGetGeolocationConfig();
+    if (!(geoAsset2Enabled || geoBuildingEnabled)) {
+      if (mounted) {
+        setState(() {
+          latitudeAsset = null;
+          longitudeAsset = null;
+        });
+      }
+      return;
+    }
+
+    try {
+      final infoResponse = await GetHttpClientCustom().getDio(
+        context: context,
+        loader: false,
+        urlPath: 'api/v1/gmao/individual/info/$individualAssetId',
+      );
+      final info = getPayload(infoResponse);
+      if (info is! Map) {
+        return;
+      }
+
+      final int? asset2Id = dynamicToInt(
+          info['asset']?['id'] ?? info['asset2_id'] ?? info['asset_id']);
+      final int? buildingId = dynamicToInt(
+          info['location']?['building']?['id'] ?? info['building_id']);
+
+      Map<String, dynamic>? geolocation;
+      if (geoAsset2Enabled && asset2Id != null) {
+        geolocation =
+            await getGeolocationByPath('api/v1/gmao/asset2/$asset2Id/geolocation');
+      }
+      if (geolocation == null && geoBuildingEnabled && buildingId != null) {
+        geolocation = await getGeolocationByPath(
+            'api/v1/gmao/building/$buildingId/geolocation');
+      }
+
+      if (mounted) {
+        setState(() {
+          latitudeAsset = geolocation?['latitud'];
+          longitudeAsset = geolocation?['longitud'];
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          latitudeAsset = null;
+          longitudeAsset = null;
+        });
+      }
+    }
+  }
+
+  bool canShowGeolocationButton() {
+    if (shouldHideComponent('gmao_operations_edit', 'btn_geolocation')) {
+      return false;
+    }
+    if (!(geoAsset2Enabled || geoBuildingEnabled)) {
+      return false;
+    }
+    return latitudeAsset != null && longitudeAsset != null;
+  }
+
+  Future<void> openGoogleMaps() async {
+    final lat = latitudeAsset;
+    final lng = longitudeAsset;
+    if (lat == null || lng == null) {
+      snackBarFinalErrorFull(
+          context: context, e: 'No hay geolocalización válida para esta orden');
+      return;
+    }
+    try {
+      final intent = AndroidIntent(
+        action: 'action_view',
+        package: 'com.google.android.apps.maps',
+        data: 'google.navigation:q=$lat,$lng',
+      );
+      await intent.launch();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.toString()));
+      }
+    }
+  }
+
+  Future<void> openWaze() async {
+    final lat = latitudeAsset;
+    final lng = longitudeAsset;
+    if (lat == null || lng == null) {
+      snackBarFinalErrorFull(
+          context: context, e: 'No hay geolocalización válida para esta orden');
+      return;
+    }
+    try {
+      final intent = AndroidIntent(
+        action: 'action_view',
+        package: 'com.waze',
+        data: 'waze://?ll=$lat,$lng&navigate=yes',
+      );
+      await intent.launch();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.toString()));
+      }
+    }
+  }
+
+  Future<void> openMapPicker() async {
+    if (!mounted) {
+      return;
+    }
+    await showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Abrir navegación'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ButtonElevatorComponent(
+                colorString: Theme.of(context).colorScheme.surface,
+                onPressed: () async {
+                  Navigator.pop(dialogContext);
+                  await openGoogleMaps();
+                },
+                child: 'Google Maps',
+              ),
+              ButtonElevatorComponent(
+                colorBg: Theme.of(context).colorScheme.onSurface,
+                colorString: Theme.of(context).colorScheme.surface,
+                onPressed: () async {
+                  Navigator.pop(dialogContext);
+                  await openWaze();
+                },
+                child: 'Waze',
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   void diferenciaEnSegundos(String fechaString) {
@@ -250,6 +523,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         urlPath: 'api/v1/gmao/order2/${widget.id}',
       );
       final register = response['data'];
+      await handleLoadGeolocation(register);
       final List replacementRaw = register['order_spare_parts'] ?? [];
       if (register['monitor'] is Map) {
         setState(() {
@@ -459,7 +733,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     }
   }
 
-  Widget btnContinuar() {
+  Widget btnContinuar({VoidCallback? onAfterPressed}) {
     return ButtonElevatorComponent(
         colorString: Theme.of(context).colorScheme.surface,
         onPressed: () async {
@@ -479,6 +753,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
             if (mounted) {
               detenerTimer();
               handleRegister();
+              onAfterPressed?.call();
             }
           } on DioException catch (e) {
             if (mounted) {
@@ -490,7 +765,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         child: 'Continuar');
   }
 
-  Widget btnFinDeJornada() {
+  Widget btnFinDeJornada({VoidCallback? onAfterPressed}) {
     if (shouldHideComponent('gmao_operations_edit', 'btn_fin_de_jornada')) {
       return SizedBox.shrink();
     }
@@ -513,6 +788,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                 }));
             if (mounted) {
               detenerTimer();
+              onAfterPressed?.call();
               Navigator.pop(context, true);
             }
           } on DioException catch (e) {
@@ -525,7 +801,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         child: 'Fin de jornada');
   }
 
-  Widget btnPausar() {
+  Widget btnPausar({VoidCallback? onAfterPressed}) {
     // ok
     return ButtonElevatorComponent(
       onPressed: () async {
@@ -545,6 +821,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
               }));
           detenerTimer();
           await handleRegister();
+          if (mounted) onAfterPressed?.call();
         } on DioException catch (e) {
           if (mounted) {
             ScaffoldMessenger.of(context)
@@ -557,7 +834,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     );
   }
 
-  Widget btnFaltaRecambio() {
+  Widget btnFaltaRecambio({VoidCallback? onAfterPressed}) {
     if (shouldHideComponent(
         'gmao_operations_edit', 'btn_no_work_by_recambios')) {
       return SizedBox.shrink();
@@ -579,6 +856,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
               }));
           if (mounted) {
             detenerTimer();
+            onAfterPressed?.call();
             Navigator.pop(context);
           }
         } on DioException catch (e) {
@@ -602,7 +880,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         handleSend: handleSendFinalizarNoRegister);
   }
 
-  Widget btnReanudar() {
+  Widget btnReanudar({VoidCallback? onAfterPressed}) {
     return ButtonElevatorComponent(
       onPressed: () async {
         final DateTime currentTime = DateTime.timestamp();
@@ -626,6 +904,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           } else {
             handleRegister();
           }
+          if (mounted) onAfterPressed?.call();
         } on DioException catch (e) {
           if (mounted) {
             ScaffoldMessenger.of(context)
@@ -707,7 +986,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     }
   }
 
-  Widget btnFinalizado() {
+  Widget btnFinalizado({VoidCallback? onAfterPressed}) {
     return ButtonElevatorComponent(
       onPressed: () async {
         final mandatoryTaskDone = taskss.where(
@@ -721,6 +1000,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
               context: context,
               e: 'Todas las tareas Obligatorias deben realizarse y ser marcadas');
         } else {
+          onAfterPressed?.call();
           showDialog(
               context: context,
               builder: (context) {
@@ -821,15 +1101,17 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         }));
   }
 
-  Widget btnIniciar() {
+  Widget btnIniciar({VoidCallback? onAfterPressed}) {
     return ButtonElevatorComponent(
         onPressed: () async {
           if (hideDialogEpisRequiredIniciar()) {
             await initTimerOrder();
             await handleRegister();
             redirectMonitoreo();
+            if (mounted) onAfterPressed?.call();
             return;
           } else {
+            onAfterPressed?.call();
             final Map? ab = await showDialog(
               context: context,
               builder: (context) {
@@ -1133,6 +1415,97 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     return monitoreoInterface is GmaoMonitoreoInterface && (valueState == 7);
   }
 
+  List<Widget> buildAccionesOrdenSheetChildren(BuildContext sheetContext) {
+    if (valueState == null) return [];
+    if (valueState == 5 ||
+        valueState == 3 ||
+        valueState == 9 ||
+        valueState == 12 ||
+        valueState == 13 ||
+        valueState == 15) {
+      return [];
+    }
+    void closeSheet() => Navigator.pop(sheetContext);
+    final List<Widget> children = [];
+
+    if (valueState != 14 && monitoreoInterface is! GmaoMonitoreoInterface) {
+      children.add(btnFaltaRecambio(onAfterPressed: closeSheet));
+    }
+
+    if (valueState == 10 || valueState == 8 || valueState == 1) {
+      children.add(btnIniciar(onAfterPressed: closeSheet));
+    } else {
+      final isPause = valueState == 6;
+      final isExecutting = valueState == 7;
+      if (isPause) children.add(btnReanudar(onAfterPressed: closeSheet));
+      if (isExecutting) children.add(btnPausar(onAfterPressed: closeSheet));
+      if (valueState != 14 && monitoreoInterface is! GmaoMonitoreoInterface) {
+        children.add(btnFinalizado(onAfterPressed: closeSheet));
+      }
+    }
+
+    if (valueState != 11 &&
+        valueState != 14 &&
+        valueState != 8 &&
+        valueState != 10 &&
+        valueState != 1) {
+      children.add(btnFinDeJornada(onAfterPressed: closeSheet));
+    }
+    if (valueState == 11 || valueState == 14) {
+      children.add(btnContinuar(onAfterPressed: closeSheet));
+    }
+
+    return children;
+  }
+
+  void openAccionesOrdenBottomSheet() {
+    if (valueState == 4 || valueState == null) return;
+    final hasActions = buildAccionesOrdenSheetChildren(context).isNotEmpty;
+    if (!hasActions) return;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) {
+        final list = buildAccionesOrdenSheetChildren(sheetContext);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                TitleComponent(
+                  textContent: 'Acciones de orden',
+                  size: 18,
+                  colorString: Theme.of(context).colorScheme.onSurface,
+                ),
+                const SizedBox(height: 16),
+                ...list.map((w) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: w,
+                    )),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ScaffoldGetAssetsComponent(
@@ -1349,7 +1722,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                 enabled: false, controller: description, label: 'MSINPUT05'),
           ),
           Padding(
-            padding: const EdgeInsets.only(bottom: 200),
+            padding: const EdgeInsets.only(bottom: 80),
             child: Wrap(
               children: [
                 // TextButtonWithIcon(label: 'Recambios', icon: Icons.list_alt, onClick: () {
@@ -1380,6 +1753,13 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                     }
                   },
                 ),
+                canShowGeolocationButton()
+                    ? TextButtonWithIcon(
+                        label: 'Cómo llegar',
+                        icon: Icons.map,
+                        onClick: openMapPicker,
+                      )
+                    : const SizedBox.shrink(),
                 // TextButtonWithIcon(
                 //   label: 'Subir Documento',
                 //   icon: Icons.upload_file,
@@ -1474,56 +1854,15 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         floatingActionButton: valueState == 4 || valueState == null
             ? const SizedBox.shrink()
             : Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 width: MediaQuery.of(context).size.width,
-                // height: valueState == 11 ? 100 : 250,
                 decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.onSecondary),
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      valueState == 5 ||
-                              valueState == 3 ||
-                              valueState == 9 ||
-                              valueState == 12 ||
-                              valueState == 13 ||
-                              valueState == 15
-                          ? SizedBox.shrink()
-                          : Column(
-                              children: [
-                                valueState == 14 ||
-                                        monitoreoInterface
-                                            is GmaoMonitoreoInterface
-                                    ? const SizedBox.shrink()
-                                    : btnFaltaRecambio(),
-                                handleFixedBtnWidget() ??
-                                    const SizedBox.shrink(),
-                                valueState != 11 &&
-                                        valueState != 14 &&
-                                        valueState != 8 &&
-                                        valueState != 10 &&
-                                        valueState != 1
-                                    ? Container(
-                                        margin: const EdgeInsets.only(top: 16),
-                                        width:
-                                            MediaQuery.of(context).size.width,
-                                        // color: Colors.red,
-                                        child: btnFinDeJornada(),
-                                      )
-                                    : valueState == 8 ||
-                                            valueState == 10 ||
-                                            valueState == 1
-                                        ? const SizedBox.shrink()
-                                        : SizedBox(
-                                            width: MediaQuery.of(context)
-                                                .size
-                                                .width,
-                                            child: btnContinuar(),
-                                          )
-                              ],
-                            )
-                    ],
-                  ),
+                  color: Theme.of(context).colorScheme.onSecondary,
+                ),
+                child: ButtonElevatorComponent(
+                  colorString: Theme.of(context).colorScheme.surface,
+                  onPressed: openAccionesOrdenBottomSheet,
+                  child: 'Acciones de orden',
                 ),
               ));
   }
