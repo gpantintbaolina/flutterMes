@@ -10,6 +10,7 @@ import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
+import 'package:flutter_application_1/config/domain.dart';
 import 'package:flutter_application_1/config/modules_actives.dart';
 import 'package:flutter_application_1/config/version.dart';
 import 'package:flutter_application_1/final/box_constraints.dart';
@@ -126,10 +127,10 @@ class _DashboardPageState extends State<DashboardPage> {
 
   downloadApk() {
     // Abrir navegador para descargar el APK
+    final domain = 'https://api.admin.${domainDefine}api/v1/download/apk';
+
     final intent = AndroidIntent(
-        action: 'action_view',
-        package: 'com.android.chrome',
-        data: 'https://api.admin.app.getassets-e.com/api/v1/download/apk');
+        action: 'action_view', package: 'com.android.chrome', data: domain);
     intent.launch();
   }
 
