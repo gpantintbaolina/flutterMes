@@ -812,7 +812,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                                     onPressed: () {
                                       handleSubmitForProduct([
                                         {
-                                          "code_sku": sel['codeSku'],
+                                          "sku_code": sel['codeSku'],
                                           "quantityValidated": sel['quantity'],
                                           "unit_measure": sel['unit_measure'],
                                           "short_desc": sel['short_desc'],

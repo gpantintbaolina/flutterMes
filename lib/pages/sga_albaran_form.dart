@@ -161,6 +161,10 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
       // final serchArticle = await isAnArticle(sel);
       final savedArticle = await saveArticleInWarehouse(
           {'id': sel['article_id'], ...sel}, dialogSelectedWarehouse);
+      await handleSubmitForProduct({
+        ...sel,
+        ...{'quantityValidated': 0}
+      }, returnValue: true);
       final reportedIncident = await reportToIncident({
         'id': savedArticle['id'],
         'stock_quantity': sel['quantityValidated']

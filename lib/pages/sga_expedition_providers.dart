@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +31,7 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
   // Selector desde API
   bool _loadingOptions = false;
   List<dynamic> _apiOptions = [];
+  List<dynamic> providers = [];
   dynamic _selectedOption;
 
   // Ubicaciones internas por almacen
@@ -41,14 +44,21 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
   List<Map<String, dynamic>> _savedList = [];
   final Map<int, TextEditingController> _rowControllers = {};
   final Map<int, TextEditingController> _descRowControllers = {};
+  String _lastNif = '';
+  String _lastNombre = '';
+
+  // Campos requeridos para el siguiente paso
+  final TextEditingController nameController = TextEditingController();
+  final TextEditingController nifController = TextEditingController();
+  bool canProcedProviders = false;
+  Timer? _providersTimer;
 
   @override
   void initState() {
     super.initState();
+    nameController.addListener(_scheduleFetchProviders);
+    nifController.addListener(_scheduleFetchProviders);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // setState(() {
-      //   _qtyController.text = widget.amountArticles.toString();
-      // });
       _fetchOptions();
     });
   }
@@ -75,6 +85,59 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
     } finally {
       if (mounted) setState(() => _loadingOptions = false);
     }
+  }
+
+  Future<void> fetchproviders() async {
+    setState(() => _loadingOptions = true);
+    try {
+      final Response res = await GetHttpClientCustom().postDio(
+        context: context,
+        jsonData: FormData.fromMap(
+            {'nombre': nameController.text, 'nif': nifController.text}),
+        urlPath:
+            'api/v1/sga/articles/transfers/sap/providers', // ajustar si aplica
+      );
+      final data = jsonDecode(res.data)['data']['proveedores'];
+      setState(() {
+        providers = data;
+      });
+      print(providers);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalError('No se consigui proveedores por dichos campos'),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingOptions = false);
+    }
+  }
+
+  void _scheduleFetchProviders() {
+    final nombre = nameController.text.trim();
+    final nif = nifController.text.trim();
+    final hasNombre = nombre.isNotEmpty;
+    final hasNif = nif.isNotEmpty;
+    final changed = (nombre != _lastNombre) || (nif != _lastNif);
+    if ((hasNombre || hasNif) && changed) {
+      _lastNombre = nombre;
+      _lastNif = nif;
+      _providersTimer?.cancel();
+      _providersTimer = Timer(const Duration(seconds: 4), () async {
+        await fetchproviders();
+        if (mounted)
+          setState(() => canProcedProviders = _apiOptions.isNotEmpty);
+      });
+    }
+  }
+
+  List<DropdownMenuItem> itemsPRoviders() {
+    return providers
+        .map((p) => DropdownMenuItem(
+              value: jsonEncode(p),
+              child: Text(p['NAME1']?.toString() ?? ''),
+            ))
+        .toList();
   }
 
   List<DropdownMenuItem> _buildItems(List opts) {
@@ -145,6 +208,7 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
             'api/v1/sga/articles/transfers/create/moving/articles/storeMovingArticleToProvider', // ajustar si aplica
         jsonData: form,
       );
+      print(form);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           snackBarFinalSuccessful('Formulario enviado correctamente'),
@@ -170,6 +234,8 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
           physics: NeverScrollableScrollPhysics(),
           onStepContinue: () {
             if (_currentStep == 0) {
+              if (!(_formKey.currentState?.validate() ?? false) &&
+                  providers.isEmpty) return;
               setState(() => _currentStep = 1);
             } else if (_currentStep == 1) {
               if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -222,6 +288,42 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
                           },
                           validator: (v) => v == null ? 'Requerido' : null,
                         ),
+                  const SizedBox(height: 12),
+                  Text('Buscar proveedor',
+                      style: TextStyle(fontWeight: FontWeight.bold)),
+                  ListTile(
+                    title: Text(
+                      'Nombre o NIF para buscar proveedores.',
+                      style: TextStyle(fontSize: 14, color: Colors.grey),
+                    ),
+                    subtitle: Text(
+                      'Este paso es requerido',
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold, color: Colors.grey),
+                    ),
+                  ),
+                  SizedBox(height: 24),
+                  Text('${providers.length} proveedores encontrados'),
+                  Text(
+                      '${_repairList.isEmpty ? 0 : _repairList.map((e) => e['quantity']).reduce((a, b) => a + b).toString()} artículos seleccionados para reparar'),
+                  SizedBox(height: 24),
+                  TextFormField(
+                    controller: nameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: nifController,
+                    decoration: const InputDecoration(
+                      labelText: 'Nif',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   if (_savedList.isNotEmpty) ...[
                     TextField(
@@ -342,7 +444,7 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
                                         _repairList.add({
                                           'article': article,
                                           'quantity': useQty,
-                                          'location_inner_id':
+                                          'location_inne r_id':
                                               item['location_inner_id'],
                                           'location_inner':
                                               item['location_inner'],
@@ -405,6 +507,8 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
               content: _repairList.isEmpty
                   ? const Text('No hay artículos seleccionados para reparar')
                   : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: List.generate(_repairList.length, (i) {
                         final e = _repairList[i];
                         final a = e['article'];
@@ -414,10 +518,17 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
                         final qty = e['quantity'];
                         final loc =
                             (e['location_inner'] as Map?)?['name'] ?? '';
-                        final providers = (e['providers'] is List)
-                            ? List<Map<String, dynamic>>.from(e['providers'])
+                        final providers = (a is Map && a['providers'] is List)
+                            ? List<Map<String, dynamic>>.from(a['providers'])
                             : <Map<String, dynamic>>[];
-                        final selectedProv = _selectedProviderByRepairIndex[i];
+                        var selectedProv = _selectedProviderByRepairIndex[i];
+                        // Reset value if it doesn't exist in current providers (type-safe compare)
+                        if (selectedProv != null &&
+                            !providers.any((p) =>
+                                (p['LIFNR']?.toString() ?? '') ==
+                                selectedProv.toString())) {
+                          selectedProv = null;
+                        }
                         return Card(
                           margin: const EdgeInsets.symmetric(vertical: 6),
                           child: Padding(
@@ -431,29 +542,15 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
                                 Text('Ubicación: $loc'),
                                 Text('Cantidad a reparar: $qty'),
                                 const SizedBox(height: 8),
-                                if (providers.isEmpty)
-                                  const Text('Sin proveedores disponibles')
-                                else
-                                  DropdownButtonFormField<dynamic>(
-                                    decoration: const InputDecoration(
-                                      labelText: 'Proveedor',
-                                      border: OutlineInputBorder(),
-                                      isDense: true,
-                                    ),
-                                    value: selectedProv,
-                                    items: providers
-                                        .map((p) => DropdownMenuItem(
-                                              value: p['id'],
-                                              child: Text(p['business_name']
-                                                      ?.toString() ??
-                                                  ''),
-                                            ))
-                                        .toList(),
-                                    onChanged: (v) => setState(() =>
-                                        _selectedProviderByRepairIndex[i] = v),
-                                    validator: (v) =>
-                                        v == null ? 'Requerido' : null,
-                                  ),
+                                SelectComponent(
+                                  items: itemsPRoviders(),
+                                  label: 'Proveedor',
+                                  value: selectedProv,
+                                  onChanged: (v) => setState(() =>
+                                      _selectedProviderByRepairIndex[i] = v),
+                                  validator: (v) =>
+                                      v == null ? 'Requerido' : null,
+                                )
                               ],
                             ),
                           ),

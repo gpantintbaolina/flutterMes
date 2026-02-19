@@ -122,14 +122,14 @@ class _SgaLocationFormState extends State<SgaPicking> {
       try {
         res = await GetHttpClientCustom().getDio(
           context: context,
-          urlPath: 'api/v1/sga/picking/orders/list',
+          urlPath: 'api/v1/sga/picking/orders/list/noFinished',
           loader:
               true, // Mostrar loader para que el usuario sepa que está cargando
         );
       } catch (e) {
         res = await GetHttpClientCustom().getDio(
           context: context,
-          urlPath: 'api/v1/sga/picking/orders/list?paginate=0',
+          urlPath: 'api/v1/sga/picking/orders/list/noFinished?paginate=0',
           loader: true,
         );
       }
@@ -148,24 +148,16 @@ class _SgaLocationFormState extends State<SgaPicking> {
         return;
       }
 
-      final List<dynamic> data =
-          (res is Map && res['data'] is Map && res['data']['data'] is List)
-              ? res['data']['data']
-              : (res is Map && res['data'] is List)
-                  ? res['data']
-                  : (res is List ? res : []);
+      final List<dynamic> data = res['data'];
 
       // Filtrar órdenes: origin_type="output" y que tengan "Consumo interno" en observations
       // El estado se verificará cuando se seleccione la orden (consultando la orden de salida asociada)
       final filtered = data.where((order) {
         final originType = order['origin_type']?.toString().toLowerCase();
-        final observations =
-            order['observations']?.toString().toLowerCase() ?? '';
-        final matches =
-            originType == 'output' && observations.contains('consumo interno');
+        final matches = originType == 'output';
         return matches;
       }).toList();
-
+      print('Órdenes de picking filtradas para consumo interno: $filtered');
       if (mounted) {
         setState(() {
           _pickingOrders = filtered.cast<Map<String, dynamic>>();
@@ -211,6 +203,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
           });
         }
       } catch (e) {
+        print('No se encontró tipo de movimiento de salida: ${e.toString()}');
         // No se encontró tipo de movimiento de salida
       }
     } catch (e) {}
@@ -445,28 +438,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
     }
   }
 
-  List<DropdownMenuItem> _buildItemsInner(List opts) {
-    final inners = opts
-        .where((o) => o['id'] == _step1Warehouse)
-        .map((o) {
-          if (o is Map) {
-            final locations = o['locations_into_warehouse'] ?? [];
-            return locations;
-          }
-          return [];
-        })
-        .expand((e) => e)
-        .toList();
-    return inners.map((o) {
-      if (o is Map) {
-        final val = o['id'];
-        final label = o['name'];
-        return DropdownMenuItem(value: val, child: Text(label));
-      }
-      return DropdownMenuItem(value: o, child: Text(o.toString()));
-    }).toList();
-  }
-
   // FASE 7: Función de submit para consumo interno
   Future<void> _handleSubmitConsumo() async {
     // Validaciones
@@ -509,45 +480,12 @@ class _SgaLocationFormState extends State<SgaPicking> {
             ? _pickingOrderDetails!['origin_id']
             : int.tryParse(_pickingOrderDetails!['origin_id'].toString());
       }
-
-      // 7.2: Registrar movimientos de salida para cada artículo
-      int successCount = 0;
-      int errorCount = 0;
-
-      for (final item in _pickedItems) {
-        try {
-          final movementData = FormData.fromMap({
-            'article_id': item['article_id'],
-            'type_id': _movementTypeIdSalida,
-            'origin_id': item['origin_id'] ?? item['location_inner_id'],
-            'warehouse_id': _step1Warehouse,
-            'quantity': item['quantity'],
-            'unit_measure': 'UND',
-            'observations': 'Movimiento generado por picking $pickingCode',
-          });
-
-          await GetHttpClientCustom().postDio(
-            context: context,
-            urlPath: 'api/v1/sga/movements/create',
-            jsonData: movementData,
-            loader: false,
-          );
-
-          successCount++;
-        } catch (e) {
-          errorCount++;
-          // Continuar con los demás movimientos
-        }
-      }
-
-      if (errorCount > 0) {
-        _showSnackBarSafe(
-            'Se registraron $successCount movimientos, $errorCount fallaron');
-      }
+      final pickedItemss = _pickedItems;
+      print('Artículos a registrar en movimientos: $pickedItemss');
 
       // 7.3: Actualizar orden de picking
       final details = _pickingOrderDetails!['details'] ?? [];
-      final updatedDetails = details.map<Map<String, dynamic>>((detail) {
+      final updatedDetails = details.map((detail) {
         // Buscar si este detalle fue recogido
         final pickedItem = _pickedItems.firstWhere(
           (item) => item['picking_detail_id'] == detail['id'],
@@ -565,6 +503,8 @@ class _SgaLocationFormState extends State<SgaPicking> {
             ...detail,
             'picked_quantity': newPickedQty,
             'line_status': lineStatus,
+            'id_incident':
+                pickedItem['id_incident'], // Asociar incidente si existe
           };
         }
 
@@ -580,43 +520,19 @@ class _SgaLocationFormState extends State<SgaPicking> {
         'observations': 'Picking ejecutado - Consumo interno',
         'details': detailsJsonString,
       });
-
+      print(
+          'Datos para actualizar orden de picking: $pickingUpdateData  $updatedDetails');
       // Intentar actualizar la orden de picking
       try {
-        await GetHttpClientCustom().putDio(
+        await GetHttpClientCustom().postDio(
           context: context,
           urlPath: 'api/v1/sga/picking/orders/$_selectedPickingOrder',
           jsonData: pickingUpdateData,
           loader: false,
         );
       } catch (e) {
+        print('Error al actualizar orden de picking: ${e.toString()}');
         // Continuar con la actualización de orden de salida
-      }
-
-      // 7.4: Actualizar orden de salida
-      if (outputOrderId != null) {
-        // Determinar nuevo estado
-        final allCompleted =
-            updatedDetails.every((d) => d['line_status'] == 'Completado');
-        final newStatus = allCompleted ? 'Completada' : 'En picking';
-        final observationsText = allCompleted ? 'Completo' : 'Parcial';
-
-        final outputUpdateData = FormData.fromMap({
-          'code': _outputOrderInfo?['code'] ?? '',
-          'status': newStatus,
-          'type': 'Consumo interno',
-          'destination': _outputOrderInfo?['destination'] ?? '',
-          'observations': 'Alistamiento ejecutado - $observationsText',
-        });
-
-        try {
-          await GetHttpClientCustom().putDio(
-            context: context,
-            urlPath: 'api/v1/sga/output/orders/$outputOrderId',
-            jsonData: outputUpdateData,
-            loader: false,
-          );
-        } catch (e) {}
       }
 
       if (mounted) {
@@ -629,6 +545,24 @@ class _SgaLocationFormState extends State<SgaPicking> {
         _showSnackBarSafe('Error al procesar consumo interno: ${e.toString()}');
       }
     }
+  }
+
+  List<Widget> providersArticles() {
+    final List prelist = _pickingOrderDetails!['transfer2'];
+    final List<Widget> list = prelist.map((detail) {
+      return ListTile(
+        title: Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Text(
+            '${detail['article']?['short_desc'] ?? 'Artículo ${detail['article_id']}'}',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+          ),
+        ),
+        subtitle: Text(
+            'Enviar al proveedor: ${detail['provider_selected']['business_name'] ?? 'N/A'} - Dirreción: ${detail['provider_selected']['address'] ?? 'N/A'} - NIF: ${detail['provider_selected']['cif_nif'] ?? 'N/A'}'),
+      );
+    }).toList();
+    return list;
   }
 
   handleSubmit() async {
@@ -695,52 +629,29 @@ class _SgaLocationFormState extends State<SgaPicking> {
     }
   }
 
-  handleArticlesFetch(v, {String? query}) async {
+  handleArticlesFetch() async {
+    // Filter SavedList with _articleSearchQuery
     setState(() {
-      _articleSearchQuery = query ?? '';
+      _savedList = _savedByWarehouse!
+          .where((e) {
+            final article = e['article'];
+            final name = (article is Map)
+                ? (article['short_desc']?.toString() ?? '')
+                : '';
+            return name
+                .toLowerCase()
+                .contains(_articleSearchQuery.trim().toLowerCase());
+          })
+          .map((e) => e)
+          .toList();
     });
-    try {
-      final endpoint =
-          'api/v1/sga/warehouses/stocks/article/stock/$query/warehouse/$v';
-      final res = await GetHttpClientCustom().getDio(
-        context: context,
-        urlPath: endpoint,
-        loader: true,
-      );
-      final List<dynamic> data = res['data'];
-      if (mounted) {
-        final list = List<Map<String, dynamic>>.from(data).map((e) {
-          return {
-            ...e,
-            'stock_quantity_from_q': e['stock_quantity'] ?? 0,
-          };
-        }).toList();
-        setState(() {
-          _pickedItems.clear();
-          _savedByWarehouse = list;
-          _savedList = list;
-          _scannedByIndex.clear();
-          _rowControllers.clear();
-          _descRowControllers.clear();
-          for (int i = 0; i < _savedList.length; i++) {
-            final s = int.tryParse('${_savedList[i]['stock_quantity']}') ?? 0;
-            _rowControllers[i] = TextEditingController(text: s.toString());
-            _descRowControllers[i] = TextEditingController();
-          }
-        });
-      }
-    } on DioException catch (e) {
-      if (mounted) {
-        _showSnackBarSafe('No se encontraron artículos');
-      }
-    }
   }
 
   void _onArticleSearchChanged(String v) {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
     _debounce = Timer(const Duration(milliseconds: 800), () {
       if (_selectedOption != null) {
-        handleArticlesFetch(_selectedOption, query: v.trim());
+        handleArticlesFetch();
       }
     });
   }
@@ -1178,10 +1089,12 @@ class _SgaLocationFormState extends State<SgaPicking> {
                               final code = order['code'] ?? 'N/A';
                               final observations = order['observations'] ?? '';
                               final id = order['id'];
+                              final isExpedition =
+                                  order['transfer2'].isNotEmpty;
                               return DropdownMenuItem(
                                 value: id,
                                 child: Text(
-                                    '$code${observations.isNotEmpty ? ' - $observations' : ''}'),
+                                    '$code ${isExpedition ? ' - (Expedición a proveedores)' : '(Consumo interno)'}'),
                               );
                             }).toList(),
                             value: _selectedPickingOrder,
@@ -1319,6 +1232,20 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                           fontSize: 16,
                                         ),
                                       ),
+                                      ..._pickingOrderDetails!['details']
+                                          .map((d) => Padding(
+                                                padding:
+                                                    const EdgeInsets.all(8.0),
+                                                child: Text(
+                                                    '- ${d['article']?['short_desc'] ?? 'Artículo ${d['article_id']}'} - Cantidad solicitada: ${d['requested_quantity'] ?? 'N/A'}'),
+                                              ))
+                                          .toList(),
+                                      if (_pickingOrderDetails!['transfer2'] !=
+                                              null &&
+                                          _pickingOrderDetails!['transfer2']
+                                              .isNotEmpty) ...[
+                                        ...providersArticles(),
+                                      ],
                                       if (_outputOrderInfo != null) ...[
                                         const SizedBox(height: 4),
                                         Text(
@@ -1409,7 +1336,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                 // Calcular cantidad máxima permitida
                                 final maxQty =
                                     remainingQty < saved ? remainingQty : saved;
-                                final scanned = _scannedByIndex[i] ?? false;
                                 return Padding(
                                   padding:
                                       const EdgeInsets.symmetric(vertical: 6),
@@ -1594,14 +1520,6 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                                             setState(() {
                                                               if (existingIndex >=
                                                                   0) {
-                                                                print(
-                                                                    'existingIndex: $_pickedItems');
-                                                                final itemsPickedsWithSameArticle = _pickedItems
-                                                                    .where((e) =>
-                                                                        e['article_id'] ==
-                                                                        articleId)
-                                                                    .toList();
-
                                                                 _pickedItems[
                                                                         existingIndex][
                                                                     'quantity'] = _pickedItems[
@@ -1781,7 +1699,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                           e['requested_quantity'] != null) ...[
                                         const SizedBox(height: 4),
                                         Text(
-                                            'Solicitado: ${e['requested_quantity']} | Ya recogido: ${e['picked_quantity'] ?? 0}'),
+                                            'Solicitado: ${e['requested_quantity']}'),
                                       ],
                                     ],
                                   ),
