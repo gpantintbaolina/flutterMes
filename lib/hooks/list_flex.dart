@@ -8,8 +8,6 @@ import 'package:flutter_application_1/hooks/reduce_string.dart';
 import 'package:flutter_application_1/interfaces_frontend/header_interface.dart';
 
 Widget switchWiget({values, i, longString, context, colorString}) {
-  print(values);
-  print(i);
   switch (values[i].runtimeType) {
     case Double:
     case Int:

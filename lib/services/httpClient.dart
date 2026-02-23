@@ -3,6 +3,7 @@ import 'dart:io';
 // import 'dart:typed_data';
 import 'package:curl_logger_dio_interceptor/curl_logger_dio_interceptor.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_application_1/config/domain.dart';
@@ -53,7 +54,10 @@ class GetHttpClientCustom {
   // ignore: empty_constructor_bodies
   GetHttpClientCustom() {
     dio.options.responseType = ResponseType.bytes;
-    dio.interceptors.add(CurlLoggerDioInterceptor(convertFormData: true));
+    // Solo en debug: el logger de curl es costoso en móvil
+    if (kDebugMode) {
+      dio.interceptors.add(CurlLoggerDioInterceptor(convertFormData: true));
+    }
     dio.interceptors.add(
       InterceptorsWrapper(
         onResponse: (options, handler) {

@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/config/network_constants.dart';
 import 'package:flutter_application_1/config/routes.dart';
+import 'package:flutter_application_1/hooks/close_dialog.dart';
+import 'package:flutter_application_1/provider/connectivity_provider.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:provider/provider.dart';
@@ -20,34 +25,48 @@ class _IntroAppState extends State<IntroApp> {
     });
   }
 
-  validateUser(BuildContext context) async {
+  Future<void> validateUser(BuildContext context) async {
     await Provider.of<SharedPreferencesProvider>(context, listen: false).init();
-    // ignore: use_build_context_synchronously
+    if (!mounted) return;
+    final tenant =
+        Provider.of<SharedPreferencesProvider>(context, listen: false).tenant;
+    if (tenant.isEmpty) {
+      RoutesV2().logIn(context: context);
+      return;
+    }
+
+    final isOnline =
+        Provider.of<ConnectivityProvider>(context, listen: false).isOnline;
+    if (!isOnline) {
+      // Sin conexión: ir al dashboard para permitir uso offline
+      RoutesV2().dashboardPage(context: context);
+      return;
+    }
+
     try {
-      final tenant =
-          Provider.of<SharedPreferencesProvider>(context, listen: false).tenant;
-      if (tenant.isEmpty) {
-        RoutesV2().logIn(context: context);
-      } else {
-        if (mounted) {
-          await GetHttpClientCustom().getUrl(
-            // ignore: use_build_context_synchronously
+      await GetHttpClientCustom()
+          .getUrl(
             context: context,
             mounted: mounted,
             urlPath: 'api/v1/auths2/config/modules?auth_user=true',
-            // loader: false,
+          )
+          .timeout(
+            NetworkConstants.requestTimeout,
+            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
           );
-          // await GetHttpClientCustom()
-          //     .getDio(context: context, urlPath: 'api/v1/auths2/instance');
-        }
-        // ignore: use_build_context_synchronously;, use_build_context_synchronously
-        RoutesV2().dashboardPage(context: context);
-      }
+      if (!mounted) return;
+      RoutesV2().dashboardPage(context: context);
     } catch (e) {
-      // ignore: use_build_context_synchronously
-      RoutesV2().logIn(context: context);
-      // validateUser(context);
-    } finally {}
+      // Cerrar loader si quedó abierto (getUrl no llega a closeDialog al fallar)
+      if (mounted) {
+        try {
+          closeDialog(context);
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      // Redirigir al dashboard para que la app no cierre; el usuario puede usar modo offline
+      RoutesV2().dashboardPage(context: context);
+    }
   }
 
   @override
