@@ -47,6 +47,7 @@ class _DashboardPageState extends State<DashboardPage> {
   List<Module> currentModules = [];
   Set<int> aa = {};
   bool reloadMenu = true;
+
   /// Botones de módulos cacheados para no reconstruir en cada build.
   List<Widget> _cachedModuleBtns = [];
   List<Module> _lastModulesForBtns = [];
@@ -124,7 +125,8 @@ class _DashboardPageState extends State<DashboardPage> {
           )
           .timeout(
             NetworkConstants.requestTimeout,
-            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+            onTimeout: () =>
+                throw TimeoutException(NetworkConstants.timeoutMessage),
           );
       if (updateInfo['data'] == true && mounted) {
         downloadApk();
@@ -197,7 +199,8 @@ class _DashboardPageState extends State<DashboardPage> {
           )
           .timeout(
             NetworkConstants.requestTimeout,
-            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+            onTimeout: () =>
+                throw TimeoutException(NetworkConstants.timeoutMessage),
           );
       final String lang =
           // ignore: use_build_context_synchronously
@@ -275,8 +278,8 @@ class _DashboardPageState extends State<DashboardPage> {
 
   List<Widget> _getModulesBtns(BuildContext context) {
     if (currentModules.length == _lastModulesForBtns.length &&
-        currentModules.every((m) =>
-            _lastModulesForBtns.any((old) => old.key == m.key && old.name == m.name))) {
+        currentModules.every((m) => _lastModulesForBtns
+            .any((old) => old.key == m.key && old.name == m.name))) {
       return _cachedModuleBtns;
     }
     _lastModulesForBtns = List.from(currentModules);
