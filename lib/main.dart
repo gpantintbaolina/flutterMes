@@ -1,13 +1,16 @@
 // import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import 'package:flutter_application_1/database/app_database.dart';
 import 'package:flutter_application_1/pages/intro_app.dart';
+import 'package:flutter_application_1/provider/connectivity_provider.dart';
 import 'package:flutter_application_1/provider/history_provider.dart';
 import 'package:flutter_application_1/provider/mes_data_table_tools.dart';
 import 'package:flutter_application_1/provider/select_servider.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_application_1/provider/tenant_client.dart';
 import 'package:flutter_application_1/provider/theme_provider.dart';
+import 'package:flutter_application_1/repository/gmao_offline_repository.dart';
 import 'package:provider/provider.dart';
 
 void main() async {
@@ -34,6 +37,13 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (context) => TenantClientProvider()),
         ChangeNotifierProvider(
             create: (context) => SharedPreferencesProvider()),
+        ChangeNotifierProvider(create: (context) => ConnectivityProvider()),
+        Provider<AppDatabase>(create: (context) => AppDatabase()),
+        ProxyProvider2<ConnectivityProvider, AppDatabase,
+            GmaoOfflineRepository>(
+          update: (context, connectivity, db, previous) =>
+              GmaoOfflineRepository(db: db, connectivity: connectivity),
+        ),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, theme, child) => MaterialApp(

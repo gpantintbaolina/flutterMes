@@ -48,9 +48,12 @@ class MesDataTablePage extends StatefulWidget {
   final int? longstring;
   final ColorsCards? coloring;
   final List? updateList;
+  /// Se invoca con la lista cruda del API tras cargar (para caché offline).
+  final void Function(List<Map>)? onListLoaded;
   const MesDataTablePage(
       {super.key,
       this.onClick,
+      this.onListLoaded,
       this.widgetsAppbar,
       this.reload,
       this.simpleFilter,
@@ -192,10 +195,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
     final List<Map> format = [];
     final List<HeaderInterface> addAllHeaders = [];
 
-    if (listRaw.isEmpty) {
-      // final Map mapFormat = widget.format({});
-      // format.add(mapFormat);
-    } else {
+    if (listRaw.isNotEmpty) {
       final findList = returnList(objectRaw: listRaw);
       for (var element in findList) {
         final Map mapFormat = widget.format(element);
@@ -205,43 +205,42 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
         }
         format.add(mapFormat);
       }
-
-      final alReadyAdded = [];
-      addAllHeaders.forEach(
-        (element) {
-          if (alReadyAdded.contains(element.keyBackEnd)) {
-          } else {
-            alReadyAdded.add(element.keyBackEnd);
-            if (element.keyBackEnd != null) {
-              if (alReadyAdded.length == 1) {
-                setState(() {
-                  columnSelected = element;
-                });
-              }
-              setState(() {
-                filterAdvancedHeaders.add(element);
-                selectFilterHeaders.add(
-                  selectChildComponent(
-                      context: context,
-                      value: element,
-                      textContent: traslate(
-                          context: context, code: element.keyFrontEnd)),
-                );
-              });
-            }
-          }
-        },
-      );
     }
+
+    // Acumular headers/filtros en variables locales para un solo setState
+    HeaderInterface? newColumnSelected = columnSelected;
+    final List<HeaderInterface> newFilterAdvancedHeaders = [];
+    final List<DropdownMenuItem<dynamic>> newSelectFilterHeaders = [];
+    final alReadyAdded = <String?>[];
+    for (final element in addAllHeaders) {
+      if (alReadyAdded.contains(element.keyBackEnd)) continue;
+      alReadyAdded.add(element.keyBackEnd);
+      if (element.keyBackEnd != null) {
+        if (newFilterAdvancedHeaders.isEmpty) {
+          newColumnSelected = element;
+        }
+        newFilterAdvancedHeaders.add(element);
+        newSelectFilterHeaders.add(
+          selectChildComponent(
+            context: context,
+            value: element,
+            textContent: traslate(
+                context: context, code: element.keyFrontEnd),
+          ),
+        );
+      }
+    }
+
     if (mounted) {
       setState(() {
+        columnSelected = newColumnSelected;
+        filterAdvancedHeaders = newFilterAdvancedHeaders;
+        selectFilterHeaders = newSelectFilterHeaders;
         conditionalQuerysMesDataTable = conditionalsQuery.map(
-          (e) {
-            return selectChildComponent(
-                context: context, value: e.key, textContent: e.keyWord);
-          },
+          (e) => selectChildComponent(
+              context: context, value: e.key, textContent: e.keyWord),
         ).toList();
-        listCard = scrolling == true ? [...listCard, ...format] : format;
+        listCard = scrolling ? [...listCard, ...format] : format;
         currentPage = widget.listAll == null ? forCurrentPage : 1;
         lastPage = widget.listAll == null ? forLastPage : 1;
       });
@@ -370,6 +369,9 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
               ? response['data']['data']
               : response['data'])
           : response['data'];
+      if (listRaw.isNotEmpty && widget.onListLoaded != null) {
+        widget.onListLoaded!(listRaw.cast<Map>());
+      }
       formatingData(
           listRaw: listRaw,
           scrolling: scrolling,
@@ -406,7 +408,6 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
               icon: Icons.filter_alt,
               onPressed: () {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  print(pageController.hasClients);
                   if (pageController.hasClients) {
                     // pageController.animateToPage(page index, duration: Duration(milliseconds: 1), curve: Curves.easeInOut);
                     pageController.jumpToPage(1);

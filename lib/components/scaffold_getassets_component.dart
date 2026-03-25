@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart';
+import 'package:flutter_application_1/provider/connectivity_provider.dart';
+import 'package:provider/provider.dart';
 
 class ScaffoldGetAssetsComponent extends StatelessWidget {
   final List<Widget> widgetList;
@@ -34,18 +36,49 @@ class ScaffoldGetAssetsComponent extends StatelessWidget {
           titleCode: codeTitle,
           widgets: listWidgetBaseAppBar),
       resizeToAvoidBottomInset: true,
-      body: Padding(
-        padding: EdgeInsets.all(padding ?? 24),
-        child: SingleChildScrollView(
-          child: Form(
-            key: keyForm,
-            child: Column(
-                // mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment:
-                    crossAxisAlignment ?? CrossAxisAlignment.center,
-                children: widgetList),
+      body: Column(
+        children: [
+          Consumer<ConnectivityProvider>(
+            builder: (_, connectivity, __) {
+              if (connectivity.isOnline) return const SizedBox.shrink();
+              return Material(
+                color: Colors.orange.shade700,
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 6),
+                    child: Row(
+                      children: [
+                        Icon(Icons.cloud_off,
+                            size: 20, color: Colors.white),
+                        const SizedBox(width: 8),
+                        Text('Sin conexión. Los cambios se guardarán al reconectar.',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
-        ),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.all(padding ?? 24),
+              child: SingleChildScrollView(
+                child: Form(
+                  key: keyForm,
+                  child: Column(
+                    crossAxisAlignment:
+                        crossAxisAlignment ?? CrossAxisAlignment.center,
+                    children: widgetList),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: widgetBottom,
       floatingActionButtonLocation: floatingActionButtonLocation,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:android_intent_plus/android_intent.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
 import 'package:flutter_application_1/config/domain.dart';
 import 'package:flutter_application_1/config/modules_actives.dart';
+import 'package:flutter_application_1/config/network_constants.dart';
 import 'package:flutter_application_1/config/version.dart';
 import 'package:flutter_application_1/final/box_constraints.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
@@ -45,6 +47,9 @@ class _DashboardPageState extends State<DashboardPage> {
   List<Module> currentModules = [];
   Set<int> aa = {};
   bool reloadMenu = true;
+  /// Botones de módulos cacheados para no reconstruir en cada build.
+  List<Widget> _cachedModuleBtns = [];
+  List<Module> _lastModulesForBtns = [];
 
   logOut() async {
     final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
@@ -65,6 +70,7 @@ class _DashboardPageState extends State<DashboardPage> {
               .justTenant;
       Provider.of<TenantClientProvider>(context, listen: false)
           .updateTenantClient(tenant);
+      // No bloquear la UI: comprobar actualización en segundo plano
       checkDirectUpdate2();
     });
   }
@@ -108,20 +114,25 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> checkDirectUpdate2() async {
-    if (Platform.isAndroid) {
-      // final intent = AndroidIntent(
-      //     action: 'android.settings.MANAGE_UNKNOWN_APP_SOURCES',
-      //     data: 'package:com.get.assets');
-      // await intent.launch();
-      final updateInfo = await GetHttpClientCustom().getUrlAdmin(
-          context: context,
-          mounted: mounted,
-          urlPath: 'api/v1/apk/$currentVersion');
-      print('$updateInfo updateInfo $currentVersion');
-      if (updateInfo['data'] == true) {
-        // Download and install directly
+    if (!Platform.isAndroid) return;
+    try {
+      final updateInfo = await GetHttpClientCustom()
+          .getUrlAdmin(
+            context: context,
+            mounted: mounted,
+            urlPath: 'api/v1/apk/$currentVersion',
+          )
+          .timeout(
+            NetworkConstants.requestTimeout,
+            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+          );
+      if (updateInfo['data'] == true && mounted) {
         downloadApk();
       }
+    } on TimeoutException {
+      // Sin respuesta; omitir comprobación de actualización
+    } catch (e) {
+      print('checkDirectUpdate2: $e');
     }
   }
 
@@ -178,13 +189,16 @@ class _DashboardPageState extends State<DashboardPage> {
   handleModules() async {
     await Provider.of<SharedPreferencesProvider>(context, listen: false).init();
     try {
-      final response = await GetHttpClientCustom().getUrl(
-        // ignore: use_build_context_synchronously
-        context: context,
-        mounted: true,
-        urlPath: 'api/v1/auths2/config/modules?auth_user=true',
-        // loader: false,
-      );
+      final response = await GetHttpClientCustom()
+          .getUrl(
+            context: context,
+            mounted: true,
+            urlPath: 'api/v1/auths2/config/modules?auth_user=true',
+          )
+          .timeout(
+            NetworkConstants.requestTimeout,
+            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+          );
       final String lang =
           // ignore: use_build_context_synchronously
           Provider.of<SharedPreferencesProvider>(context, listen: false).lang;
@@ -211,6 +225,11 @@ class _DashboardPageState extends State<DashboardPage> {
       });
       currentModules = menuConfigDashboard(currentModules);
       handleNotification();
+    } on TimeoutException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            snackBarFinalError(NetworkConstants.timeoutUserMessage));
+      }
     } on String catch (e) {
       if (reloadMenu) {
         setState(() {
@@ -254,20 +273,27 @@ class _DashboardPageState extends State<DashboardPage> {
     return dictionary[key] ?? originalName;
   }
 
-  List<Widget> handleModulesBtns() {
-    List<Widget> modulesBtns = [];
-    for (var element in currentModules) {
-      final Module module = element;
+  List<Widget> _getModulesBtns(BuildContext context) {
+    if (currentModules.length == _lastModulesForBtns.length &&
+        currentModules.every((m) =>
+            _lastModulesForBtns.any((old) => old.key == m.key && old.name == m.name))) {
+      return _cachedModuleBtns;
+    }
+    _lastModulesForBtns = List.from(currentModules);
+    final List<Widget> modulesBtns = [];
+    final surface = Theme.of(context).colorScheme.surface;
+    for (final module in currentModules) {
       modulesBtns.add(ButtonElevatorComponent(
         child: changerNameModule(key: module.key, originalName: module.name),
-        colorString: Theme.of(context).colorScheme.surface,
+        colorString: surface,
         onPressed: () {
           final Function tpye = modulesActives[module.key]!;
           tpye(context);
         },
       ));
     }
-    return modulesBtns;
+    _cachedModuleBtns = modulesBtns;
+    return _cachedModuleBtns;
   }
 
   @override
@@ -346,7 +372,9 @@ class _DashboardPageState extends State<DashboardPage> {
                         : Center(
                             child: Image.network(
                               'https://api.admin.app.getassets-e.com/api/v1/company/${user.justTenant}/logo.png',
-                              scale: 1,
+                              cacheWidth: 300,
+                              cacheHeight: 120,
+                              filterQuality: FilterQuality.medium,
                               errorBuilder: (context, error, stackTrace) =>
                                   const SizedBox.shrink(),
                             ),
@@ -367,7 +395,7 @@ class _DashboardPageState extends State<DashboardPage> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    ...handleModulesBtns(),
+                    ..._getModulesBtns(context),
                     ButtonElevatorComponent(
                       colorBg: Theme.of(context).colorScheme.onSurface,
                       colorString: Theme.of(context).colorScheme.surface,
