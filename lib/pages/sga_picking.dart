@@ -503,6 +503,8 @@ class _SgaLocationFormState extends State<SgaPicking> {
             ...detail,
             'picked_quantity': newPickedQty,
             'line_status': lineStatus,
+            'warehouse_id': pickedItem['warehouse_id'],
+            'location_inner_id': pickedItem['location_inner_id'],
             'id_incident':
                 pickedItem['id_incident'], // Asociar incidente si existe
           };

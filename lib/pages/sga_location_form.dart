@@ -173,7 +173,6 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
               incidentsSgaList = incidents;
             });
           },
-          debugIncidentId: 4,
         ),
         const SizedBox(height: 12),
         // Selector cargado desde API
