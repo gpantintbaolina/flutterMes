@@ -4,7 +4,7 @@ class NetworkConstants {
   NetworkConstants._();
 
   /// Tiempo máximo de espera para peticiones HTTP (evitar ANR).
-  static const Duration requestTimeout = Duration(seconds: 12);
+  static const Duration requestTimeout = Duration(seconds: 40);
 
   /// Mensaje lanzado al superar [requestTimeout].
   static const String timeoutMessage = 'Sin respuesta';

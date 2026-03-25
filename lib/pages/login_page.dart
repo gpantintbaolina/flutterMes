@@ -30,6 +30,13 @@ class _LoginPageState extends State<LoginPage> {
   bool visibilityPassword = true;
 
   handleDash() {
+    // Pop la LoginPage del stack antes de navegar al Dashboard.
+    // Sin este pop, cuando urlTokenDie hace `await logIn()` esperando a que
+    // LoginPage sea eliminada del stack, el await nunca se resuelve y
+    // dispara el timeout de 12s mostrando "Sin respuesta del servidor".
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
     RoutesV2().dashboardPage(context: context);
   }
 
