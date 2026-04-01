@@ -1,12 +1,13 @@
-import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_application_1/components/qr_scanner_component.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
+import 'package:flutter_application_1/interfaces_frontend/incidets_sga.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 
 class SgaLocationCrossDockingForm extends StatefulWidget {
@@ -50,11 +51,6 @@ class _SgaLocationCrossDockingFormState
   final TextEditingController _plateController = TextEditingController();
   final TextEditingController _dateTimeController = TextEditingController();
 
-  // Buscar por albarán
-  final TextEditingController _searchAlbaranController =
-      TextEditingController();
-  Timer? _albaranDebounce;
-
   @override
   void initState() {
     super.initState();
@@ -65,11 +61,9 @@ class _SgaLocationCrossDockingFormState
 
   @override
   void dispose() {
-    _albaranDebounce?.cancel();
     _qtyController.dispose();
     _plateController.dispose();
     _dateTimeController.dispose();
-    _searchAlbaranController.dispose();
     for (final c in _articleQtyCtrls.values) {
       c.dispose();
     }
@@ -142,18 +136,6 @@ class _SgaLocationCrossDockingFormState
     } finally {
       if (mounted) setState(() => _loadingOptions = false);
     }
-  }
-
-  void _onAlbaranChanged(String v) {
-    _albaranDebounce?.cancel();
-    _albaranDebounce = Timer(const Duration(seconds: 2), () {
-      _handleAlbaranSearch(v.trim());
-    });
-  }
-
-  void _handleAlbaranSearch(String query) {
-    _fetchOptionsArticles(query);
-    // Llama aquí a la función deseada usando "query"
   }
 
   List<DropdownMenuItem> _buildItems(List opts) {
@@ -247,11 +229,11 @@ class _SgaLocationCrossDockingFormState
     return ScaffoldGetAssetsComponent(
       keyForm: _formKey,
       widgetList: [
-        TextFieldComponent(
-          label: 'Buscar por albarán',
-          controller: _searchAlbaranController,
-          onChanged: _onAlbaranChanged,
-          prefixIcon: const Icon(Icons.search),
+        QrScannerComponent(
+          debugIncidentId: 10,
+          onIncidentsScanned: (List<IncidetsSga> incidents) {
+            // TODO: manejar resultado del escaneo
+          },
         ),
         const SizedBox(height: 12),
         if (_apiOptionsArticles.isNotEmpty) ...[

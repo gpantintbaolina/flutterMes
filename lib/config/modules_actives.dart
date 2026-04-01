@@ -82,5 +82,11 @@ final Map<String, Function(BuildContext context)> modulesActives = {
   'sga_nfc_exchange_actives': (BuildContext context) {
     RoutesV2().sgaNfcExchangeActives(context: context);
   },
+  'warehouse_stocks': (BuildContext context) {
+    RoutesV2().sgaStock(context: context);
+  },
+  'sga_entry_out_articles': (BuildContext context) {
+    RoutesV2().sgaEntryOut(context: context);
+  },
 };
 // "gmao_assets2"

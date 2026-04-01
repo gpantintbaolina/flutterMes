@@ -808,23 +808,23 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                                     },
                                     child: const Text('Remover'),
                                   ),
-                                  OutlinedButton(
-                                    onPressed: () {
-                                      handleSubmitForProduct([
-                                        {
-                                          "sku_code": sel['codeSku'],
-                                          "quantityValidated": sel['quantity'],
-                                          "unit_measure": sel['unit_measure'],
-                                          "short_desc": sel['short_desc'],
-                                        }
-                                      ], {
-                                        'id_albaran':
-                                            'PRUEBA-${DateTime.now().millisecondsSinceEpoch}',
-                                        'n_pedido': _orderNumberController.text
-                                      });
-                                    },
-                                    child: const Text('Enviar a SGA (PRUEBA)'),
-                                  ),
+                                  // OutlinedButton(
+                                  //   onPressed: () {
+                                  //     handleSubmitForProduct([
+                                  //       {
+                                  //         "sku_code": sel['codeSku'],
+                                  //         "quantityValidated": sel['quantity'],
+                                  //         "unit_measure": sel['unit_measure'],
+                                  //         "short_desc": sel['short_desc'],
+                                  //       }
+                                  //     ], {
+                                  //       'id_albaran':
+                                  //           'PRUEBA-${DateTime.now().millisecondsSinceEpoch}',
+                                  //       'n_pedido': _orderNumberController.text
+                                  //     });
+                                  //   },
+                                  //   child: const Text('Enviar a SGA (PRUEBA)'),
+                                  // ),
                                   if (exceeds && !reported)
                                     OutlinedButton(
                                       onPressed: () {

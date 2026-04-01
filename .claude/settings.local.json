@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find /c/Users/gggpa/OneDrive/Desktop/work/tobalina/flutterapp/lib -type f -name *.md -o -name *.txt)",
+      "Bash(find /c/Users/gggpa/OneDrive/Desktop/work/tobalina/flutterapp -maxdepth 2 -name *.sh -o -name build* -o -name Makefile)"
+    ]
+  }
+}

@@ -40,6 +40,16 @@ class SharedPreferencesProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<List<String>> getModuleOrder() async {
+    final pref = await SharedPreferences.getInstance();
+    return pref.getStringList('moduleOrder') ?? [];
+  }
+
+  Future<void> saveModuleOrder(List<String> keys) async {
+    final pref = await SharedPreferences.getInstance();
+    await pref.setStringList('moduleOrder', keys);
+  }
+
   close() async {
     final pref = await SharedPreferences.getInstance();
     pref.remove('tokenUser');

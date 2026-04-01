@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_application_1/components/button_icon_component.dart';
-import 'package:flutter_application_1/config/routes.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 
 class SgaStockList extends StatefulWidget {
@@ -23,15 +21,11 @@ class _SgaStockListState extends State<SgaStockList> {
       format: (element) {
         return {
           'gp_id': element?['id'] ?? '',
-          'Almacén': element?['status']?['name_status'] ?? '',
+          'Almacén': element?['warehouse']?['name'] ?? '',
           'Artículo': element?['article']?['short_desc'] ?? '',
-          'Cantidad stock del artículo': element?['warehouse']?['name'] ?? '',
+          'Cantidad stock del artículo': element?['stock_quantity'] ?? '',
           'Ubicación del artículo en el almacén':
               element?['location_inner']?['name'] ?? '',
-          'Lote del artículo': element?['lot'] ?? '',
-          'Número de serie del artículo': element?['serial_number'] ?? '',
-          'Fecha de ingreso del artículo': element?['entry_date'] ?? '',
-          'Fecha de caducidad del artículo': element?['expiration_date'] ?? '',
         };
       },
     );

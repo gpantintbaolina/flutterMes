@@ -48,10 +48,6 @@ class _DashboardPageState extends State<DashboardPage> {
   Set<int> aa = {};
   bool reloadMenu = true;
 
-  /// Botones de módulos cacheados para no reconstruir en cada build.
-  List<Widget> _cachedModuleBtns = [];
-  List<Module> _lastModulesForBtns = [];
-
   logOut() async {
     final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
     if (mounted) {
@@ -223,10 +219,27 @@ class _DashboardPageState extends State<DashboardPage> {
           .where((element) => modulesActives.keys.contains(element.key))
           .toList();
 
+      List<Module> sorted = menuConfigDashboard(listModulesActives);
+
+      final savedOrder = await Provider.of<SharedPreferencesProvider>(
+              // ignore: use_build_context_synchronously
+              context,
+              listen: false)
+          .getModuleOrder();
+
+      if (savedOrder.isNotEmpty) {
+        final Map<String, Module> byKey = {for (var m in sorted) m.key: m};
+        final List<Module> reordered = [];
+        for (final key in savedOrder) {
+          if (byKey.containsKey(key)) reordered.add(byKey.remove(key)!);
+        }
+        reordered.addAll(byKey.values);
+        sorted = reordered;
+      }
+
       setState(() {
-        currentModules = listModulesActives;
+        currentModules = sorted;
       });
-      currentModules = menuConfigDashboard(currentModules);
       handleNotification();
     } on TimeoutException {
       if (mounted) {
@@ -276,27 +289,14 @@ class _DashboardPageState extends State<DashboardPage> {
     return dictionary[key] ?? originalName;
   }
 
-  List<Widget> _getModulesBtns(BuildContext context) {
-    if (currentModules.length == _lastModulesForBtns.length &&
-        currentModules.every((m) => _lastModulesForBtns
-            .any((old) => old.key == m.key && old.name == m.name))) {
-      return _cachedModuleBtns;
-    }
-    _lastModulesForBtns = List.from(currentModules);
-    final List<Widget> modulesBtns = [];
-    final surface = Theme.of(context).colorScheme.surface;
-    for (final module in currentModules) {
-      modulesBtns.add(ButtonElevatorComponent(
-        child: changerNameModule(key: module.key, originalName: module.name),
-        colorString: surface,
-        onPressed: () {
-          final Function tpye = modulesActives[module.key]!;
-          tpye(context);
-        },
-      ));
-    }
-    _cachedModuleBtns = modulesBtns;
-    return _cachedModuleBtns;
+  void _onReorder(int oldIndex, int newIndex) {
+    if (newIndex > oldIndex) newIndex--;
+    setState(() {
+      final module = currentModules.removeAt(oldIndex);
+      currentModules.insert(newIndex, module);
+    });
+    Provider.of<SharedPreferencesProvider>(context, listen: false)
+        .saveModuleOrder(currentModules.map((m) => m.key).toList());
   }
 
   @override
@@ -398,7 +398,29 @@ class _DashboardPageState extends State<DashboardPage> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    ..._getModulesBtns(context),
+                    ReorderableListView(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      onReorder: _onReorder,
+                      children: [
+                        for (final module in currentModules)
+                          ReorderableDragStartListener(
+                            key: ValueKey(module.key),
+                            index: currentModules.indexOf(module),
+                            child: ButtonElevatorComponent(
+                              child: changerNameModule(
+                                  key: module.key, originalName: module.name),
+                              colorString:
+                                  Theme.of(context).colorScheme.surface,
+                              onPressed: () {
+                                final Function tpye =
+                                    modulesActives[module.key]!;
+                                tpye(context);
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
                     ButtonElevatorComponent(
                       colorBg: Theme.of(context).colorScheme.onSurface,
                       colorString: Theme.of(context).colorScheme.surface,

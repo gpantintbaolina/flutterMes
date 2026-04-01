@@ -105,16 +105,14 @@ class _SgaLocationListState extends State<SgaLocationList> {
                     child: 'Cross Docking',
                     colorString: Theme.of(context).colorScheme.surface,
                     colorBg: Theme.of(context).colorScheme.onSurface,
-                    onPressed: 1 == 1
-                        ? null
-                        : () async {
-                            await RoutesV2().sgaLocationsCrossDockingForm(
-                              context: context,
-                            );
-                            setState(() {
-                              reloder = !reloder;
-                            });
-                          }),
+                    onPressed: () async {
+                      await RoutesV2().sgaLocationsCrossDockingForm(
+                        context: context,
+                      );
+                      setState(() {
+                        reloder = !reloder;
+                      });
+                    }),
               ),
             ),
           ],

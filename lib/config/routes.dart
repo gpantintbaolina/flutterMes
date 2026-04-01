@@ -31,6 +31,7 @@ import 'package:flutter_application_1/pages/sga_albaran_form.dart';
 import 'package:flutter_application_1/pages/sga_albaran_list.dart';
 import 'package:flutter_application_1/pages/sga_article_transfers_list.dart';
 import 'package:flutter_application_1/pages/sga_cross_docking_all.dart';
+import 'package:flutter_application_1/pages/sga_entry_out_list.dart';
 import 'package:flutter_application_1/pages/sga_etiquet_list.dart';
 import 'package:flutter_application_1/pages/sga_expedition_providers.dart';
 import 'package:flutter_application_1/pages/sga_list_actives.dart';
@@ -44,6 +45,7 @@ import 'package:flutter_application_1/pages/sga_picking.dart';
 import 'package:flutter_application_1/pages/sga_quarantine_searh.dart';
 import 'package:flutter_application_1/pages/sga_reception_form.dart';
 import 'package:flutter_application_1/pages/sga_reception_list.dart';
+import 'package:flutter_application_1/pages/sga_stock_list.dart';
 import 'package:flutter_application_1/pages/sga_transfer_article_qr.dart';
 import 'package:flutter_application_1/pages/staff_training_approvals.dart';
 import 'package:go_router/go_router.dart';
@@ -353,6 +355,16 @@ class RoutesV2 {
   sgaTransferArticleQr({required BuildContext context}) async {
     await Navigator.push(context,
         CupertinoPageRoute(builder: (context) => const SgaTransferArticleQr()));
+  }
+
+  sgaEntryOut({required BuildContext context}) async {
+    await Navigator.push(context,
+        CupertinoPageRoute(builder: (context) => const SgaEntryOutList()));
+  }
+
+  sgaStock({required BuildContext context}) async {
+    await Navigator.push(context,
+        CupertinoPageRoute(builder: (context) => const SgaStockList()));
   }
 }
 
