@@ -167,7 +167,7 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
     return ScaffoldGetAssetsComponent(
       widgetList: [
         QrScannerComponent(
-          // debugIncidentId: 10,
+          debugIncidentId: 10,
           onIncidentsScanned: (incidents) {
             print('incidents: $incidents');
             setState(() {

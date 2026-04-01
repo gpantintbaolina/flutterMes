@@ -32,22 +32,11 @@ class _SgaLocationCrossDockingFormState
   List<dynamic> _apiOptions = [];
   dynamic _selectedOption;
 
-  // List articles desde API
-  List<dynamic> _apiOptionsArticles = [];
-  List<dynamic> _apiArticleFromAlbaranAll = [];
-  List<dynamic> _apiArticleFromAlbaran = [];
-  List<int> warehousesBlackList = [];
-
-  // Selecciones de artículos (ids)
-  Set<dynamic> _selectedArticleIds = <dynamic>{};
-  bool _showAllArticles = false;
-  static const int _maxArticleChipsCollapsed = 10;
-
-  // Controles de cantidad por artículo
-  final Map<dynamic, TextEditingController> _articleQtyCtrls = {};
+  // Incidentes escaneados por QR
+  List<IncidetsSga> incidentsSgaList = [];
+  final Map<int, TextEditingController> _rowControllers = {};
 
   // Campos de formulario
-  final TextEditingController _qtyController = TextEditingController();
   final TextEditingController _plateController = TextEditingController();
   final TextEditingController _dateTimeController = TextEditingController();
 
@@ -61,13 +50,12 @@ class _SgaLocationCrossDockingFormState
 
   @override
   void dispose() {
-    _qtyController.dispose();
     _plateController.dispose();
     _dateTimeController.dispose();
-    for (final c in _articleQtyCtrls.values) {
+    for (final c in _rowControllers.values) {
       c.dispose();
     }
-    _articleQtyCtrls.clear();
+    _rowControllers.clear();
     super.dispose();
   }
 
@@ -95,51 +83,8 @@ class _SgaLocationCrossDockingFormState
     }
   }
 
-  Future<void> _fetchOptionsArticles(String query) async {
-    setState(() => _loadingOptions = true);
-    // 'api/v1/sga/locationsv2'
-    try {
-      final Map res = await GetHttpClientCustom().getDio(
-        context: context,
-        urlPath:
-            'api/v1/sga/locationsv2/albaran/${query.trim()}', // ajustar si aplica
-      );
-      res['data'].forEach((el) {
-        el['article']['id_reception'] = el['id'];
-      });
-      final data = res['data'] is List
-          ? (res['data'] as List)
-              .map((el) {
-                final art = (el as Map)['article'] as Map?;
-                return {
-                  'id': art?['id'],
-                  'short_desc': art?['short_desc'],
-                  'id_albaran': (el as Map)['id_albaran'],
-                  'saved': (el as Map)['saved'],
-                };
-              })
-              .where((el) => el['saved'] != 0)
-              .toList()
-          : [];
-      final dataAlbaran = res['data'] is List ? res['data'] : [];
-      setState(() {
-        _apiArticleFromAlbaranAll = dataAlbaran;
-        _apiOptionsArticles = data;
-        _showAllArticles = false;
-      });
-    } on DioException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalError('No se pudieron cargar las opciones'),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _loadingOptions = false);
-    }
-  }
-
   List<DropdownMenuItem> _buildItems(List opts) {
-    return opts.where((o) => !warehousesBlackList.contains(o['id'])).map((o) {
+    return opts.map((o) {
       if (o is Map) {
         final val = o['id'] ?? o['value'] ?? o['code'] ?? o;
         final label =
@@ -149,11 +94,6 @@ class _SgaLocationCrossDockingFormState
       }
       return DropdownMenuItem(value: o, child: Text(o.toString()));
     }).toList();
-  }
-
-  String? _plateValidator(String? v) {
-    if (v == null || v.trim().isEmpty) return 'Requerido';
-    return null;
   }
 
   Future<void> _pickDateTime() async {
@@ -179,9 +119,7 @@ class _SgaLocationCrossDockingFormState
   }
 
   bool get _canSubmit {
-    return _selectedOption != null &&
-        // _plateValidator(_plateController.text) == null &&
-        _apiArticleFromAlbaran.isNotEmpty;
+    return _selectedOption != null && incidentsSgaList.isNotEmpty;
   }
 
   handleSubmit() async {
@@ -191,14 +129,18 @@ class _SgaLocationCrossDockingFormState
       'id_warehouse_to': _selectedOption,
       'vehicle_plate': _plateController.text.trim(),
       'datetime': _dateTimeController.text.trim(),
-      'articles': _apiArticleFromAlbaran
-          .map((e) => {
-                'id': ((e as Map)['article'] as Map?)?['id'],
-                'saved': (e as Map)['saved'],
-                'quantity': (e as Map)['quantity'] ?? 0,
-                'reception_id': (e as Map)['id'],
-              })
-          .toList(),
+      'articles': incidentsSgaList.map((item) {
+        final reception = item.extraData['reception'];
+        final article = reception is Map ? reception['article'] : null;
+        final ctrl = _rowControllers[item.id];
+        final quantity = int.tryParse(ctrl?.text ?? '') ?? 0;
+        return {
+          'id': article is Map ? article['id'] : null,
+          'saved': item.currentTotal,
+          'quantity': quantity,
+          'reception_id': reception is Map ? reception['id'] : null,
+        };
+      }).toList(),
       'status_id': 1,
       'group_uuid': DateTime.now().millisecondsSinceEpoch.toString(),
     });
@@ -231,240 +173,70 @@ class _SgaLocationCrossDockingFormState
       widgetList: [
         QrScannerComponent(
           debugIncidentId: 10,
-          onIncidentsScanned: (List<IncidetsSga> incidents) {
-            // TODO: manejar resultado del escaneo
+          onIncidentsScanned: (incidents) {
+            setState(() {
+              incidentsSgaList = incidents;
+            });
           },
         ),
         const SizedBox(height: 12),
-        if (_apiOptionsArticles.isNotEmpty) ...[
-          Row(
-            children: [
-              TextButton(
-                onPressed: () {
-                  final keysCurrent = _apiOptionsArticles
-                      .map((e) =>
-                          '${(e as Map)['id_albaran']}-${(e as Map)['id']}')
-                      .toSet();
-                  final allSelected = keysCurrent.isNotEmpty &&
-                      keysCurrent.every((k) => _selectedArticleIds.contains(k));
-                  setState(() {
-                    if (allSelected) {
-                      for (final k in keysCurrent) {
-                        _selectedArticleIds.remove(k);
-                        _articleQtyCtrls.remove(k)?.dispose();
-                      }
-                      _apiArticleFromAlbaran.removeWhere((el) {
-                        final m = el as Map;
-                        final art = (m['article'] as Map?) ?? {};
-                        final key = '${m['id_albaran']}-${art['id']}';
-                        return keysCurrent.contains(key);
-                      });
-                    } else {
-                      for (final el in _apiArticleFromAlbaranAll) {
-                        final m = el as Map;
-                        final art = (m['article'] as Map?) ?? {};
-                        final key = '${m['id_albaran']}-${art['id']}';
-                        if (!keysCurrent.contains(key)) continue;
-                        if (_selectedArticleIds.contains(key)) continue;
-                        _selectedArticleIds.add(key);
-                        final saved = m['saved'] ?? 0;
-                        final q = saved is int
-                            ? saved
-                            : int.tryParse(saved.toString()) ?? 0;
-                        m['quantity'] = q;
-                        _apiArticleFromAlbaran.add(m);
-                        _articleQtyCtrls[key] =
-                            TextEditingController(text: q.toString());
-                      }
-                    }
-                  });
-                },
-                child: Text((() {
-                  final keysCurrent = _apiOptionsArticles
-                      .map((e) =>
-                          '${(e as Map)['id_albaran']}-${(e as Map)['id']}')
-                      .toSet();
-                  final allSelected = keysCurrent.isNotEmpty &&
-                      keysCurrent.every((k) => _selectedArticleIds.contains(k));
-                  return allSelected
-                      ? 'Deseleccionar todo'
-                      : 'Seleccionar todo';
-                })()),
-              ),
-              const SizedBox(width: 8),
-              if (_apiOptionsArticles.length > _maxArticleChipsCollapsed)
-                TextButton(
-                  onPressed: () =>
-                      setState(() => _showAllArticles = !_showAllArticles),
-                  child: Text(_showAllArticles ? 'Ocultar' : 'Mostrar más'),
-                ),
-            ],
-          ),
+        if (incidentsSgaList.isNotEmpty) ...[
+          const Text('Artículos escaneados'),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: (_showAllArticles
-                    ? _apiOptionsArticles
-                    : _apiOptionsArticles.take(_maxArticleChipsCollapsed))
-                .map<Widget>((item) {
-              final map = item as Map;
-              final alb = map['id_albaran'];
-              final id = map['id'];
-              final key = '$alb-$id';
-              final selected = _selectedArticleIds.contains(key);
-              return FilterChip(
-                label: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+          Column(
+            children: List.generate(incidentsSgaList.length, (i) {
+              final item = incidentsSgaList[i];
+              final article = item.extraData['reception']['article'];
+              final name = (article is Map)
+                  ? (article['short_desc']?.toString() ?? '')
+                  : '';
+              final saved = item.currentTotal ?? 0;
+              final ctrl = _rowControllers[item.id] ??
+                  TextEditingController(text: saved.toString());
+              _rowControllers[item.id!] = ctrl;
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
                   children: [
-                    Text(
-                      (map['short_desc'] ?? map['name'] ?? map['label'] ?? '')
-                          .toString(),
-                      overflow: TextOverflow.ellipsis,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold)),
+                          Text('Disponible: $saved'),
+                        ],
+                      ),
                     ),
-                    Text(
-                      (alb?.toString() ?? ''),
-                      style: const TextStyle(
-                          fontSize: 12, fontStyle: FontStyle.italic),
+                    SizedBox(
+                      width: 100,
+                      child: TextField(
+                        controller: ctrl,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly
+                        ],
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                        onChanged: (v) {
+                          final n = int.tryParse(v);
+                          if (n != null && n > saved) {
+                            ctrl.text = saved.toString();
+                            ctrl.selection = TextSelection.fromPosition(
+                              TextPosition(offset: ctrl.text.length),
+                            );
+                          }
+                        },
+                      ),
                     ),
                   ],
                 ),
-                selected: selected,
-                onSelected: (_) {
-                  setState(() {
-                    if (selected) {
-                      _selectedArticleIds.remove(key);
-                      _articleQtyCtrls.remove(key)?.dispose();
-                      _apiArticleFromAlbaran.removeWhere((el) {
-                        final m = el as Map;
-                        final art = (m['article'] as Map?) ?? {};
-                        return key == '${m['id_albaran']}-${art['id']}';
-                      });
-                    } else {
-                      final match = _apiArticleFromAlbaranAll.firstWhere(
-                          (el) =>
-                              '${(el as Map)['id_albaran']}-${((el as Map)['article'] as Map?)?['id']}' ==
-                              key,
-                          orElse: () => {});
-
-                      if (match is Map && match.isNotEmpty) {
-                        _selectedArticleIds.add(key);
-                        final saved = match['saved'] ?? 0;
-                        final q = saved is int
-                            ? saved
-                            : int.tryParse(saved.toString()) ?? 0;
-                        match['quantity'] = q;
-                        _apiArticleFromAlbaran.add(match);
-                        warehousesBlackList.add(match['warehouse_current_id']);
-                        _articleQtyCtrls[key] =
-                            TextEditingController(text: q.toString());
-                      }
-                    }
-                  });
-                },
-                selectedColor:
-                    Theme.of(context).colorScheme.primary.withOpacity(0.2),
-                checkmarkColor: Theme.of(context).colorScheme.primary,
               );
-            }).toList(),
+            }),
           ),
-          const SizedBox(height: 12),
-          Builder(builder: (context) {
-            final selected = _apiArticleFromAlbaran;
-            if (selected.isEmpty) return const SizedBox.shrink();
-            return Column(
-              children: selected.map<Widget>((e) {
-                final m = e as Map;
-                final art = (m['article'] as Map?) ?? {};
-                final name = (art['short_desc'] ?? '').toString();
-                final saved = m['saved'] ?? 0;
-                final k = '${m['id_albaran']}-${art['id']}';
-                final initQty =
-                    (m['quantity'] is num && (m['quantity'] as num) > 0)
-                        ? m['quantity']
-                        : saved;
-                if (m['quantity'] == null ||
-                    (m['quantity'] is num && (m['quantity'] as num) <= 0)) {
-                  m['quantity'] = initQty;
-                }
-                final ctrl = _articleQtyCtrls[k] ??
-                    TextEditingController(text: initQty.toString());
-                _articleQtyCtrls[k] = ctrl;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4.0),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(name, overflow: TextOverflow.ellipsis),
-                            Text(
-                              (m['id_albaran']?.toString() ?? ''),
-                              style: const TextStyle(
-                                  fontSize: 12, fontStyle: FontStyle.italic),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: 100,
-                            child: TextFieldComponent(
-                              label: 'Cantidad',
-                              controller: ctrl,
-                              keyboardType: TextInputType.number,
-                              formattings: [
-                                FilteringTextInputFormatter.digitsOnly
-                              ],
-                              onChanged: (val) {
-                                int q = int.tryParse(val) ?? 0;
-                                final maxV = saved is int
-                                    ? saved
-                                    : int.tryParse(saved.toString()) ?? 0;
-                                if (q > maxV) {
-                                  q = maxV;
-                                  WidgetsBinding.instance
-                                      .addPostFrameCallback((_) {
-                                    ctrl.text = q.toString();
-                                    ctrl.selection = TextSelection.fromPosition(
-                                      TextPosition(offset: ctrl.text.length),
-                                    );
-                                  });
-                                }
-                                setState(() {
-                                  m['quantity'] = q;
-                                });
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          TextButton(
-                            onPressed: () {
-                              final q = saved is int
-                                  ? saved
-                                  : int.tryParse(saved.toString()) ?? 0;
-                              ctrl.text = q.toString();
-                              ctrl.selection = TextSelection.fromPosition(
-                                TextPosition(offset: ctrl.text.length),
-                              );
-                              setState(() {
-                                m['quantity'] = q;
-                              });
-                            },
-                            child: const Text('Max'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            );
-          }),
           const SizedBox(height: 12),
         ],
         // Selector cargado desde API
