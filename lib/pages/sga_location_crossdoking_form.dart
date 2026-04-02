@@ -1,13 +1,11 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_application_1/components/qr_scanner_component.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
-import 'package:flutter_application_1/interfaces_frontend/incidets_sga.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 
 class SgaLocationCrossDockingForm extends StatefulWidget {
@@ -27,14 +25,16 @@ class _SgaLocationCrossDockingFormState
     extends State<SgaLocationCrossDockingForm> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
-  bool _loadingOptions = false;
-  // Selector desde API
-  List<dynamic> _apiOptions = [];
-  dynamic _selectedOption;
+  int _currentStep = 0;
 
-  // Incidentes escaneados por QR
-  List<IncidetsSga> incidentsSgaList = [];
-  final Map<int, TextEditingController> _rowControllers = {};
+  bool _loadingOptions = false;
+  List<dynamic> _warehouses = [];
+  dynamic _selectedSourceWarehouse;
+  dynamic _selectedDestinationWarehouse;
+
+  List<dynamic> _stocks = [];
+  bool _loadingStocks = false;
+  Map<int, int> _selectedQuantities = {}; // stock id -> quantity
 
   // Campos de formulario
   final TextEditingController _plateController = TextEditingController();
@@ -44,7 +44,7 @@ class _SgaLocationCrossDockingFormState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _fetchOptions();
+      _fetchWarehouses();
     });
   }
 
@@ -52,30 +52,26 @@ class _SgaLocationCrossDockingFormState
   void dispose() {
     _plateController.dispose();
     _dateTimeController.dispose();
-    for (final c in _rowControllers.values) {
-      c.dispose();
-    }
-    _rowControllers.clear();
     super.dispose();
   }
 
-  Future<void> _fetchOptions() async {
+  Future<void> _fetchWarehouses() async {
     setState(() => _loadingOptions = true);
     try {
       final res = await GetHttpClientCustom().getDio(
         context: context,
-        urlPath: 'api/v1/sga/warehouses/list', // ajustar si aplica
+        urlPath: 'api/v1/sga/warehouses/list',
       );
       final data = (res is Map && res['data'] is List)
           ? res['data']
           : (res is List ? res : []);
       setState(() {
-        _apiOptions = data;
+        _warehouses = data;
       });
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalError('No se pudieron cargar las opciones'),
+          snackBarFinalError('No se pudieron cargar los almacenes'),
         );
       }
     } finally {
@@ -118,44 +114,84 @@ class _SgaLocationCrossDockingFormState
     if (mounted) setState(() {});
   }
 
+  List<dynamic> get _filteredWarehouses {
+    final excludedIds = _selectedSourceWarehouse == null
+        ? <dynamic>{}
+        : {_selectedSourceWarehouse};
+    return _warehouses.where((o) {
+      if (o is Map) {
+        final val = o['id'] ?? o['value'] ?? o['code'];
+        return !excludedIds.contains(val);
+      }
+      return !excludedIds.contains(o);
+    }).toList();
+  }
+
   bool get _canSubmit {
-    return _selectedOption != null && incidentsSgaList.isNotEmpty;
+    return _selectedDestinationWarehouse != null &&
+        _selectedQuantities.isNotEmpty &&
+        _currentStep == 2;
+  }
+
+  Future<void> _fetchStocks(int warehouseId) async {
+    setState(() => _loadingStocks = true);
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: 'api/v1/sga/location/stocks/reception/$warehouseId',
+      );
+      final data = (res is Map && res['success'] == true && res['data'] is List)
+          ? res['data']
+          : [];
+      setState(() {
+        _stocks = data;
+        _selectedQuantities = {}; // reset selections
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalError('No se pudieron cargar los stocks'),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingStocks = false);
+    }
   }
 
   handleSubmit() async {
-    // Lógica para enviar el formulario
-
     final FormData form = FormData.fromMap({
-      'id_warehouse_to': _selectedOption,
+      'id_warehouse_from': _selectedSourceWarehouse,
+      'id_warehouse_to': _selectedDestinationWarehouse,
       'vehicle_plate': _plateController.text.trim(),
       'datetime': _dateTimeController.text.trim(),
-      'articles': incidentsSgaList.map((item) {
-        final reception = item.extraData['reception'];
-        final article = reception is Map ? reception['article'] : null;
-        final ctrl = _rowControllers[item.id];
-        final quantity = int.tryParse(ctrl?.text ?? '') ?? 0;
+      'articles': _selectedQuantities.entries.map((entry) {
         return {
-          'id': article is Map ? article['id'] : null,
-          'saved': item.currentTotal,
-          'quantity': quantity,
-          'reception_id': reception is Map ? reception['id'] : null,
+          'stock_id': entry.key,
+          'quantity': entry.value,
+
+          //           'id': article is Map ? article['id'] : null,
+          // 'saved': item.currentTotal,
+          // 'reception_id': reception is Map ? reception['id'] : null,
+          //           'id': article is Map ? article['id'] : null,
+          // 'reception_id': reception is Map ? reception['id'] : null,
         };
       }).toList(),
       'status_id': 1,
       'group_uuid': DateTime.now().millisecondsSinceEpoch.toString(),
     });
+    final a = _selectedQuantities;
+    print(a);
     try {
       await GetHttpClientCustom().postDio(
         context: context,
-        urlPath:
-            'api/v1/sga/articles/transfers/create/crossdocking', // ajustar si aplica
+        urlPath: 'api/v1/sga/articles/transfers/create/crossdocking',
         jsonData: form,
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           snackBarFinalSuccessful('Formulario enviado correctamente'),
         );
-        Navigator.of(context).pop(); // Volver a la pantalla anterior
+        Navigator.of(context).pop();
       }
     } on DioException catch (e) {
       if (mounted) {
@@ -166,165 +202,255 @@ class _SgaLocationCrossDockingFormState
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return ScaffoldGetAssetsComponent(
-      keyForm: _formKey,
-      widgetList: [
-        QrScannerComponent(
-          debugIncidentId: 10,
-          onIncidentsScanned: (incidents) {
-            setState(() {
-              incidentsSgaList = incidents;
-            });
-          },
-        ),
-        const SizedBox(height: 12),
-        if (incidentsSgaList.isNotEmpty) ...[
-          const Text('Artículos escaneados'),
-          const SizedBox(height: 8),
-          Column(
-            children: List.generate(incidentsSgaList.length, (i) {
-              final item = incidentsSgaList[i];
-              final article = item.extraData['reception']['article'];
-              final name = (article is Map)
-                  ? (article['short_desc']?.toString() ?? '')
-                  : '';
-              final saved = item.currentTotal ?? 0;
-              final ctrl = _rowControllers[item.id] ??
-                  TextEditingController(text: saved.toString());
-              _rowControllers[item.id!] = ctrl;
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
+  Step _buildStep1() {
+    return Step(
+      title: const Text('Seleccionar almacén de origen'),
+      isActive: _currentStep == 0,
+      content: _loadingOptions
+          ? const LinearProgressIndicator()
+          : SelectComponent(
+              label: 'Seleccionar el almacén desde el cual recoger artículos',
+              items: _buildItems(_warehouses),
+              value: _selectedSourceWarehouse,
+              onChanged: (v) {
+                setState(() {
+                  _selectedSourceWarehouse = v;
+                  _stocks = [];
+                  _selectedQuantities = {};
+                  _fetchStocks(v);
+                  _currentStep = 1;
+                });
+              },
+            ),
+    );
+  }
+
+  Step _buildStep2() {
+    return Step(
+      title: const Text('Seleccionar artículos a recoger'),
+      isActive: _currentStep == 1,
+      content: Column(
+        children: [
+          if (_loadingStocks)
+            const LinearProgressIndicator()
+          else if (_stocks.isEmpty)
+            const Text('No hay stocks disponibles')
+          else
+            ..._stocks.map((stock) {
+              final stockId = stock['id'] as int;
+              final article = stock['article'] as Map?;
+              final warehouse = stock['warehouse'] as Map?;
+              final stockQty = stock['stock_quantity'] as int?;
+              final shortDesc = article?['short_desc']?.toString() ?? '';
+              final whName = warehouse?['name']?.toString() ?? '';
+              return Container(
+                margin: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(name,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold)),
-                          Text('Disponible: $saved'),
-                        ],
-                      ),
-                    ),
-                    SizedBox(
-                      width: 100,
-                      child: TextField(
-                        controller: ctrl,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly
-                        ],
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          border: OutlineInputBorder(),
+                    Text(shortDesc,
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    Text('Stock disponible: $stockQty'),
+                    Text('Almacén: $whName'),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      decoration: InputDecoration(
+                        labelText: 'Cantidad a recoger',
+                        border: OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: () => setState(() {
+                            _selectedQuantities.remove(stockId);
+                          }),
                         ),
-                        onChanged: (v) {
-                          final n = int.tryParse(v);
-                          if (n != null && n > saved) {
-                            ctrl.text = saved.toString();
-                            ctrl.selection = TextSelection.fromPosition(
-                              TextPosition(offset: ctrl.text.length),
-                            );
-                          }
-                        },
                       ),
+                      keyboardType: TextInputType.number,
+                      initialValue:
+                          _selectedQuantities[stockId]?.toString() ?? '',
+                      onChanged: (v) {
+                        final qty = int.tryParse(v);
+                        if (qty == null || qty <= 0) {
+                          _selectedQuantities.remove(stockId);
+                        } else if (qty <= (stockQty ?? 0)) {
+                          _selectedQuantities[stockId] = qty;
+                        } else {
+                          // Optionally show error, but for now limit to max
+                        }
+                        setState(() {});
+                      },
+                      validator: (v) {
+                        final qty = v != null ? int.tryParse(v) : null;
+                        if (qty != null && qty > 0 && qty > (stockQty ?? 0)) {
+                          return 'No puede recoger más de ${stockQty ?? 0}';
+                        }
+                        return null;
+                      },
                     ),
                   ],
                 ),
               );
             }),
+          if (_selectedQuantities.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                  '${_selectedQuantities.length} artículo(s) seleccionado(s)',
+                  style:
+                      TextStyle(color: Theme.of(context).colorScheme.primary)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Step _buildStep3() {
+    return Step(
+      title: const Text('Configurar destino y detalles'),
+      isActive: _currentStep == 2,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Selector del almacén de destino
+          if (_loadingOptions)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8.0),
+              child: LinearProgressIndicator(),
+            )
+          else
+            SelectComponent(
+              label: 'Seleccionar el almacén de destino',
+              items: _buildItems(_filteredWarehouses),
+              value: _selectedDestinationWarehouse,
+              onChanged: (v) =>
+                  setState(() => _selectedDestinationWarehouse = v),
+              validator: (v) => v == null ? 'Requerido' : null,
+            ),
+          const SizedBox(height: 12),
+          // Matrícula del vehículo (requerido)
+          Row(children: [
+            Expanded(
+              child: TextFieldComponent(
+                label: 'Matrícula del vehículo',
+                controller: _plateController,
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            const SizedBox(width: 12),
+            // Fecha y hora
+            Expanded(
+              child: TextFieldComponent(
+                label: 'Fecha y hora de salida',
+                controller: _dateTimeController,
+                readOnly: true,
+                onTap: _pickDateTime,
+                suffixIcon: const Icon(Icons.calendar_today),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          // Estado (readonly/deshabilitado)
+          SelectComponent(
+            label: 'Estado',
+            items: const [
+              DropdownMenuItem(value: 'En proceso', child: Text('En proceso')),
+            ],
+            value: 'En proceso',
+            onChanged: null,
           ),
           const SizedBox(height: 12),
-        ],
-        // Selector cargado desde API
-        _loadingOptions
-            ? const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8.0),
-                child: LinearProgressIndicator(),
-              )
-            : SelectComponent(
-                label: 'Seleccionar el almacén de destino',
-                items: _buildItems(_apiOptions),
-                value: _selectedOption,
-                onChanged: (v) => setState(() => _selectedOption = v),
-                validator: (v) => v == null ? 'Requerido' : null,
+          Card(
+            color: Theme.of(context).colorScheme.primary,
+            child: Padding(
+              padding: const EdgeInsets.all(12.0),
+              child: Column(
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.warning_amber,
+                          color: Theme.of(context).colorScheme.onSecondary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Atención',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).colorScheme.onSecondary),
+                        ),
+                      )
+                    ],
+                  ),
+                  const Text(
+                    'La orden pasará a estado Recibido cuando el otro almacén confirme que ha sido recibido',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ],
               ),
-        const SizedBox(height: 12),
-        // Matrícula del vehículo (requerido)
-        Row(children: [
-          Expanded(
-            child: TextFieldComponent(
-              label: 'Matrícula del vehículo',
-              controller: _plateController,
-              onChanged: (_) => setState(() {}),
             ),
           ),
-          const SizedBox(width: 12),
-          // Fecha y hora
-          Expanded(
-            child: TextFieldComponent(
-              label: 'Fecha y hora de salida',
-              controller: _dateTimeController,
-              readOnly: true,
-              onTap: _pickDateTime,
-              suffixIcon: const Icon(Icons.calendar_today),
-            ),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        // Estado (readonly/deshabilitado)
-        SelectComponent(
-          label: 'Estado',
-          items: const [
-            DropdownMenuItem(value: 'En proceso', child: Text('En proceso')),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaffoldGetAssetsComponent(
+      keyForm: _formKey,
+      widgetList: [
+        Stepper(
+          currentStep: _currentStep,
+          onStepContinue: () {
+            if (_currentStep < 2) {
+              setState(() => _currentStep += 1);
+            }
+          },
+          onStepCancel: () {
+            if (_currentStep > 0) {
+              setState(() => _currentStep -= 1);
+            }
+          },
+          steps: [
+            _buildStep1(),
+            _buildStep2(),
+            _buildStep3(),
           ],
-          value: 'En proceso',
-          onChanged: null,
-        ),
-        const SizedBox(height: 12),
-        Card(
-          color: Theme.of(context).colorScheme.primary,
-          child: Padding(
-            padding: EdgeInsets.all(12.0),
-            child: Column(
+          controlsBuilder: (context, details) {
+            return Row(
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.warning_amber,
-                        color: Theme.of(context).colorScheme.onSecondary),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Atención',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.onSecondary),
-                      ),
-                    )
-                  ],
-                ),
-                Text(
-                  'la orden pasara a estado Recibido cuando el otro almacen confirme que ha sido recibido',
-                  style: TextStyle(color: Colors.white),
-                ),
+                if (details.stepIndex < 2)
+                  ElevatedButton(
+                    onPressed: (details.stepIndex == 0 ||
+                            _selectedQuantities.isNotEmpty)
+                        ? details.onStepContinue
+                        : null,
+                    child: const Text('Siguiente'),
+                  ),
+                if (details.stepIndex > 0)
+                  TextButton(
+                    onPressed: details.onStepCancel,
+                    child: const Text('Anterior'),
+                  ),
               ],
-            ),
-          ),
+            );
+          },
         ),
       ],
       goBack: true,
       codeTitle: 'Crossdoking SGA',
       listWidgetBaseAppBar: [
-        IconButton(
-          onPressed: _canSubmit ? handleSubmit : null,
-          icon: Icon(Icons.save,
-              color: Theme.of(context).colorScheme.onSecondary),
-          tooltip: 'Guardar',
-        )
+        if (_currentStep == 2)
+          IconButton(
+            onPressed: _canSubmit ? handleSubmit : null,
+            icon: Icon(Icons.save,
+                color: Theme.of(context).colorScheme.onSecondary),
+            tooltip: 'Guardar',
+          )
       ],
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
     );

@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
+import 'package:flutter_application_1/components/select_component.dart';
+import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:qr_code_scanner/qr_code_scanner.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 
@@ -20,16 +22,119 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
   String _mode = 'pegar';
   final TextEditingController _idController = TextEditingController();
 
+  // Almacenes (para ubicación interna)
+  List<dynamic> _apiOptions = [];
+
   // QR
   final GlobalKey _qrKey = GlobalKey(debugLabel: 'QR');
   QRViewController? _qrController;
   Barcode? _qrResult;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _fetchWarehouseOptions();
+    });
+  }
+
+  @override
   void dispose() {
     _qrController?.dispose();
     _idController.dispose();
     super.dispose();
+  }
+
+  Future<void> _fetchWarehouseOptions() async {
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: 'api/v1/sga/warehouses/list',
+      );
+      final data = (res is Map && res['data'] is List)
+          ? res['data']
+          : (res is List ? res : []);
+      if (mounted) setState(() => _apiOptions = data);
+    } catch (_) {}
+  }
+
+  List<DropdownMenuItem> _buildItems(List opts) {
+    return opts.map((o) {
+      if (o is Map) {
+        final val = o['id'] ?? o['value'] ?? o['code'] ?? o;
+        final label =
+            (o['name'] ?? o['label'] ?? o['description'] ?? o['title'] ?? o)
+                .toString();
+        return DropdownMenuItem(value: val, child: Text(label));
+      }
+      return DropdownMenuItem(value: o, child: Text(o.toString()));
+    }).toList();
+  }
+
+  /// Muestra dialog de ubicación temporal y ejecuta [onConfirm] con el id seleccionado.
+  Future<void> _showLocationDialog(
+    Map<String, dynamic> item, {
+    required Future<void> Function(dynamic locationId) onConfirm,
+  }) async {
+    dynamic dialogSelectedLocation;
+    final warehouseToId = item['id_warehouse_to'];
+
+    final locations = _apiOptions
+        .where((a) => a['id'] == warehouseToId)
+        .map((o) => o['locations_into_warehouse'])
+        .where((x) => x != null)
+        .expand((x) => x is List ? x : [x])
+        .where((y) => y['location_types_id'] == 5)
+        .toList();
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Ubicación temporal'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextSingleComponent(
+                    textContent:
+                        'Indique a cual ubicación interna deberá guardarse.'),
+                const SizedBox(height: 12),
+                SelectComponent(
+                  label: 'Ubicación interna',
+                  items: _buildItems(locations),
+                  value: dialogSelectedLocation,
+                  onChanged: (v) {
+                    setDialogState(() => dialogSelectedLocation = v);
+                  },
+                  validator: (v) => v == null ? 'Requerido' : null,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                if (dialogSelectedLocation == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                        content: Text('Seleccione una ubicación interna')),
+                  );
+                  return;
+                }
+                Navigator.of(ctx).pop();
+                await onConfirm(dialogSelectedLocation);
+              },
+              child: const Text('Confirmar'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _onQRViewCreated(QRViewController controller) {
@@ -74,7 +179,8 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
     }
   }
 
-  Future<void> _promptMissing(String transferId, {required int maxQty}) async {
+  Future<void> _promptMissing(String transferId,
+      {required int maxQty, required Map<String, dynamic> item}) async {
     final ctrl = TextEditingController();
     final formKey = GlobalKey<FormState>();
     await showDialog(
@@ -106,8 +212,17 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
           ElevatedButton(
             onPressed: () {
               if (formKey.currentState?.validate() != true) return;
+              final savedText = ctrl.text;
               Navigator.of(ctx).pop();
-              _updateGroupState(6, transferId, saved: ctrl.text);
+              _showLocationDialog(
+                item,
+                onConfirm: (locationId) => _updateGroupState(
+                  6,
+                  transferId,
+                  saved: savedText,
+                  locationId: locationId,
+                ),
+              );
             },
             child: const Text('Guardar'),
           ),
@@ -117,7 +232,7 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
   }
 
   Future<void> _updateGroupState(int state, String transferId,
-      {String saved = '0'}) async {
+      {String saved = '0', dynamic locationId}) async {
     if (transferId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('ID de transferencia no disponible')),
@@ -125,11 +240,17 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
       return;
     }
     try {
+      final map = <String, dynamic>{
+        'status_id': state.toInt(),
+        'saved': saved,
+      };
+      if (locationId != null) {
+        map['location_id'] = locationId;
+      }
       await GetHttpClientCustom().postDio(
         context: context,
         urlPath: 'api/v1/sga/articles/transfers/group/$transferId',
-        jsonData:
-            FormData.fromMap({'status_id': state.toInt(), 'saved': saved}),
+        jsonData: FormData.fromMap(map),
         loader: true,
       );
       if (!mounted) return;
@@ -263,8 +384,13 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
                                 Wrap(
                                   children: [
                                     ElevatedButton(
-                                      onPressed: () => _updateGroupState(
-                                          5, transferId.toString()),
+                                      onPressed: () => _showLocationDialog(
+                                        item,
+                                        onConfirm: (locationId) =>
+                                            _updateGroupState(
+                                                5, transferId.toString(),
+                                                locationId: locationId),
+                                      ),
                                       child: const Text('Recibido'),
                                     ),
                                     const SizedBox(width: 8),
@@ -281,6 +407,7 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
                                           maxQty: int.parse(qty) == 1
                                               ? 1
                                               : (int.parse(qty) - 1),
+                                          item: item,
                                         ),
                                         child: const Text('Faltaron artículos'),
                                       ),

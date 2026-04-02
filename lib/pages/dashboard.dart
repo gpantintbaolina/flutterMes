@@ -568,7 +568,8 @@ class _DashboardPageState extends State<DashboardPage> {
                       for (final mod in ungrouped)
                         ListTile(
                           dense: true,
-                          title: Text(mod.name),
+                          title: Text(changerNameModule(
+                              key: mod.key, originalName: mod.name)),
                         ),
                     ],
                   ],
@@ -597,7 +598,8 @@ class _DashboardPageState extends State<DashboardPage> {
             itemCount: available.length,
             itemBuilder: (_, i) {
               return ListTile(
-                title: Text(available[i].name),
+                title: Text(changerNameModule(
+                    key: available[i].key, originalName: available[i].name)),
                 onTap: () {
                   setState(() {
                     sections[sectionIdx].moduleKeys.add(available[i].key);
