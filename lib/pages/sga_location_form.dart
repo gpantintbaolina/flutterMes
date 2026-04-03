@@ -3,9 +3,8 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_application_1/interfaces_frontend/incidets_sga.dart';
-import 'package:flutter_application_1/components/qr_scanner_component.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
+import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
@@ -20,79 +19,124 @@ class SgaLocationForm extends StatefulWidget {
 }
 
 class _SgaLocationFormState extends State<SgaLocationForm> {
-  // Selector desde API
-  bool loadingOptions = false;
-  List<dynamic> _apiOptions = [];
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
-  // Datos guardados por almacén
-  // ignore: unused_field
-  List<Map<String, dynamic>>? _savedByWarehouse;
-  List<Map<String, dynamic>> _savedList = [];
+  int _currentStep = 0;
+
+  bool _loadingOptions = false;
+  List<dynamic> _warehouses = [];
+  dynamic _selectedWarehouse;
+
+  List<dynamic> _stocks = [];
+  bool _loadingStocks = false;
+  Map<int, int> _selectedQuantities = {}; // stock id -> quantity
+
+  // Controllers para paso 3 (guardar por artículo)
   final Map<int, TextEditingController> _rowControllers = {};
   final Map<int, TextEditingController> _descRowControllers = {};
-
-  List<IncidetsSga> incidentsSgaList = [];
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _fetchOptions();
+      _fetchWarehouses();
     });
   }
 
   @override
   void dispose() {
+    for (final c in _rowControllers.values) {
+      c.dispose();
+    }
+    for (final c in _descRowControllers.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _fetchOptions() async {
-    setState(() => loadingOptions = true);
+  Future<void> _fetchWarehouses() async {
+    setState(() => _loadingOptions = true);
     try {
       final res = await GetHttpClientCustom().getDio(
         context: context,
-        urlPath: 'api/v1/sga/warehouses/list', // ajustar si aplica
+        urlPath: 'api/v1/sga/warehouses/list',
       );
       final data = (res is Map && res['data'] is List)
           ? res['data']
           : (res is List ? res : []);
       setState(() {
-        _apiOptions = data;
+        _warehouses = data;
       });
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalError('No se pudieron cargar las opciones'),
+          snackBarFinalError('No se pudieron cargar los almacenes'),
         );
       }
     } finally {
-      if (mounted) setState(() => loadingOptions = false);
+      if (mounted) setState(() => _loadingOptions = false);
     }
   }
 
-  handleSubmit(
-      {required String quantity,
-      required String description,
-      required dynamic receptionId,
-      required int warehouseId,
-      required IncidetsSga item,
-      required List<dynamic> listapioptions,
-      required num saved,
-      String? height,
-      String? depth,
-      String? width,
-      String? weight,
-      String? objectCondition}) async {
-    // Lógica para enviar el formulario
+  List<DropdownMenuItem> _buildItems(List opts) {
+    return opts.map((o) {
+      if (o is Map) {
+        final val = o['id'] ?? o['value'] ?? o['code'] ?? o;
+        final label =
+            (o['name'] ?? o['label'] ?? o['description'] ?? o['title'] ?? o)
+                .toString();
+        return DropdownMenuItem(value: val, child: Text(label));
+      }
+      return DropdownMenuItem(value: o, child: Text(o.toString()));
+    }).toList();
+  }
+
+  Future<void> _fetchStocks(int warehouseId) async {
+    setState(() => _loadingStocks = true);
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: 'api/v1/sga/location/stocks/reception/$warehouseId',
+      );
+      final data = (res is Map && res['success'] == true && res['data'] is List)
+          ? res['data']
+          : [];
+      setState(() {
+        _stocks = data;
+        _selectedQuantities = {};
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalError('No se pudieron cargar los stocks'),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingStocks = false);
+    }
+  }
+
+  handleSubmit({
+    required String quantity,
+    required String description,
+    required int warehouseId,
+    required Map<String, dynamic> stock,
+    required List<dynamic> listapioptions,
+    required num saved,
+    String? height,
+    String? depth,
+    String? width,
+    String? weight,
+    String? objectCondition,
+  }) async {
     try {
       final quantityInt = int.parse(quantity.trim());
       final payload = {
-        // 'reception_id': widget.idForm,
-        'reception_id': receptionId,
+        'reception_id': stock['reception_id'],
         'warehouse_id': warehouseId,
         'quantity': quantityInt,
         'article_location': description.trim(),
-        'id_incident': item.id,
+        'stock_id': stock['id'],
         'object_condition': objectCondition,
         'internal_location': jsonEncode(listapioptions.map((o) {
           return o['id'];
@@ -105,7 +149,7 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
 
       await GetHttpClientCustom().postDio(
         context: context,
-        urlPath: 'api/v1/sga/locationsv2', // ajustar si aplica
+        urlPath: 'api/v1/sga/locationsv2/store-direct',
         jsonData: FormData.fromMap(payload),
       );
       if (mounted) {
@@ -116,16 +160,20 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
 
       // Descontar la cantidad ingresada del listado actual
       setState(() {
+        final stockId = stock['id'] as int;
         final newSaved = saved - quantityInt;
-        _rowControllers[item.id]?.text = newSaved.toString();
-        // También actualizar en la lista de incidentes si es necesario
-        final index = incidentsSgaList.indexWhere((inc) => inc.id == item.id);
-        if (index != -1) {
-          incidentsSgaList[index] = IncidetsSga(
-            id: item.id,
-            currentTotal: newSaved,
-            extraData: item.extraData,
-          );
+        _rowControllers[stockId]?.text = newSaved.toString();
+        // Actualizar la cantidad seleccionada
+        if (newSaved <= 0) {
+          _selectedQuantities.remove(stockId);
+        } else {
+          _selectedQuantities[stockId] = newSaved.toInt();
+        }
+        // Actualizar stock_quantity en _stocks
+        final idx = _stocks.indexWhere((s) => s['id'] == stockId);
+        if (idx != -1 && _stocks[idx] is Map) {
+          _stocks[idx]['stock_quantity'] =
+              (_stocks[idx]['stock_quantity'] ?? 0) - quantityInt;
         }
       });
     } on DioException catch (e) {
@@ -137,119 +185,151 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
     }
   }
 
-  handleArticlesFetch(v) async {
-    try {
-      final res = await GetHttpClientCustom().getDio(
-        context: context,
-        urlPath: 'api/v1/sga/receptionsv2/savedByWarehouse/${v.toString()}',
-        loader: true,
-      );
-      final List<dynamic> data = res['data'];
-      if (mounted) {
-        final list = List<Map<String, dynamic>>.from(data);
-        setState(() {
-          _savedByWarehouse = list;
-          _savedList = list;
-          _rowControllers.clear();
-          _descRowControllers.clear();
-          for (int i = 0; i < _savedList.length; i++) {
-            final s = int.tryParse('${_savedList[i]['saved']}') ?? 0;
-            _rowControllers[i] = TextEditingController(text: s.toString());
-            _descRowControllers[i] = TextEditingController();
-          }
-        });
-      }
-    } catch (_) {}
+  Step _buildStep1() {
+    return Step(
+      title: const Text('Seleccionar almacén'),
+      isActive: _currentStep == 0,
+      content: _loadingOptions
+          ? const LinearProgressIndicator()
+          : SelectComponent(
+              label: 'Seleccionar el almacén',
+              items: _buildItems(_warehouses),
+              value: _selectedWarehouse,
+              onChanged: (v) {
+                setState(() {
+                  _selectedWarehouse = v;
+                  _stocks = [];
+                  _selectedQuantities = {};
+                  _rowControllers.clear();
+                  _descRowControllers.clear();
+                  _fetchStocks(v);
+                  _currentStep = 1;
+                });
+              },
+            ),
+    );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return ScaffoldGetAssetsComponent(
-      widgetList: [
-        QrScannerComponent(
-          debugIncidentId: 10,
-          onIncidentsScanned: (incidents) {
-            print('incidents: $incidents');
-            setState(() {
-              incidentsSgaList = incidents;
-            });
-          },
-        ),
-        const SizedBox(height: 12),
-        // Selector cargado desde API
-        // loadingOptions
-        //     ? const Padding(
-        //         padding: EdgeInsets.symmetric(vertical: 8.0),
-        //         child: LinearProgressIndicator(),
-        //       )
-        //     : Column(
-        //         crossAxisAlignment: CrossAxisAlignment.stretch,
-        //         children: [
-        //           SelectComponent(
-        //             label: 'Seleccionar un almacén',
-        //             items: _buildItems(_apiOptions),
-        //             value: _selectedOption,
-        //             onChanged: (v) async {
-        //               setState(() {
-        //                 _selectedOption = v;
-        //                 _selectedInternalOption = null;
-        //                 final sel = _apiOptions.firstWhere(
-        //                   (o) {
-        //                     if (o is Map) {
-        //                       final val =
-        //                           o['id'] ?? o['value'] ?? o['code'] ?? o;
-        //                       return val == v;
-        //                     }
-        //                     return o == v;
-        //                   },
-        //                   orElse: () => null,
-        //                 );
-        //                 _internalOptions = (sel is Map &&
-        //                         sel['locations_into_warehouse'] is List)
-        //                     ? List<dynamic>.from(
-        //                         sel['locations_into_warehouse'])
-        //                     : [];
-        //                 handleArticlesFetch(v);
-        //               });
-        //             },
-        //             validator: (v) => v == null ? 'Requerido' : null,
-        //           ),
-        //           // const SizedBox(height: 12),
-        //           // SelectComponent(
-        //           //   label: 'Ubicación interna',
-        //           //   items: _buildItems(_internalOptions),
-        //           //   value: _selectedInternalOption,
-        //           //   onChanged: (v) =>
-        //           //       setState(() => _selectedInternalOption = v),
-        //           //   validator: (v) => v == null ? 'Requerido' : null,
-        //           // ),
-        //         ],
-        //       ),
-        const SizedBox(height: 12),
-        if (incidentsSgaList.isNotEmpty) ...[
-          const Text('Artículos guardados en almacén'),
-          const SizedBox(height: 8),
-          Column(
-            children: List.generate(incidentsSgaList.length, (i) {
-              final item = incidentsSgaList[i];
-              final article = item.extraData['reception']['article'];
-              final warehouseId =
-                  item.extraData['reception']['warehouse_current_id'];
-              final name = (article is Map)
-                  ? (article['short_desc']?.toString() ?? '')
-                  : '';
-              final saved = item.currentTotal ?? 0;
-              final listapioptions = _apiOptions
-                  .firstWhere(
-                      (o) => o['id'] == warehouseId)['locations_into_warehouse']
-                  .where((loc) => loc['location_types_id'] == 1)
-                  .toList();
+  Step _buildStep2() {
+    return Step(
+      title: const Text('Seleccionar artículos'),
+      isActive: _currentStep == 1,
+      content: Column(
+        children: [
+          if (_loadingStocks)
+            const LinearProgressIndicator()
+          else if (_stocks.isEmpty)
+            const Text('No hay stocks disponibles')
+          else
+            ..._stocks.map((stock) {
+              final stockId = stock['id'] as int;
+              final article = stock['article'] as Map?;
+              final warehouse = stock['warehouse'] as Map?;
+              final stockQty = stock['stock_quantity'] as int?;
+              final shortDesc = article?['short_desc']?.toString() ?? '';
+              final whName = warehouse?['name']?.toString() ?? '';
+              return Container(
+                margin: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(shortDesc,
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    Text('Stock disponible: $stockQty'),
+                    Text('Almacén: $whName'),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      decoration: InputDecoration(
+                        labelText: 'Cantidad',
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: () => setState(() {
+                            _selectedQuantities.remove(stockId);
+                          }),
+                        ),
+                      ),
+                      keyboardType: TextInputType.number,
+                      initialValue:
+                          _selectedQuantities[stockId]?.toString() ?? '',
+                      onChanged: (v) {
+                        final qty = int.tryParse(v);
+                        if (qty == null || qty <= 0) {
+                          _selectedQuantities.remove(stockId);
+                        } else if (qty <= (stockQty ?? 0)) {
+                          _selectedQuantities[stockId] = qty;
+                        }
+                        setState(() {});
+                      },
+                      validator: (v) {
+                        final qty = v != null ? int.tryParse(v) : null;
+                        if (qty != null && qty > 0 && qty > (stockQty ?? 0)) {
+                          return 'No puede ser mayor a ${stockQty ?? 0}';
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
+                ),
+              );
+            }),
+          if (_selectedQuantities.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                  '${_selectedQuantities.length} artículo(s) seleccionado(s)',
+                  style:
+                      TextStyle(color: Theme.of(context).colorScheme.primary)),
+            ),
+        ],
+      ),
+    );
+  }
 
-              print('listapioptions: $listapioptions');
-              final ctrl = _rowControllers[i] ??
+  Step _buildStep3() {
+    // Obtener ubicaciones internas del almacén seleccionado (location_types_id == 1)
+    final listapioptions = _warehouses
+        .where((o) => o['id'] == _selectedWarehouse)
+        .map((o) => o['locations_into_warehouse'])
+        .where((x) => x != null)
+        .expand((x) => x is List ? x : [x])
+        .where((y) => y['location_types_id'] == 1)
+        .toList();
+
+    // Solo los stocks seleccionados en el paso 2
+    final selectedStocks = _stocks.where((s) {
+      final stockId = s['id'] as int;
+      return _selectedQuantities.containsKey(stockId);
+    }).toList();
+
+    return Step(
+      title: const Text('Guardar artículos'),
+      isActive: _currentStep == 2,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (selectedStocks.isEmpty)
+            const Text('No hay artículos seleccionados')
+          else
+            ...selectedStocks.map((stock) {
+              final stockId = stock['id'] as int;
+              final article = stock['article'] as Map?;
+              final shortDesc = article?['short_desc']?.toString() ?? '';
+              final saved = _selectedQuantities[stockId] ?? 0;
+
+              final ctrl = _rowControllers[stockId] ??
                   TextEditingController(text: saved.toString());
-              _rowControllers[i] = ctrl;
-              final descCtrl = TextEditingController();
+              _rowControllers[stockId] = ctrl;
+
+              final descCtrl =
+                  _descRowControllers[stockId] ?? TextEditingController();
+              _descRowControllers[stockId] = descCtrl;
+
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Column(
@@ -261,7 +341,7 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(name,
+                              Text(shortDesc,
                                   style: const TextStyle(
                                       fontWeight: FontWeight.bold)),
                               Text('Disponible: $saved'),
@@ -294,19 +374,6 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
                         const SizedBox(width: 8),
                         ElevatedButton(
                           onPressed: () async {
-                            // final n = int.tryParse(ctrl.text.trim()) ?? 0;
-                            // if (n > saved ||
-                            //     _selectedInternalOption == null ||
-                            //     _selectedOption == null) {
-                            //   ScaffoldMessenger.of(context).showSnackBar(
-                            //     const SnackBar(
-                            //         content: Text(
-                            //             'La ubicacion interna, el almacen y la cantidad son datos requeridos')),
-                            //   );
-                            //   return;
-                            // }
-
-                            // Bottom sheet to collect height, width, weight
                             final result = await showModalBottomSheet<
                                 Map<String, dynamic>>(
                               context: context,
@@ -316,10 +383,6 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
                                 final widthCtrl = TextEditingController();
                                 final weightCtrl = TextEditingController();
                                 final depthCtrl = TextEditingController();
-                                // TextNode
-                                /**
-                                 * add focus to height field when modal is opened
-                                 */
                                 String? objectConditionSheet;
 
                                 return StatefulBuilder(
@@ -483,9 +546,7 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
                                                   'height': h,
                                                   'width': w,
                                                   'weight': p,
-                                                  'saved': saved,
-                                                  'depth':
-                                                      depthCtrl.text.trim(),
+                                                  'depth': d,
                                                   'object_condition':
                                                       objectConditionSheet,
                                                 });
@@ -502,20 +563,18 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
                             );
 
                             if (result == null) return;
-                            print('result from modal: $result');
                             handleSubmit(
                               quantity: ctrl.text,
                               description: descCtrl.text,
-                              warehouseId: warehouseId,
+                              warehouseId: _selectedWarehouse,
                               saved: saved,
-                              receptionId: item.extraData['reception']['id'],
+                              stock: stock,
                               height: result['height'],
                               width: result['width'],
                               weight: result['weight'],
                               depth: result['depth'],
                               objectCondition: result['object_condition'],
                               listapioptions: listapioptions,
-                              item: item,
                             );
                           },
                           child: const Text('Guardar'),
@@ -536,9 +595,53 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
                 ),
               );
             }),
-          ),
-          const SizedBox(height: 12),
         ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaffoldGetAssetsComponent(
+      keyForm: _formKey,
+      widgetList: [
+        Stepper(
+          currentStep: _currentStep,
+          onStepContinue: () {
+            if (_currentStep < 2) {
+              setState(() => _currentStep += 1);
+            }
+          },
+          onStepCancel: () {
+            if (_currentStep > 0) {
+              setState(() => _currentStep -= 1);
+            }
+          },
+          steps: [
+            _buildStep1(),
+            _buildStep2(),
+            _buildStep3(),
+          ],
+          controlsBuilder: (context, details) {
+            return Row(
+              children: [
+                if (details.stepIndex < 2)
+                  ElevatedButton(
+                    onPressed: (details.stepIndex == 0 ||
+                            _selectedQuantities.isNotEmpty)
+                        ? details.onStepContinue
+                        : null,
+                    child: const Text('Siguiente'),
+                  ),
+                if (details.stepIndex > 0)
+                  TextButton(
+                    onPressed: details.onStepCancel,
+                    child: const Text('Anterior'),
+                  ),
+              ],
+            );
+          },
+        ),
       ],
       goBack: true,
       codeTitle: 'Ubicaciones SGA',
