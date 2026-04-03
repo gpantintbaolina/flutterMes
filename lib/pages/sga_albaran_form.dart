@@ -444,7 +444,7 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
             ? p['quantity'] as int
             : int.tryParse('${p['quantity']}') ?? 0;
         return {
-          'productoId': name,
+          'productoId': p['id'],
           'descripcion': name,
           'nameProduct': name,
           'cantidad': qty,

@@ -362,6 +362,10 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
               final ctrl = _rowControllers[stockId] ??
                   TextEditingController(text: saved.toString());
               _rowControllers[stockId] = ctrl;
+              // Sincronizar con la cantidad del paso 2
+              if (ctrl.text != saved.toString()) {
+                ctrl.text = saved.toString();
+              }
 
               final descCtrl =
                   _descRowControllers[stockId] ?? TextEditingController();
