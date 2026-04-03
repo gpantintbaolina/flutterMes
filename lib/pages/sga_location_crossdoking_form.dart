@@ -35,6 +35,8 @@ class _SgaLocationCrossDockingFormState
   List<dynamic> _stocks = [];
   bool _loadingStocks = false;
   Map<int, int> _selectedQuantities = {}; // stock id -> quantity
+  String _searchQuery = '';
+  final Map<int, TextEditingController> _step2QtyControllers = {};
 
   // Campos de formulario
   final TextEditingController _plateController = TextEditingController();
@@ -50,6 +52,9 @@ class _SgaLocationCrossDockingFormState
 
   @override
   void dispose() {
+    for (final c in _step2QtyControllers.values) {
+      c.dispose();
+    }
     _plateController.dispose();
     _dateTimeController.dispose();
     super.dispose();
@@ -217,6 +222,7 @@ class _SgaLocationCrossDockingFormState
                   _selectedSourceWarehouse = v;
                   _stocks = [];
                   _selectedQuantities = {};
+                  _step2QtyControllers.clear();
                   _fetchStocks(v);
                   _currentStep = 1;
                 });
@@ -231,12 +237,31 @@ class _SgaLocationCrossDockingFormState
       isActive: _currentStep == 1,
       content: Column(
         children: [
+          if (!_loadingStocks && _stocks.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Buscar artículo',
+                  prefixIcon: Icon(Icons.search),
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                onChanged: (v) => setState(() => _searchQuery = v),
+              ),
+            ),
           if (_loadingStocks)
             const LinearProgressIndicator()
           else if (_stocks.isEmpty)
             const Text('No hay stocks disponibles')
           else
-            ..._stocks.map((stock) {
+            ..._stocks.where((stock) {
+              if (_searchQuery.isEmpty) return true;
+              final article = stock['article'] as Map?;
+              final shortDesc =
+                  (article?['short_desc']?.toString() ?? '').toLowerCase();
+              return shortDesc.contains(_searchQuery.toLowerCase());
+            }).map((stock) {
               final stockId = stock['id'] as int;
               final article = stock['article'] as Map?;
               final warehouse = stock['warehouse'] as Map?;
@@ -258,39 +283,47 @@ class _SgaLocationCrossDockingFormState
                     Text('Stock disponible: $stockQty'),
                     Text('Almacén: $whName'),
                     const SizedBox(height: 8),
-                    TextFormField(
-                      decoration: InputDecoration(
-                        labelText: 'Cantidad a recoger',
-                        border: OutlineInputBorder(),
-                        suffixIcon: IconButton(
-                          icon: const Icon(Icons.clear),
-                          onPressed: () => setState(() {
-                            _selectedQuantities.remove(stockId);
-                          }),
+                    Builder(builder: (_) {
+                      final qtyCtrl = _step2QtyControllers[stockId] ??
+                          TextEditingController(
+                              text: _selectedQuantities[stockId]?.toString() ??
+                                  '');
+                      _step2QtyControllers[stockId] = qtyCtrl;
+                      return TextFormField(
+                        controller: qtyCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'Cantidad a recoger',
+                          border: const OutlineInputBorder(),
+                          suffixIcon: IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () => setState(() {
+                              _selectedQuantities.remove(stockId);
+                              qtyCtrl.clear();
+                            }),
+                          ),
                         ),
-                      ),
-                      keyboardType: TextInputType.number,
-                      initialValue:
-                          _selectedQuantities[stockId]?.toString() ?? '',
-                      onChanged: (v) {
-                        final qty = int.tryParse(v);
-                        if (qty == null || qty <= 0) {
-                          _selectedQuantities.remove(stockId);
-                        } else if (qty <= (stockQty ?? 0)) {
-                          _selectedQuantities[stockId] = qty;
-                        } else {
-                          // Optionally show error, but for now limit to max
-                        }
-                        setState(() {});
-                      },
-                      validator: (v) {
-                        final qty = v != null ? int.tryParse(v) : null;
-                        if (qty != null && qty > 0 && qty > (stockQty ?? 0)) {
-                          return 'No puede recoger más de ${stockQty ?? 0}';
-                        }
-                        return null;
-                      },
-                    ),
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        onChanged: (v) {
+                          final qty = int.tryParse(v);
+                          if (qty == null || qty <= 0) {
+                            _selectedQuantities.remove(stockId);
+                          } else if (qty > (stockQty ?? 0)) {
+                            final max = stockQty ?? 0;
+                            qtyCtrl.text = max.toString();
+                            qtyCtrl.selection = TextSelection.fromPosition(
+                              TextPosition(offset: qtyCtrl.text.length),
+                            );
+                            _selectedQuantities[stockId] = max;
+                          } else {
+                            _selectedQuantities[stockId] = qty;
+                          }
+                          setState(() {});
+                        },
+                      );
+                    }),
                   ],
                 ),
               );
@@ -404,6 +437,7 @@ class _SgaLocationCrossDockingFormState
       keyForm: _formKey,
       widgetList: [
         Stepper(
+          physics: const NeverScrollableScrollPhysics(),
           currentStep: _currentStep,
           onStepContinue: () {
             if (_currentStep < 2) {
@@ -442,7 +476,7 @@ class _SgaLocationCrossDockingFormState
         ),
       ],
       goBack: true,
-      codeTitle: 'Crossdoking SGA',
+      codeTitle: 'Crossdocking SGA',
       listWidgetBaseAppBar: [
         if (_currentStep == 2)
           IconButton(

@@ -30,6 +30,10 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
   List<dynamic> _stocks = [];
   bool _loadingStocks = false;
   Map<int, int> _selectedQuantities = {}; // stock id -> quantity
+  String _searchQuery = ''; // Para búsqueda en paso 2
+
+  // Controllers para paso 2 (cantidad por artículo)
+  final Map<int, TextEditingController> _step2QtyControllers = {};
 
   // Controllers para paso 3 (guardar por artículo)
   final Map<int, TextEditingController> _rowControllers = {};
@@ -45,6 +49,9 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
 
   @override
   void dispose() {
+    for (final c in _step2QtyControllers.values) {
+      c.dispose();
+    }
     for (final c in _rowControllers.values) {
       c.dispose();
     }
@@ -200,6 +207,7 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
                   _selectedWarehouse = v;
                   _stocks = [];
                   _selectedQuantities = {};
+                  _step2QtyControllers.clear();
                   _rowControllers.clear();
                   _descRowControllers.clear();
                   _fetchStocks(v);
@@ -216,12 +224,31 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
       isActive: _currentStep == 1,
       content: Column(
         children: [
+          if (!_loadingStocks && _stocks.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Buscar artículo',
+                  prefixIcon: Icon(Icons.search),
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                onChanged: (v) => setState(() => _searchQuery = v),
+              ),
+            ),
           if (_loadingStocks)
             const LinearProgressIndicator()
           else if (_stocks.isEmpty)
             const Text('No hay stocks disponibles')
           else
-            ..._stocks.map((stock) {
+            ..._stocks.where((stock) {
+              if (_searchQuery.isEmpty) return true;
+              final article = stock['article'] as Map?;
+              final shortDesc =
+                  (article?['short_desc']?.toString() ?? '').toLowerCase();
+              return shortDesc.contains(_searchQuery.toLowerCase());
+            }).map((stock) {
               final stockId = stock['id'] as int;
               final article = stock['article'] as Map?;
               final warehouse = stock['warehouse'] as Map?;
@@ -243,37 +270,47 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
                     Text('Stock disponible: $stockQty'),
                     Text('Almacén: $whName'),
                     const SizedBox(height: 8),
-                    TextFormField(
-                      decoration: InputDecoration(
-                        labelText: 'Cantidad',
-                        border: const OutlineInputBorder(),
-                        suffixIcon: IconButton(
-                          icon: const Icon(Icons.clear),
-                          onPressed: () => setState(() {
-                            _selectedQuantities.remove(stockId);
-                          }),
+                    Builder(builder: (_) {
+                      final qtyCtrl = _step2QtyControllers[stockId] ??
+                          TextEditingController(
+                              text: _selectedQuantities[stockId]?.toString() ??
+                                  '');
+                      _step2QtyControllers[stockId] = qtyCtrl;
+                      return TextFormField(
+                        controller: qtyCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'Cantidad',
+                          border: const OutlineInputBorder(),
+                          suffixIcon: IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () => setState(() {
+                              _selectedQuantities.remove(stockId);
+                              qtyCtrl.clear();
+                            }),
+                          ),
                         ),
-                      ),
-                      keyboardType: TextInputType.number,
-                      initialValue:
-                          _selectedQuantities[stockId]?.toString() ?? '',
-                      onChanged: (v) {
-                        final qty = int.tryParse(v);
-                        if (qty == null || qty <= 0) {
-                          _selectedQuantities.remove(stockId);
-                        } else if (qty <= (stockQty ?? 0)) {
-                          _selectedQuantities[stockId] = qty;
-                        }
-                        setState(() {});
-                      },
-                      validator: (v) {
-                        final qty = v != null ? int.tryParse(v) : null;
-                        if (qty != null && qty > 0 && qty > (stockQty ?? 0)) {
-                          return 'No puede ser mayor a ${stockQty ?? 0}';
-                        }
-                        return null;
-                      },
-                    ),
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        onChanged: (v) {
+                          final qty = int.tryParse(v);
+                          if (qty == null || qty <= 0) {
+                            _selectedQuantities.remove(stockId);
+                          } else if (qty > (stockQty ?? 0)) {
+                            final max = stockQty ?? 0;
+                            qtyCtrl.text = max.toString();
+                            qtyCtrl.selection = TextSelection.fromPosition(
+                              TextPosition(offset: qtyCtrl.text.length),
+                            );
+                            _selectedQuantities[stockId] = max;
+                          } else {
+                            _selectedQuantities[stockId] = qty;
+                          }
+                          setState(() {});
+                        },
+                      );
+                    }),
                   ],
                 ),
               );
@@ -383,7 +420,7 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
                                 final widthCtrl = TextEditingController();
                                 final weightCtrl = TextEditingController();
                                 final depthCtrl = TextEditingController();
-                                String? objectConditionSheet;
+                                String? objectConditionSheet = 'BOX';
 
                                 return StatefulBuilder(
                                     builder: (context, setInnerState) {
@@ -410,44 +447,47 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
                                             const Text(
                                                 'Ingrese las dimensiones de un artículo(s)'),
                                             const SizedBox(height: 16),
-                                            Center(
-                                              child: Text(
-                                                '¿El artículo(s) es frágil o tiene superficie irregular?',
-                                                textAlign: TextAlign.center,
-                                                style: const TextStyle(
-                                                    fontWeight:
-                                                        FontWeight.bold),
-                                              ),
-                                            ),
-                                            const SizedBox(height: 16),
-                                            Column(
-                                              children: [
-                                                RadioListTile<String>(
-                                                  title: const Text(
-                                                      'Si, es frágil o irregular'),
-                                                  value: 'IRREGULAR',
-                                                  groupValue:
-                                                      objectConditionSheet,
-                                                  onChanged: (v) {
-                                                    setInnerState(() {
-                                                      objectConditionSheet = v;
-                                                    });
-                                                  },
-                                                ),
-                                                RadioListTile<String>(
-                                                  title: const Text(
-                                                      'No, es un objeto normal'),
-                                                  value: 'BOX',
-                                                  groupValue:
-                                                      objectConditionSheet,
-                                                  onChanged: (v) {
-                                                    setInnerState(() {
-                                                      objectConditionSheet = v;
-                                                    });
-                                                  },
-                                                ),
-                                              ],
-                                            ),
+                                            // Center(
+                                            //   child: Text(
+                                            //     '¿El artículo(s) es frágil o tiene superficie irregular?',
+                                            //     textAlign: TextAlign.center,
+                                            //     style: const TextStyle(
+                                            //         fontWeight:
+                                            //             FontWeight.bold),
+                                            //   ),
+                                            // ),
+                                            // const SizedBox(height: 16),
+                                            // Column(
+                                            //   children: [
+                                            //     RadioListTile<String>(
+                                            //       title: const Text(
+                                            //           'Si, es frágil o irregular'),
+                                            //       value: 'IRREGULAR',
+                                            //       groupValue:
+                                            //           objectConditionSheet,
+                                            //       onChanged: 1 == 1
+                                            //           ? null
+                                            //           : (v) {
+                                            //               setInnerState(() {
+                                            //                 objectConditionSheet =
+                                            //                     v;
+                                            //               });
+                                            //             },
+                                            //     ),
+                                            //     RadioListTile<String>(
+                                            //       title: const Text(
+                                            //           'No, es un objeto normal'),
+                                            //       value: 'BOX',
+                                            //       groupValue:
+                                            //           objectConditionSheet,
+                                            //       onChanged: (v) {
+                                            //         setInnerState(() {
+                                            //           objectConditionSheet = v;
+                                            //         });
+                                            //       },
+                                            //     ),
+                                            //   ],
+                                            // ),
                                             const SizedBox(height: 12),
                                             TextField(
                                               controller: heightCtrl,
@@ -606,6 +646,7 @@ class _SgaLocationFormState extends State<SgaLocationForm> {
       keyForm: _formKey,
       widgetList: [
         Stepper(
+          physics: NeverScrollableScrollPhysics(),
           currentStep: _currentStep,
           onStepContinue: () {
             if (_currentStep < 2) {

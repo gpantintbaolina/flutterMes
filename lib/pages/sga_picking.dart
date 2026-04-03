@@ -152,11 +152,22 @@ class _SgaLocationFormState extends State<SgaPicking> {
 
       // Filtrar órdenes: origin_type="output" y que tengan "Consumo interno" en observations
       // El estado se verificará cuando se seleccione la orden (consultando la orden de salida asociada)
-      final filtered = data.where((order) {
-        final originType = order['origin_type']?.toString().toLowerCase();
-        final matches = originType == 'output';
-        return matches;
-      }).toList();
+      final filtered = data
+          .where((order) {
+            final originType = order['origin_type']?.toString().toLowerCase();
+            final matches = originType == 'output';
+            return matches;
+          })
+          .toList()
+          .where((order) {
+            // Validar que son del mismo warehouse
+            final List<dynamic>? details = order['details'];
+            // Que algun detalle teng warehouse_id igual al seleccionado
+            return details
+                    ?.any((detail) => detail['warehouse_id'] == warehouseId) ??
+                false;
+          })
+          .toList();
       print('Órdenes de picking filtradas para consumo interno: $filtered');
       if (mounted) {
         setState(() {
@@ -826,16 +837,16 @@ class _SgaLocationFormState extends State<SgaPicking> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Seleccione tipo de movimiento'),
-                    RadioListTile<String>(
-                        title: const Text('Traslado a otro almacén'),
-                        value: 'traslado',
-                        groupValue: _movementType,
-                        onChanged: null
-                        // (v) {
-                        //   if (v == null) return;
-                        //   setState(() => _movementType = v);
-                        // },
-                        ),
+                    // RadioListTile<String>(
+                    //     title: const Text('Traslado a otro almacén'),
+                    //     value: 'traslado',
+                    //     groupValue: _movementType,
+                    //     onChanged: null
+                    //     // (v) {
+                    //     //   if (v == null) return;
+                    //     //   setState(() => _movementType = v);
+                    //     // },
+                    //     ),
                     // RadioListTile<String>(
                     //   title: const Text('Traslado dentro del mismo almacén'),
                     //   value: 'traslado_interno',
