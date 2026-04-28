@@ -14,18 +14,20 @@ class _SgaStockListState extends State<SgaStockList> {
   Widget build(BuildContext context) {
     return MesDataTablePage(
       codeTitle: 'Stock',
-      urlGet: 'api/v1/sga/warehouses/stocks/list',
+      urlGet: 'api/v1/sga/location/slots/stock/list',
       reload: reloder,
       longstring: 50,
       onClick: (element) async {},
       format: (element) {
         return {
           'gp_id': element?['id'] ?? '',
-          'Almacén': element?['warehouse']?['name'] ?? '',
-          'Artículo': element?['article']?['short_desc'] ?? '',
-          'Cantidad stock del artículo': element?['stock_quantity'] ?? '',
-          'Ubicación del artículo en el almacén':
-              element?['location_inner']?['name'] ?? '',
+          'Almacén': element?['slot']?['warehouse']?['name'] ?? '—',
+          'SKU': element?['article']?['sku_code'] ?? '—',
+          'Artículo': element?['article']?['short_desc'] ?? '—',
+          'Cantidad': element?['quantity'] ?? '',
+          'Slot': element?['slot']?['code'] ?? '—',
+          'Denominación': element?['slot']?['denominacion'] ?? '—',
+          'Dependencia': element?['slot']?['dependency']?['name'] ?? '—',
         };
       },
     );

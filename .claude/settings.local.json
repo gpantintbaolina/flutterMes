@@ -5,7 +5,9 @@
       "Bash(find /c/Users/gggpa/OneDrive/Desktop/work/tobalina/flutterapp -maxdepth 2 -name *.sh -o -name build* -o -name Makefile)",
       "Bash(flutter analyze:*)",
       "Bash(flutter run:*)",
-      "Bash(flutter devices:*)"
+      "Bash(flutter devices:*)",
+      "WebFetch(domain:api.anthropic.com)",
+      "PowerShell(Test-Path *)"
     ]
   }
 }

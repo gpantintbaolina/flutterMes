@@ -7,3 +7,10 @@ errorMessage(DioException e) {
       ? error?['errors']?['description'] ?? 'Error desconocido'
       : e.message;
 }
+
+errorMessageLipasam(DioException e) {
+  final error = isJSON(e.message ?? '');
+  return error != null
+      ? 'SAP_LIPASAM :${error?['errors']?['description']}'
+      : e.message;
+}

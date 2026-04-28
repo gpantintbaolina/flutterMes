@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_1/config/routes.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
-import 'package:flutter_application_1/services/httpClient.dart';
 
 class SgaReceptionList extends StatefulWidget {
   const SgaReceptionList({super.key});
@@ -15,22 +14,15 @@ class SgaReceptionList extends StatefulWidget {
 class _SgaReceptionListState extends State<SgaReceptionList> {
   bool reloder = false;
 
-  handleRegister(idAlbaran) async {
+  handleRegister(element) async {
     try {
-      final Map<String, dynamic> res = await GetHttpClientCustom().getDio(
-        context: context,
-        urlPath: 'api/v1/sga/receptionsv2/$idAlbaran',
-      );
-      final response = res['data'];
-
-      print(response);
       if (mounted) {
         await RoutesV2().sgaAlbaranesForm(
             context: context,
-            idAlbaran: idAlbaran,
-            articles: response['products'],
-            details: response,
-            idForm: response['id']);
+            idAlbaran: element['id_albaran'].toString(),
+            articles: element['lines'] ?? [],
+            details: element,
+            idForm: element['id']);
       }
       setState(() {
         reloder = !reloder;
@@ -46,29 +38,37 @@ class _SgaReceptionListState extends State<SgaReceptionList> {
   Widget build(BuildContext context) {
     return MesDataTablePage(
       codeTitle: 'Recepciones SGA',
-      urlGet: 'api/v1/sga/receptionsv2',
+      urlGet: 'api/v1/sga/albaran/receptions/list',
+      moreFilters: '&exclude_status=processed',
       reload: reloder,
-      longstring: 50,
+      longstring: 200,
       widgetsAppbar: [],
       onClick: (element) async {
-        handleRegister(element['Albaran']);
+        handleRegister(element['#all']);
         // await RoutesV2().sgaReceptions(
         //   context: context,
         //   idForm: element['Albaran'],
         // );
       },
       format: (element) {
+        final dictionaryStatus = {
+          'pending': 'Pendiente',
+          'partial': 'Parcial',
+          'processed': 'Procesado',
+        };
+
         return {
           'gp_id': element?['id'] ?? '',
           'Albaran': element['id_albaran'],
-          'Estado': 'Pendiente',
-          'Usuario que validó': element?['user']?['fullName'] ?? '',
-          'Fecha de recepción': element?['date'] ?? '',
+          'Estado': dictionaryStatus[element?['status']] ?? '',
           'Daños de empaque': element?['images_report'] == "[]" ? 'No' : 'Sí',
-          'Contenido del albaran validado':
-              element?['check_albaran'] == 1 ? 'Si' : 'No',
-          'Precio del albarán validado':
-              element?['excess_delivery_note'] == 1 ? 'Si' : 'No',
+          'Artículos': element['lines'] != null
+              ? (element['lines'] as List)
+                  .map((line) =>
+                      '- ${line['short_desc']} (Cantidad: ${line['quantity_validated']})')
+                  .join('\n') // <--- Cambio aquí
+              : 'Sin artículos',
+          '#all': element
         };
       },
     );

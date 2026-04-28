@@ -3,7 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
-import 'package:flutter_application_1/components/text_single_component.dart';
+
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
@@ -205,7 +205,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalError(errorMessage(e)),
+          snackBarFinalError(errorMessageLipasam(e)),
         );
       }
     } finally {
@@ -230,7 +230,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
       });
       await GetHttpClientCustom().postDio(
         context: context,
-        urlPath: 'api/v1/sga/receptionsv2',
+        urlPath: 'api/v1/sga/albaran/receptions/create',
         jsonData: formData,
       );
       if (mounted) {
@@ -365,9 +365,16 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
         .toList();
   }
 
+  String _formatDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
   @override
   void initState() {
     super.initState();
+    final now = DateTime.now();
+    final lastMonday = now.subtract(Duration(days: now.weekday - 1));
+    _desdeController.text = _formatDate(lastMonday);
+    _hastaController.text = _formatDate(now);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _fetchWarehouseOptions();
     });
@@ -825,112 +832,16 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                                   //   },
                                   //   child: const Text('Enviar a SGA (PRUEBA)'),
                                   // ),
-                                  if (exceeds && !reported)
-                                    OutlinedButton(
-                                      onPressed: () {
-                                        showDialog(
-                                          context: context,
-                                          builder: (context) {
-                                            dynamic _dialogSelectedWarehouse =
-                                                null;
-                                            TextEditingController
-                                                _obsController =
-                                                TextEditingController();
-                                            return AlertDialog(
-                                              title: const Text(
-                                                  'Reportar incidencia'),
-                                              content: SingleChildScrollView(
-                                                child: Column(
-                                                  children: [
-                                                    TextSingleComponent(
-                                                        textContent:
-                                                            'Indique a cual Ubicación interna debera guardarse esta solicitud.'),
-                                                    SizedBox(height: 12),
-                                                    SelectComponent(
-                                                      label:
-                                                          'Ubicación interna',
-                                                      items: _buildItems(
-                                                        _apiOptions
-                                                            .where((a) {
-                                                              return a['id'] ==
-                                                                  _selectedWarehouse;
-                                                            })
-                                                            .map((o) => o[
-                                                                'locations_into_warehouse'])
-                                                            .where((x) =>
-                                                                x != null)
-                                                            .expand((x) =>
-                                                                x is List
-                                                                    ? x
-                                                                    : [x])
-                                                            .where((y) {
-                                                              return y[
-                                                                      'location_types_id'] ==
-                                                                  2;
-                                                            })
-                                                            .toList(),
-                                                      ),
-                                                      value:
-                                                          _dialogSelectedWarehouse,
-                                                      onChanged: (v) {
-                                                        _dialogSelectedWarehouse =
-                                                            v;
-                                                      },
-                                                      validator: (v) =>
-                                                          v == null
-                                                              ? 'Requerido'
-                                                              : null,
-                                                    ),
-                                                    SizedBox(height: 12),
-                                                    TextFormField(
-                                                      controller:
-                                                          _obsController,
-                                                      maxLines: 3,
-                                                      decoration:
-                                                          const InputDecoration(
-                                                        labelText:
-                                                            'Observaciones',
-                                                        border:
-                                                            OutlineInputBorder(),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              actions: [
-                                                TextButton(
-                                                  onPressed: () =>
-                                                      Navigator.of(context)
-                                                          .pop(),
-                                                  child: const Text('Cancelar'),
-                                                ),
-                                                ElevatedButton(
-                                                  onPressed: () async {
-                                                    if (_dialogSelectedWarehouse ==
-                                                        null) {
-                                                      ScaffoldMessenger.of(
-                                                              context)
-                                                          .showSnackBar(
-                                                        const SnackBar(
-                                                            content: Text(
-                                                                'Seleccione un almacén')),
-                                                      );
-                                                      return;
-                                                    }
-                                                    handleSubmit(
-                                                        sel,
-                                                        _dialogSelectedWarehouse,
-                                                        _obsController.text);
-                                                  },
-                                                  child:
-                                                      const Text('Confirmar'),
-                                                ),
-                                              ],
-                                            );
-                                          },
-                                        );
-                                      },
-                                      child: const Text('Reportar incidencia'),
+                                  if (exceeds)
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 4.0),
+                                      child: Text(
+                                        'La cantidad a recibir no puede ser mayor a la del pedido',
+                                        style: TextStyle(
+                                            color: Colors.red,
+                                            fontWeight: FontWeight.bold),
+                                        textAlign: TextAlign.center,
+                                      ),
                                     ),
                                   if (exceeds && reported)
                                     const Padding(

@@ -37,8 +37,8 @@ import 'package:flutter_application_1/pages/sga_expedition_providers.dart';
 import 'package:flutter_application_1/pages/sga_list_actives.dart';
 import 'package:flutter_application_1/pages/sga_list_qr_report.dart';
 import 'package:flutter_application_1/pages/sga_location_crossdoking_form.dart';
-import 'package:flutter_application_1/pages/sga_location_form.dart';
 import 'package:flutter_application_1/pages/sga_location_list.dart';
+import 'package:flutter_application_1/pages/sga_location_unified_form.dart';
 import 'package:flutter_application_1/pages/sga_order_lipasam_sap.dart';
 import 'package:flutter_application_1/pages/sga_order_preparation_form.dart';
 import 'package:flutter_application_1/pages/sga_picking.dart';
@@ -263,11 +263,11 @@ class RoutesV2 {
         CupertinoPageRoute(builder: (context) => const SgaLocationList()));
   }
 
-  sgaLocationsForm({
-    required BuildContext context,
-  }) async {
+  sgaLocationsUnifiedForm({required BuildContext context}) async {
     return await Navigator.push(
-        context, CupertinoPageRoute(builder: (context) => SgaLocationForm()));
+        context,
+        CupertinoPageRoute(
+            builder: (context) => const SgaLocationUnifiedForm()));
   }
 
   sgaOrderLipasamSapRoute({required BuildContext context}) async {

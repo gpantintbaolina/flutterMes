@@ -232,39 +232,44 @@ class _SgaLocationFormState extends State<SgaPicking> {
       );
 
       final orderData = res is Map && res['data'] is Map ? res['data'] : res;
-
-      // Obtener información de la orden de salida asociada
-      final entities = orderData['entities'] as List?;
-      if (entities != null && entities.isNotEmpty) {
-        final outputEntity = entities.firstWhere(
-          (e) => e['type'] == 'output',
-          orElse: () => null,
-        );
-
-        if (outputEntity != null && outputEntity['id'] != null) {
-          try {
-            final outputRes = await GetHttpClientCustom().getDio(
-              context: context,
-              urlPath: 'api/v1/sga/output/orders/${outputEntity['id']}',
-              loader: false,
-            );
-
-            final outputData = outputRes is Map && outputRes['data'] is Map
-                ? outputRes['data']
-                : outputRes;
-
-            if (mounted) {
-              setState(() {
-                _outputOrderInfo = outputData is Map
-                    ? Map<String, dynamic>.from(outputData)
-                    : null;
-              });
-            }
-          } catch (e) {
-            // Si falla, continuar sin la info de la orden de salida
-          }
-        }
+      if (mounted) {
+        setState(() {
+          _outputOrderInfo =
+              orderData is Map ? Map<String, dynamic>.from(orderData) : null;
+        });
       }
+      // Obtener información de la orden de salida asociada
+      // final entities = orderData['entities'] as List?;
+      // if (entities != null && entities.isNotEmpty) {
+      //   final outputEntity = entities.firstWhere(
+      //     (e) => e['type'] == 'output',
+      //     orElse: () => null,
+      //   );
+
+      //   if (outputEntity != null && outputEntity['id'] != null) {
+      //     try {
+      //       final outputRes = await GetHttpClientCustom().getDio(
+      //         context: context,
+      //         urlPath: 'api/v1/sga/output/orders/${outputEntity['id']}',
+      //         loader: false,
+      //       );
+
+      //       final outputData = outputRes is Map && outputRes['data'] is Map
+      //           ? outputRes['data']
+      //           : outputRes;
+
+      //       if (mounted) {
+      //         setState(() {
+      //           _outputOrderInfo = outputData is Map
+      //               ? Map<String, dynamic>.from(outputData)
+      //               : null;
+      //         });
+      //       }
+      //     } catch (e) {
+      //       // Si falla, continuar sin la info de la orden de salida
+      //     }
+      //   }
+      // }
 
       if (mounted) {
         setState(() {
@@ -391,6 +396,7 @@ class _SgaLocationFormState extends State<SgaPicking> {
               'stock_quantity': s['total_items'] ?? 0,
               'stock_quantity_from_q': s['total_items'] ?? 0,
               'location_inner_id': s['shelf']['location_inner']['id'],
+              'shelf_id': s['shelf']['id'],
               'location_name':
                   '${s['shelf']['location_inner']['name']} Repisa: ${s['shelf']['name']}',
               'id_incident': s['id_incident'],
@@ -405,11 +411,35 @@ class _SgaLocationFormState extends State<SgaPicking> {
         }
       }
 
+      // DEBUG
+      print('=== articlesList (${articlesList.length} items) ===');
+      for (final item in articlesList) {
+        print(
+            '  article_id=${item['article_id']} picking_detail_id=${item['picking_detail_id']} stock=${item['stock_quantity']} loc=${item['location_name']}');
+      }
+
+      // Deduplicar: mismo artículo en múltiples ubicaciones → una sola fila sumando stock
+      final Map<String, Map<String, dynamic>> deduped = {};
+      for (final item in articlesList) {
+        final key = '${item['article_id']}_${item['picking_detail_id']}';
+        if (deduped.containsKey(key)) {
+          deduped[key]!['stock_quantity'] =
+              (deduped[key]!['stock_quantity'] ?? 0) +
+                  (item['stock_quantity'] ?? 0);
+          deduped[key]!['stock_quantity_from_q'] =
+              (deduped[key]!['stock_quantity_from_q'] ?? 0) +
+                  (item['stock_quantity_from_q'] ?? 0);
+        } else {
+          deduped[key] = Map<String, dynamic>.from(item);
+        }
+      }
+      final deduplicatedList = deduped.values.toList();
+
       if (mounted) {
         setState(() {
           _pickedItems.clear();
-          _savedByWarehouse = articlesList;
-          _savedList = articlesList;
+          _savedByWarehouse = deduplicatedList;
+          _savedList = deduplicatedList;
           _scannedByIndex.clear();
           _rowControllers.clear();
           _descRowControllers.clear();
@@ -451,17 +481,12 @@ class _SgaLocationFormState extends State<SgaPicking> {
 
   // FASE 7: Función de submit para consumo interno
   Future<void> _handleSubmitConsumo() async {
-    // Validaciones
     if (_selectedPickingOrder == null) {
       _showSnackBarSafe('No hay orden de picking seleccionada');
       return;
     }
     if (_pickingOrderDetails == null) {
       _showSnackBarSafe('No hay detalles de orden de picking');
-      return;
-    }
-    if (_movementTypeIdSalida == null) {
-      _showSnackBarSafe('No se encontró el tipo de movimiento de salida');
       return;
     }
     if (_pickedItems.isEmpty) {
@@ -475,78 +500,61 @@ class _SgaLocationFormState extends State<SgaPicking> {
 
     try {
       final pickingCode = _pickingOrderDetails!['code'] ?? '';
-      // Obtener el ID de la orden de salida desde entities o desde origin_id
-      int? outputOrderId;
-      final entities = _pickingOrderDetails!['entities'] as List?;
-      if (entities != null && entities.isNotEmpty) {
-        final outputEntity = entities.firstWhere(
-          (e) => e['type'] == 'output',
-          orElse: () => null,
-        );
-        outputOrderId = outputEntity?['id'];
-      }
-      // Si no se encuentra en entities, intentar desde origin_id (puede ser el ID directo)
-      if (outputOrderId == null && _pickingOrderDetails!['origin_id'] != null) {
-        outputOrderId = _pickingOrderDetails!['origin_id'] is int
-            ? _pickingOrderDetails!['origin_id']
-            : int.tryParse(_pickingOrderDetails!['origin_id'].toString());
-      }
-      final pickedItemss = _pickedItems;
-      print('Artículos a registrar en movimientos: $pickedItemss');
+      final details = _pickingOrderDetails!['details'] as List? ?? [];
 
-      // 7.3: Actualizar orden de picking
-      final details = _pickingOrderDetails!['details'] ?? [];
       final updatedDetails = details.map((detail) {
-        // Buscar si este detalle fue recogido
         final pickedItem = _pickedItems.firstWhere(
           (item) => item['picking_detail_id'] == detail['id'],
           orElse: () => {},
         );
 
-        if (pickedItem.isNotEmpty) {
-          final newPickedQty =
-              (detail['picked_quantity'] ?? 0) + (pickedItem['quantity'] ?? 0);
-          final requestedQty = detail['requested_quantity'] ?? 0;
-          final lineStatus =
-              newPickedQty >= requestedQty ? 'Completado' : 'Pendiente';
+        final existingPickedQty = detail['picked_quantity'] ?? 0;
+        final addedQty =
+            pickedItem.isNotEmpty ? (pickedItem['quantity'] ?? 0) : 0;
+        final requestedQty = detail['requested_quantity'] ?? 0;
+        // Asegurar que no se envíe más de lo solicitado
+        final newPickedQty =
+            (existingPickedQty + addedQty).clamp(0, requestedQty);
+        final lineStatus =
+            newPickedQty >= requestedQty ? 'Completado' : 'Pendiente';
 
-          return {
-            ...detail,
-            'picked_quantity': newPickedQty,
-            'line_status': lineStatus,
-            'warehouse_id': pickedItem['warehouse_id'],
-            'location_inner_id': pickedItem['location_inner_id'],
-            'id_incident':
-                pickedItem['id_incident'], // Asociar incidente si existe
-          };
-        }
-
-        return Map<String, dynamic>.from(detail);
+        return {
+          'id': detail['id'],
+          'article_id': detail['article_id'],
+          'warehouse_id': pickedItem.isNotEmpty
+              ? pickedItem['warehouse_id']
+              : detail['warehouse_id'],
+          'location_inner_id': pickedItem.isNotEmpty
+              ? pickedItem['location_inner_id']
+              : detail['location_inner_id'],
+          'shelf_id': pickedItem.isNotEmpty
+              ? pickedItem['shelf_id']
+              : detail['shelf_id'],
+          'id_incident': pickedItem.isNotEmpty
+              ? pickedItem['id_incident']
+              : detail['id_incident'],
+          'requested_quantity': requestedQty,
+          'picked_quantity': newPickedQty,
+          'line_status': lineStatus,
+          'destination_text': 'A consumir',
+          'observations': null,
+        };
       }).toList();
 
-      // Los detalles deben enviarse como JSON string
-      final detailsJsonString = jsonEncode(updatedDetails);
       final pickingUpdateData = FormData.fromMap({
         'code': pickingCode,
-        'origin_type': 'output',
-        'type': 'Discreto',
-        'observations': 'Picking ejecutado - Consumo interno',
-        'details': detailsJsonString,
+        'origin_type': 'Consumo interno',
+        'type': 'Consumo interno',
+        'observations': null,
+        'details': jsonEncode(updatedDetails),
       });
-      print(
-          'Datos para actualizar orden de picking: $pickingUpdateData  $updatedDetails');
-      // Intentar actualizar la orden de picking
-      try {
-        await GetHttpClientCustom().postDio(
-          context: context,
-          urlPath: 'api/v1/sga/picking/orders/$_selectedPickingOrder',
-          jsonData: pickingUpdateData,
-          loader: false,
-        );
-      } catch (e) {
-        print('Error al actualizar orden de picking: ${e.toString()}');
-        // Continuar con la actualización de orden de salida
-      }
+
+      await GetHttpClientCustom().postDio(
+        context: context,
+        urlPath: 'api/v1/sga/picking/orders/$_selectedPickingOrder',
+        jsonData: pickingUpdateData,
+        loader: true,
+      );
 
       if (mounted) {
         _showSnackBarSafe('Consumo interno registrado exitosamente',
@@ -1245,14 +1253,20 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                           fontSize: 16,
                                         ),
                                       ),
-                                      ..._pickingOrderDetails!['details']
-                                          .map((d) => Padding(
-                                                padding:
-                                                    const EdgeInsets.all(8.0),
-                                                child: Text(
-                                                    '- ${d['article']?['short_desc'] ?? 'Artículo ${d['article_id']}'} - Cantidad solicitada: ${d['requested_quantity'] ?? 'N/A'}'),
-                                              ))
-                                          .toList(),
+                                      ...() {
+                                        final seenIds = <dynamic>{};
+                                        return (_pickingOrderDetails!['details']
+                                                as List)
+                                            .where((d) =>
+                                                seenIds.add(d['article_id']))
+                                            .map((d) => Padding(
+                                                  padding:
+                                                      const EdgeInsets.all(8.0),
+                                                  child: Text(
+                                                      '- ${d['article']?['short_desc'] ?? 'Artículo ${d['article_id']}'} - Cantidad solicitada: ${d['requested_quantity'] ?? 'N/A'}'),
+                                                ))
+                                            .toList();
+                                      }(),
                                       if (_pickingOrderDetails!['transfer2'] !=
                                               null &&
                                           _pickingOrderDetails!['transfer2']
@@ -1556,6 +1570,8 @@ class _SgaLocationFormState extends State<SgaPicking> {
                                                                   'location_inner_id':
                                                                       item[
                                                                           'location_inner_id'],
+                                                                  'shelf_id': item[
+                                                                      'shelf_id'],
                                                                   'origin_id': item[
                                                                       'origin_id'],
                                                                   'picking_detail_id':

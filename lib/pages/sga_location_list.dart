@@ -69,44 +69,11 @@ class _SgaLocationListState extends State<SgaLocationList> {
               child: SizedBox(
                 width: 200,
                 child: ButtonElevatorComponent(
-                    child: 'Agregar Ubicación',
+                    child: 'Traspaso',
                     colorString: Theme.of(context).colorScheme.primary,
                     colorBg: Theme.of(context).colorScheme.surface,
                     onPressed: () async {
-                      await RoutesV2().sgaLocationsForm(
-                        context: context,
-                      );
-                      setState(() {
-                        reloder = !reloder;
-                      });
-                    }),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Row(
-                children: [
-                  Flexible(child: Divider()),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                    child: Text(
-                      'o',
-                    ),
-                  ),
-                  Flexible(child: Divider())
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 8.0),
-              child: SizedBox(
-                width: 200,
-                child: ButtonElevatorComponent(
-                    child: 'Cross Docking',
-                    colorString: Theme.of(context).colorScheme.surface,
-                    colorBg: Theme.of(context).colorScheme.onSurface,
-                    onPressed: () async {
-                      await RoutesV2().sgaLocationsCrossDockingForm(
+                      await RoutesV2().sgaLocationsUnifiedForm(
                         context: context,
                       );
                       setState(() {

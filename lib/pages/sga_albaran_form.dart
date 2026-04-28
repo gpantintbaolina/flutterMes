@@ -55,6 +55,8 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
   bool _loadingOptions = false;
   List<dynamic> _apiOptions = [];
   dynamic _selectedWarehouse;
+  List<dynamic> _receptionSlots = [];
+  List<dynamic> _quarantineSlots = [];
   void _onStepContinue() {
     print(_uploadedPhotoPaths.length);
     if (_currentStep == 0 && _packagingDamaged == true) {
@@ -91,9 +93,7 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
       }
     }
     if (_currentStep == 1) {
-      if (_selectedProductos.isEmpty || _selectedWarehouse == null) {
-        return false;
-      }
+      return false;
     }
     if (_currentStep == 2) {
       // Ningún contador por producto puede ser 0
@@ -114,6 +114,35 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
 //  (_currentStep == 1 && (albaranCheck || priceCheck))
 //                     ? null
 //                     : _onStepContinue
+  }
+
+  Future<void> _fetchLocationSlots() async {
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath:
+            'api/v1/sga/location/slots/dependency/reception?warehouse_id=$_selectedWarehouse',
+      );
+      final reception = (res is Map && res['data'] is List)
+          ? res['data']
+          : (res is List ? res : []);
+      if (mounted) setState(() => _receptionSlots = reception);
+    } catch (_) {}
+  }
+
+  Future<void> _fetchQuarantineSlots() async {
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath:
+            'api/v1/sga/location/slots/dependency/quarantine?warehouse_id=$_selectedWarehouse',
+        loader: false,
+      );
+      final data = (res is Map && res['data'] is List)
+          ? res['data']
+          : (res is List ? res : []);
+      if (mounted) setState(() => _quarantineSlots = data);
+    } catch (_) {}
   }
 
   Future<void> _fetchWarehouseOptions() async {
@@ -147,6 +176,20 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
     }).toList();
   }
 
+  List<DropdownMenuItem> _buildSlotItems(List opts) {
+    return opts.map((o) {
+      if (o is Map) {
+        final val = o['id'] ?? o['code'] ?? o;
+        final code = o['code']?.toString() ?? '';
+        final denomination = o['denominacion']?.toString() ?? '';
+        final label =
+            [code, denomination].where((s) => s.isNotEmpty).join(' - ');
+        return DropdownMenuItem(value: val, child: Text(label));
+      }
+      return DropdownMenuItem(value: o, child: Text(o.toString()));
+    }).toList();
+  }
+
   onPress() {
     if (_currentStep >= 1 && _selectedWarehouse != null) {
       if (_allAlbaranChecked || _allPriceChecked) {
@@ -155,21 +198,10 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
     }
   }
 
-  handleSubmitReport(sel, dialogSelectedWarehouse, text) async {
-    print('$sel - $dialogSelectedWarehouse - $text');
+  handleSubmitReport(sel, slot, text) async {
     try {
-      // final serchArticle = await isAnArticle(sel);
-      final savedArticle = await saveArticleInWarehouse(
-          {'id': sel['article_id'], ...sel}, dialogSelectedWarehouse);
-      await handleSubmitForProduct({
-        ...sel,
-        ...{'quantityValidated': 0}
-      }, returnValue: true);
-      final reportedIncident = await reportToIncident({
-        'id': savedArticle['id'],
-        'stock_quantity': sel['quantityValidated']
-      }, text);
-      if (mounted && reportedIncident != null) {
+      await reportToIncident(sel, slot, text);
+      if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Incidencia reportada y item removido')),
@@ -260,23 +292,18 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
       final bool itemAlb = (p['albaranCheck'] ?? false) == true;
       final bool itemPrice = (p['priceCheck'] ?? false) == true;
       final formData = FormData.fromMap({
-        'id': widget.idForm,
-        'date': DateTime.now().toIso8601String(),
-        'check_albaran': itemAlb ? 1 : 0,
-        'check_price': itemPrice ? 1 : 0,
-        'images_report': jsonEncode([..._uploadedPhotoPaths, ...uploadedPaths]),
-        'products': jsonEncode([p]),
-        'id_albaran': widget.idAlbaran,
-        'warehouse_current_id': _selectedWarehouse,
+        "action": "validated",
+        "slot_id": p['slot_id'],
       });
       print(formData.fields);
       final Response res = await GetHttpClientCustom().postDio(
         context: context,
-        urlPath: 'api/v1/sga/receptionsv2/${widget.idForm}',
+        urlPath:
+            'api/v1/sga/albaran/receptions/lines/${p['productoId']}/review',
         jsonData: formData,
       );
 
-      if (mounted && res.statusCode == 200) {
+      if (mounted) {
         if (itemAlb && itemPrice) {
           setState(() {
             _selectedProductos.remove(p);
@@ -346,24 +373,17 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
     }
   }
 
-  reportToIncident(
-    e,
-    textReport,
-  ) async {
+  reportToIncident(e, slotId, textReport) async {
     try {
       final Response res = await GetHttpClientCustom().postDio(
         context: context,
-        urlPath: 'api/v1/sga/incidents/create',
+        urlPath:
+            'api/v1/sga/albaran/receptions/lines/${e['productoId']}/review',
         jsonData: FormData.fromMap({
-          'article_in_warehouse_id': e['id'],
-          'description': textReport.toString() == ''
-              ? 'Incidencia generada automáticamente desde albarán'
-              : textReport,
-          'status_id': 1,
-          'type_id': 2,
-          'printed_qr': 0,
-          'reception_id': widget.idForm,
-          'currentTotal': e['stock_quantity'],
+          "action": "reported",
+          "slot_id": slotId,
+          "observations": textReport ?? "Incidencia reportada sin descripción",
+          "type_id": 2,
         }),
       );
       final data = jsonDecode(res.data)['data'];
@@ -406,29 +426,32 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
     }
   }
 
-  handleSender(sel, dialogSelectedWarehouse, text) async {
+  handleSender(sel, slot, text) async {
     try {
-      // Actualizar los checkboxes en el producto seleccionado
-      await handleSubmitForProduct(sel, returnValue: true);
-      // Guardar en almacén
-      final warehouseSaved = await saveArticleInWarehouse(
-          {'id': sel['article_id'], ...sel}, dialogSelectedWarehouse);
-      // Reporta una no incidencia para guardar qr
-      final reportedNoIncident = await reportNoIncident({
-        'id': warehouseSaved['id'],
-        'stock_quantity': sel['quantityValidated']
-      }, text);
-      if (mounted && reportedNoIncident != null) {
+      await GetHttpClientCustom().postDio(
+        context: context,
+        urlPath:
+            'api/v1/sga/albaran/receptions/lines/${sel['productoId']}/review',
+        jsonData: FormData.fromMap({
+          'action': 'validated',
+          'slot_id': slot,
+        }),
+      );
+      if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Item actualizado')),
+          snackBarFinalSuccessful('Item guardado'),
         );
         setState(() {
           _selectedProductos.remove(sel);
         });
       }
-    } catch (e) {
-      print('Error en el manejo del envío: $e');
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalError(errorMessage(e)),
+        );
+      }
     }
   }
 
@@ -439,21 +462,22 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
     // Map incoming widget.products to our internal product structure
     if (_selectedProductos.isEmpty && widget.products.isNotEmpty) {
       final mapped = widget.products.map<Map<String, dynamic>>((p) {
-        final name = p['name']?.toString() ?? '';
-        final qty = (p['quantity'] is int)
-            ? p['quantity'] as int
-            : int.tryParse('${p['quantity']}') ?? 0;
+        final name = p['short_desc']?.toString() ?? p['name']?.toString() ?? '';
+        final qty =
+            double.tryParse('${p['quantity_validated'] ?? p['quantity'] ?? 0}')
+                    ?.toInt() ??
+                0;
         return {
           'productoId': p['id'],
           'descripcion': name,
           'nameProduct': name,
           'cantidad': qty,
           'quantityValidated': qty,
-          'unidadMedida': 'unidad',
+          'unidadMedida': p['unit_measure']?.toString() ?? 'unidad',
           'precioUnitario': 0.0,
           'albaranCheck': false,
           'priceCheck': false,
-          'article_id': p['id'],
+          'article_id': p['article_id'] ?? p['id'],
         };
       }).toList();
       _selectedProductos.addAll(mapped);
@@ -468,27 +492,31 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
     }
 
     if (widget.idForm != null) {
-      // Load existing data for editing
-      final List<dynamic> prephotos =
-          jsonDecode(widget.details!['images_report'] ?? '[]');
+      final dynamic rawPhotos = widget.details!['images_report'];
+      final List<dynamic> prephotos = rawPhotos is List
+          ? rawPhotos
+          : rawPhotos is String
+              ? jsonDecode(rawPhotos.isEmpty ? '[]' : rawPhotos)
+              : [];
       final List<String> photoPaths =
           prephotos.map((e) => e.toString()).toList();
       setState(() {
-        // _currentStep = 1;
         _packagingDamaged = photoPaths.isEmpty ? false : true;
         _uploadedPhotoPaths = photoPaths;
         albaranCheck = widget.details!['check_albaran'] == 1;
         priceCheck = widget.details!['check_price'] == 1;
-        _selectedWarehouse = widget.details!['warehouse_current_id'];
+        _selectedWarehouse = widget.details!['warehouse_current_id'] ??
+            widget.details!['warehouse_id'];
         for (final p in _selectedProductos) {
           p['albaranCheck'] = albaranCheck;
           p['priceCheck'] = priceCheck;
         }
       });
-      // This is a placeholder; actual implementation would fetch data from API
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _fetchWarehouseOptions();
+      _fetchLocationSlots();
+      _fetchQuarantineSlots();
     });
   }
 
@@ -767,12 +795,12 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
                                           ElevatedButton.icon(
                                             onPressed:
                                                 (_selectedWarehouse != null &&
-                                                        (((p['albaranCheck'] ??
-                                                                    false) ==
-                                                                true) ||
-                                                            ((p['priceCheck'] ??
-                                                                    false) ==
-                                                                true)))
+                                                        ((p['albaranCheck'] ??
+                                                                false) ==
+                                                            true) &&
+                                                        ((p['priceCheck'] ??
+                                                                false) ==
+                                                            true))
                                                     ? () {
                                                         if (((p['albaranCheck'] ??
                                                                     false) ==
@@ -805,20 +833,8 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
                                                                       SelectComponent(
                                                                         label:
                                                                             'Ubicación interna',
-                                                                        items:
-                                                                            _buildItems(
-                                                                          _apiOptions
-                                                                              .where((a) {
-                                                                                return a['id'] == _selectedWarehouse;
-                                                                              })
-                                                                              .map((o) => o['locations_into_warehouse'])
-                                                                              .where((x) => x != null)
-                                                                              .expand((x) => x is List ? x : [x])
-                                                                              .where((y) {
-                                                                                return y['location_types_id'] == 5;
-                                                                              })
-                                                                              .toList(),
-                                                                        ),
+                                                                        items: _buildSlotItems(
+                                                                            _receptionSlots),
                                                                         value:
                                                                             _dialogSelectedWarehouse,
                                                                         onChanged:
@@ -893,7 +909,8 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
                                                 backgroundColor: Colors.white,
                                                 foregroundColor: Colors.red,
                                               ),
-                                              onPressed: () {
+                                              onPressed: () async {
+                                                if (!mounted) return;
                                                 showDialog(
                                                   context: context,
                                                   builder: (context) {
@@ -918,32 +935,8 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
                                                             SelectComponent(
                                                               label:
                                                                   'Ubicación interna',
-                                                              items:
-                                                                  _buildItems(
-                                                                _apiOptions
-                                                                    .where((a) {
-                                                                      return a[
-                                                                              'id'] ==
-                                                                          _selectedWarehouse;
-                                                                    })
-                                                                    .map((o) => o[
-                                                                        'locations_into_warehouse'])
-                                                                    .where((x) =>
-                                                                        x !=
-                                                                        null)
-                                                                    .expand((x) =>
-                                                                        x is List
-                                                                            ? x
-                                                                            : [
-                                                                                x
-                                                                              ])
-                                                                    .where((y) {
-                                                                      return y[
-                                                                              'location_types_id'] ==
-                                                                          2;
-                                                                    })
-                                                                    .toList(),
-                                                              ),
+                                                              items: _buildSlotItems(
+                                                                  _quarantineSlots),
                                                               value:
                                                                   _dialogSelectedWarehouse,
                                                               onChanged: (v) {
