@@ -214,6 +214,38 @@ class GetHttpClientCustom {
     }
   }
 
+  putJsonDio(
+      {required BuildContext context,
+      required urlPath,
+      loader = true,
+      required jsonData}) async {
+    final tokenUser =
+        Provider.of<SharedPreferencesProvider>(context, listen: false)
+            .tokenUser;
+    final tenant =
+        Provider.of<SharedPreferencesProvider>(context, listen: false).tenant;
+
+    dio.options.contentType = 'application/json';
+    dio.options.headers = {
+      'authorization': 'Bearer $tokenUser',
+    };
+
+    if (loader == true) showLoaderComponent(context);
+    try {
+      final Response a = await dio.put(tenant + urlPath, data: jsonData);
+      if (loader == true) closeDialog(context);
+      return a;
+    } on DioException catch (e) {
+      if (loader == true) closeDialog(context);
+      final int statusCode = e.response!.statusCode ?? 500;
+      if (statusCode == 401 || statusCode == 302) {
+        await urlDioDie(context: context, requestOptions: e.requestOptions);
+      } else {
+        throw e;
+      }
+    }
+  }
+
   patchUrlDio(
       {required BuildContext context,
       required urlPath,

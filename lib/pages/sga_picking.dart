@@ -1,1804 +1,1695 @@
-import 'package:dio/dio.dart';
 import 'dart:async';
-import 'dart:convert';
+import 'dart:ui' as ui;
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_application_1/components/qr_scanner_component.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 class SgaPicking extends StatefulWidget {
-  const SgaPicking({
-    super.key,
-  });
+  const SgaPicking({super.key});
 
   @override
-  State<SgaPicking> createState() => _SgaLocationFormState();
+  State<SgaPicking> createState() => _SgaPickingState();
 }
 
-class _SgaLocationFormState extends State<SgaPicking> {
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-
-  // Selector desde API
-  bool _loadingOptions = false;
-  List<dynamic> _apiOptions = [];
-  dynamic _selectedOption;
-
-  // Datos guardados por almacén
-  // ignore: unused_field
-  List<Map<String, dynamic>>? _savedByWarehouse;
-  List<Map<String, dynamic>> _savedList = [];
-  final Map<int, TextEditingController> _rowControllers = {};
-  final Map<int, TextEditingController> _descRowControllers = {};
-  final Map<int, bool> _scannedByIndex = {};
-  String _articleSearchQuery = '';
-  // Búsqueda de artículos
-  final TextEditingController _articleSearchController =
-      TextEditingController();
-  final TextEditingController _dateController = TextEditingController();
-  final TextEditingController _plateController = TextEditingController();
-  Timer? _debounce;
+class _SgaPickingState extends State<SgaPicking> {
   int _currentStep = 0;
-  String _movementType = 'consumo'; // 'traslado', 'traslado_interno', 'consumo'
-  dynamic _step1Warehouse;
-  dynamic _locationInner;
-  final List<Map<String, dynamic>> _pickedItems = [];
+  String _filterType = 'consumption';
 
-  // Variables para consumo interno (FASE 1)
-  bool _loadingPickingOrders = false;
-  List<dynamic> _pickingOrders = [];
-  dynamic _selectedPickingOrder;
-  Map<String, dynamic>? _pickingOrderDetails;
-  int? _movementTypeIdSalida;
-  Map<String, dynamic>? _outputOrderInfo;
+  List<dynamic> _warehouses = [];
+  bool _loadingWarehouses = false;
+  dynamic _selectedWarehouse;
+
+  List<dynamic> _orders = [];
+  bool _loadingOrders = false;
+
+  Map<String, dynamic>? _orderDetail;
+  bool _loadingDetail = false;
+  bool _loadingComplete = false;
+
+  final Map<int, TextEditingController> _lineControllers = {};
+  final Map<int, bool> _lineConfirmed = {};
+  final Map<int, Map<String, dynamic>> _lineDestSlots = {};
+
+  String? _qrData;
+  bool _qrConfirmed = false;
+
+  List<dynamic> get _filteredOrders =>
+      _orders.where((o) => o['type'] == _filterType).toList();
+
+  bool get _allLinesConfirmed {
+    if (_orderDetail == null) return false;
+    final lines = (_orderDetail!['lines'] as List?) ?? [];
+    final active = lines.where((l) => l['status'] != 'cancelled').toList();
+    if (active.isEmpty) return false;
+    return active.every((l) => _lineConfirmed[l['id'] as int] == true);
+  }
+
+  bool get _canComplete {
+    if (!_allLinesConfirmed) return false;
+    if (_filterType == 'transfer') return _qrConfirmed;
+    return true;
+  }
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // setState(() {
-      //   _qtyController.text = widget.amountArticles.toString();
-      // });
-      _fetchOptions();
-    });
-  }
-
-  // Helper para mostrar SnackBars de forma segura
-  void _showSnackBarSafe(String message, {bool isError = true}) {
-    if (!mounted) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      try {
-        if (isError) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(snackBarFinalError(message));
-        } else {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(snackBarFinalSuccessful(message));
-        }
-      } catch (e) {
-        // Ignorar errores de SnackBar si el widget ya no está montado
-      }
-    });
-  }
-
-  Future<void> _fetchOptions() async {
-    setState(() => _loadingOptions = true);
-    try {
-      final res = await GetHttpClientCustom().getDio(
-        context: context,
-        urlPath: 'api/v1/sga/warehouses/list', // ajustar si aplica
-      );
-      final data = (res is Map && res['data'] is List)
-          ? res['data']
-          : (res is List ? res : []);
-      setState(() {
-        _apiOptions = data;
-      });
-    } catch (e) {
-      if (mounted) {
-        _showSnackBarSafe('No se pudieron cargar las opciones');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _loadingOptions = false);
-      }
-    }
-  }
-
-  // FASE 3.1: Función para cargar órdenes de picking (SIMPLIFICADA)
-  Future<void> _fetchPickingOrders(int warehouseId) async {
-    if (!mounted) return;
-
-    try {
-      // Método simplificado: obtener todas las órdenes de picking de tipo output
-      // y filtrar por estado. La verificación del tipo de orden de salida se hará
-      // cuando el usuario seleccione una orden específica
-      // Intentar primero sin paginate, si falla usar paginate=0
-      dynamic res;
-      try {
-        res = await GetHttpClientCustom().getDio(
-          context: context,
-          urlPath: 'api/v1/sga/picking/orders/list/noFinished',
-          loader:
-              true, // Mostrar loader para que el usuario sepa que está cargando
-        );
-      } catch (e) {
-        res = await GetHttpClientCustom().getDio(
-          context: context,
-          urlPath: 'api/v1/sga/picking/orders/list/noFinished?paginate=0',
-          loader: true,
-        );
-      }
-
-      if (!mounted) {
-        return;
-      }
-
-      // Verificar si la respuesta es un error HTML
-      if (res is String && res.contains('<!doctype html>')) {
-        if (mounted) {
-          setState(() => _loadingPickingOrders = false);
-          _showSnackBarSafe(
-              'Error del servidor al cargar órdenes de picking. Por favor, intente más tarde.');
-        }
-        return;
-      }
-
-      final List<dynamic> data = res['data'];
-
-      // Filtrar órdenes: origin_type="output" y que tengan "Consumo interno" en observations
-      // El estado se verificará cuando se seleccione la orden (consultando la orden de salida asociada)
-      final filtered = data
-          .where((order) {
-            final originType = order['origin_type']?.toString().toLowerCase();
-            final matches = originType == 'output';
-            return matches;
-          })
-          .toList()
-          .where((order) {
-            // Validar que son del mismo warehouse
-            final List<dynamic>? details = order['details'];
-            // Que algun detalle teng warehouse_id igual al seleccionado
-            return details
-                    ?.any((detail) => detail['warehouse_id'] == warehouseId) ??
-                false;
-          })
-          .toList();
-      print('Órdenes de picking filtradas para consumo interno: $filtered');
-      if (mounted) {
-        setState(() {
-          _pickingOrders = filtered.cast<Map<String, dynamic>>();
-          _loadingPickingOrders = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loadingPickingOrders = false);
-        _showSnackBarSafe(
-            'No se pudieron cargar las órdenes de picking: ${e.toString()}');
-      }
-    }
-  }
-
-  // FASE 3.2: Obtener tipo de movimiento de salida
-  Future<void> _fetchMovementTypeSalida() async {
-    if (!mounted) return;
-
-    try {
-      final res = await GetHttpClientCustom().getDio(
-        context: context,
-        urlPath: 'api/v1/sga/movements/types/list?paginate=false',
-        loader: false,
-      );
-
-      final List<dynamic> data =
-          (res is Map && res['data'] is Map && res['data']['data'] is List)
-              ? res['data']['data']
-              : (res is Map && res['data'] is List)
-                  ? res['data']
-                  : (res is List ? res : []);
-
-      // Buscar tipo de movimiento de salida (is_outcoming = 1)
-      try {
-        final salidaType = data.firstWhere(
-          (type) => type['is_outcoming'] == 1 || type['is_outcoming'] == true,
-        ) as Map<String, dynamic>?;
-
-        if (salidaType != null && mounted) {
-          setState(() {
-            _movementTypeIdSalida = salidaType['id'];
-          });
-        }
-      } catch (e) {
-        print('No se encontró tipo de movimiento de salida: ${e.toString()}');
-        // No se encontró tipo de movimiento de salida
-      }
-    } catch (e) {}
-  }
-
-  // FASE 4.1: Cargar detalles de orden de picking
-  Future<void> _loadPickingOrderDetails(int orderId) async {
-    if (!mounted) return;
-
-    try {
-      final res = await GetHttpClientCustom().getDio(
-        context: context,
-        urlPath: 'api/v1/sga/picking/orders/$orderId',
-        loader: true,
-      );
-
-      final orderData = res is Map && res['data'] is Map ? res['data'] : res;
-      if (mounted) {
-        setState(() {
-          _outputOrderInfo =
-              orderData is Map ? Map<String, dynamic>.from(orderData) : null;
-        });
-      }
-      // Obtener información de la orden de salida asociada
-      // final entities = orderData['entities'] as List?;
-      // if (entities != null && entities.isNotEmpty) {
-      //   final outputEntity = entities.firstWhere(
-      //     (e) => e['type'] == 'output',
-      //     orElse: () => null,
-      //   );
-
-      //   if (outputEntity != null && outputEntity['id'] != null) {
-      //     try {
-      //       final outputRes = await GetHttpClientCustom().getDio(
-      //         context: context,
-      //         urlPath: 'api/v1/sga/output/orders/${outputEntity['id']}',
-      //         loader: false,
-      //       );
-
-      //       final outputData = outputRes is Map && outputRes['data'] is Map
-      //           ? outputRes['data']
-      //           : outputRes;
-
-      //       if (mounted) {
-      //         setState(() {
-      //           _outputOrderInfo = outputData is Map
-      //               ? Map<String, dynamic>.from(outputData)
-      //               : null;
-      //         });
-      //       }
-      //     } catch (e) {
-      //       // Si falla, continuar sin la info de la orden de salida
-      //     }
-      //   }
-      // }
-
-      if (mounted) {
-        setState(() {
-          _pickingOrderDetails =
-              orderData is Map ? Map<String, dynamic>.from(orderData) : null;
-        });
-
-        // Cargar artículos de la orden
-        final details = orderData['details'] as List? ?? [];
-        await _loadArticlesFromPickingOrder(details);
-      }
-    } catch (e) {
-      if (mounted) {
-        _showSnackBarSafe('No se pudieron cargar los detalles de la orden');
-      }
-    }
-  }
-
-  // FASE 4.2: Cargar artículos desde orden de picking
-  Future<void> _loadArticlesFromPickingOrder(List<dynamic> details) async {
-    if (_step1Warehouse == null || !mounted) {
-      return;
-    }
-
-    if (details.isEmpty) {
-      if (mounted) {
-        setState(() {
-          _savedList = [];
-          _pickedItems.clear();
-        });
-      }
-      return;
-    }
-
-    try {
-      final List<Map<String, dynamic>> articlesList = [];
-
-      for (int i = 0; i < details.length; i++) {
-        final detail = details[i];
-        if (!mounted) {
-          break;
-        }
-
-        final articleId = detail['article_id'];
-        final originId = detail['origin_id'];
-        final requestedQty = detail['requested_quantity'] ?? 0;
-        final pickedQty = detail['picked_quantity'] ?? 0;
-        final remainingQty = requestedQty - pickedQty;
-
-        // Omitir si ya está completo
-        if (remainingQty <= 0) {
-          continue;
-        }
-
-        // Buscar el artículo en el stock del almacén
-        final article = detail['article'];
-        try {
-          if (article == null) {
-            // Intentar agregar el artículo de todas formas con información mínima
-            articlesList.add({
-              'article_id': articleId,
-              'requested_quantity': requestedQty,
-              'picked_quantity': pickedQty,
-              'remaining_quantity': remainingQty,
-              'origin_id': originId,
-              'picking_detail_id': detail['id'],
-              'stock_quantity': 0,
-              'stock_quantity_from_q': 0,
-              'location_inner_id': originId,
-              'warehouse_id': _step1Warehouse,
-              'article': {
-                'id': articleId,
-                'code': '',
-                'short_desc': 'Artículo $articleId'
-              },
-            });
-            continue;
-          }
-
-          final articleCode =
-              article['code'] ?? article['id']?.toString() ?? '';
-
-          // Intentar consultar stock incluso si articleCode está vacío
-          if (articleCode.isEmpty) {
-            articlesList.add({
-              'article_id': articleId,
-              'article': article,
-              'requested_quantity': requestedQty,
-              'picked_quantity': pickedQty,
-              'remaining_quantity': remainingQty,
-              'origin_id': originId,
-              'picking_detail_id': detail['id'],
-              'stock_quantity': 0,
-              'stock_quantity_from_q': 0,
-              'location_inner_id': originId,
-              'warehouse_id': _step1Warehouse,
-            });
-            continue;
-          }
-
-          final stockRes = await GetHttpClientCustom().getDio(
-            context: context,
-            urlPath:
-                'api/v1/sga/warehouses/stocks/article/stock/$articleCode/warehouse/$_step1Warehouse',
-            loader: false,
-          );
-
-          if (!mounted) {
-            break;
-          }
-
-          final List<dynamic> stockData = stockRes['data'] ?? [];
-          articlesList.addAll(stockData
-              .where((s) => s['id_incident'] != null)
-              .map<Map<String, dynamic>>((s) {
-            return {
-              'article_id': articleId,
-              'article': article,
-              'requested_quantity': requestedQty,
-              'picked_quantity': pickedQty,
-              'remaining_quantity': remainingQty,
-              'origin_id': originId,
-              'picking_detail_id': detail['id'],
-              'stock_quantity': s['total_items'] ?? 0,
-              'stock_quantity_from_q': s['total_items'] ?? 0,
-              'location_inner_id': s['shelf']['location_inner']['id'],
-              'shelf_id': s['shelf']['id'],
-              'location_name':
-                  '${s['shelf']['location_inner']['name']} Repisa: ${s['shelf']['name']}',
-              'id_incident': s['id_incident'],
-              'warehouse_id': _step1Warehouse,
-            };
-          }).toList());
-        } catch (e) {
-          snackBarFinalErrorFull(
-              context: context,
-              e: 'Articulo ${article['short_desc'] ?? articleId}: no disponible en el stock del almacén');
-          // Si falla la consulta de stock, agregar el artículo con stock 0 para que el usuario lo vea y pueda reportar el error
-        }
-      }
-
-      // DEBUG
-      print('=== articlesList (${articlesList.length} items) ===');
-      for (final item in articlesList) {
-        print(
-            '  article_id=${item['article_id']} picking_detail_id=${item['picking_detail_id']} stock=${item['stock_quantity']} loc=${item['location_name']}');
-      }
-
-      // Deduplicar: mismo artículo en múltiples ubicaciones → una sola fila sumando stock
-      final Map<String, Map<String, dynamic>> deduped = {};
-      for (final item in articlesList) {
-        final key = '${item['article_id']}_${item['picking_detail_id']}';
-        if (deduped.containsKey(key)) {
-          deduped[key]!['stock_quantity'] =
-              (deduped[key]!['stock_quantity'] ?? 0) +
-                  (item['stock_quantity'] ?? 0);
-          deduped[key]!['stock_quantity_from_q'] =
-              (deduped[key]!['stock_quantity_from_q'] ?? 0) +
-                  (item['stock_quantity_from_q'] ?? 0);
-        } else {
-          deduped[key] = Map<String, dynamic>.from(item);
-        }
-      }
-      final deduplicatedList = deduped.values.toList();
-
-      if (mounted) {
-        setState(() {
-          _pickedItems.clear();
-          _savedByWarehouse = deduplicatedList;
-          _savedList = deduplicatedList;
-          _scannedByIndex.clear();
-          _rowControllers.clear();
-          _descRowControllers.clear();
-
-          for (int i = 0; i < _savedList.length; i++) {
-            final remaining = _savedList[i]['remaining_quantity'] ?? 0;
-            final available = _savedList[i]['stock_quantity'] ?? 0;
-            final initialQty = remaining < available ? remaining : available;
-            _rowControllers[i] =
-                TextEditingController(text: initialQty.toString());
-            _descRowControllers[i] = TextEditingController();
-          }
-        });
-      } else {}
-    } catch (e) {
-      if (mounted) {
-        _showSnackBarSafe(
-            'Error al cargar artículos de la orden: ${e.toString()}');
-      }
-    }
-  }
-
-  List<DropdownMenuItem> _buildItems(List opts) {
-    try {
-      return opts.map((o) {
-        if (o is Map) {
-          final val = o['id'] ?? o['value'] ?? o['code'] ?? o;
-          final label =
-              (o['name'] ?? o['label'] ?? o['description'] ?? o['title'] ?? o)
-                  .toString();
-          return DropdownMenuItem(value: val, child: Text(label));
-        }
-        return DropdownMenuItem(value: o, child: Text(o.toString()));
-      }).toList();
-    } catch (e) {
-      return [];
-    }
-  }
-
-  // FASE 7: Función de submit para consumo interno
-  Future<void> _handleSubmitConsumo() async {
-    if (_selectedPickingOrder == null) {
-      _showSnackBarSafe('No hay orden de picking seleccionada');
-      return;
-    }
-    if (_pickingOrderDetails == null) {
-      _showSnackBarSafe('No hay detalles de orden de picking');
-      return;
-    }
-    if (_pickedItems.isEmpty) {
-      _showSnackBarSafe('Debe recoger al menos un artículo');
-      return;
-    }
-    if (_step1Warehouse == null) {
-      _showSnackBarSafe('No hay almacén seleccionado');
-      return;
-    }
-
-    try {
-      final pickingCode = _pickingOrderDetails!['code'] ?? '';
-      final details = _pickingOrderDetails!['details'] as List? ?? [];
-
-      final updatedDetails = details.map((detail) {
-        final pickedItem = _pickedItems.firstWhere(
-          (item) => item['picking_detail_id'] == detail['id'],
-          orElse: () => {},
-        );
-
-        final existingPickedQty = detail['picked_quantity'] ?? 0;
-        final addedQty =
-            pickedItem.isNotEmpty ? (pickedItem['quantity'] ?? 0) : 0;
-        final requestedQty = detail['requested_quantity'] ?? 0;
-        // Asegurar que no se envíe más de lo solicitado
-        final newPickedQty =
-            (existingPickedQty + addedQty).clamp(0, requestedQty);
-        final lineStatus =
-            newPickedQty >= requestedQty ? 'Completado' : 'Pendiente';
-
-        return {
-          'id': detail['id'],
-          'article_id': detail['article_id'],
-          'warehouse_id': pickedItem.isNotEmpty
-              ? pickedItem['warehouse_id']
-              : detail['warehouse_id'],
-          'location_inner_id': pickedItem.isNotEmpty
-              ? pickedItem['location_inner_id']
-              : detail['location_inner_id'],
-          'shelf_id': pickedItem.isNotEmpty
-              ? pickedItem['shelf_id']
-              : detail['shelf_id'],
-          'id_incident': pickedItem.isNotEmpty
-              ? pickedItem['id_incident']
-              : detail['id_incident'],
-          'requested_quantity': requestedQty,
-          'picked_quantity': newPickedQty,
-          'line_status': lineStatus,
-          'destination_text': 'A consumir',
-          'observations': null,
-        };
-      }).toList();
-
-      final pickingUpdateData = FormData.fromMap({
-        'code': pickingCode,
-        'origin_type': 'Consumo interno',
-        'type': 'Consumo interno',
-        'observations': null,
-        'details': jsonEncode(updatedDetails),
-      });
-
-      await GetHttpClientCustom().postDio(
-        context: context,
-        urlPath: 'api/v1/sga/picking/orders/$_selectedPickingOrder',
-        jsonData: pickingUpdateData,
-        loader: true,
-      );
-
-      if (mounted) {
-        _showSnackBarSafe('Consumo interno registrado exitosamente',
-            isError: false);
-        Navigator.of(context).pop();
-      }
-    } catch (e) {
-      if (mounted) {
-        _showSnackBarSafe('Error al procesar consumo interno: ${e.toString()}');
-      }
-    }
-  }
-
-  List<Widget> providersArticles() {
-    final List prelist = _pickingOrderDetails!['transfer2'];
-    final List<Widget> list = prelist.map((detail) {
-      return ListTile(
-        title: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Text(
-            '${detail['article']?['short_desc'] ?? 'Artículo ${detail['article_id']}'}',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-          ),
-        ),
-        subtitle: Text(
-            'Enviar al proveedor: ${detail['provider_selected']['business_name'] ?? 'N/A'} - Dirreción: ${detail['provider_selected']['address'] ?? 'N/A'} - NIF: ${detail['provider_selected']['cif_nif'] ?? 'N/A'}'),
-      );
-    }).toList();
-    return list;
-  }
-
-  handleSubmit() async {
-    // Si es consumo, usar función específica
-    if (_movementType == 'consumo') {
-      await _handleSubmitConsumo();
-      return;
-    }
-
-    // Lógica para enviar el formulario para otros tipos de movimiento
-    // final FormData form =
-    final dictionaryForm = {
-      'traslado': FormData.fromMap({
-        'id_warehouse_to': _step1Warehouse,
-        'id_warehouse_from': _selectedOption,
-        'vehicle_plate': _plateController.text.trim(),
-        'datetime': _dateController.text.trim(),
-        'articles': _pickedItems
-            .map((e) => {
-                  'id': (e as Map)['article_id'],
-                  'quantity': (e as Map)['quantity'] ?? 0,
-                  'location_inner_id': (e as Map)['location_inner_id'],
-                })
-            .toList(),
-        'status_id': 1,
-        'group_uuid': DateTime.now().millisecondsSinceEpoch.toString(),
-      }),
-      'traslado_interno': FormData.fromMap({
-        'id_warehouse_from': _step1Warehouse,
-        'id_warehouse_to': _step1Warehouse,
-        'id_location_inner_to': _locationInner,
-        'articles': _pickedItems
-            .map((e) => {
-                  'id': (e as Map)['article_id'],
-                  'quantity': (e as Map)['quantity'] ?? 0,
-                  'location_inner_id': (e as Map)['location_inner_id'],
-                })
-            .toList(),
-        'status_id': 1,
-        'datetime': DateTime.now().toIso8601String(),
-        'group_uuid': DateTime.now().millisecondsSinceEpoch.toString(),
-      })
-    };
-    final dictionaryPath = {
-      'traslado': 'api/v1/sga/articles/transfers/create/moving/articles',
-      'traslado_interno':
-          'api/v1/sga/articles/transfers/create/moving/articles/inner',
-    };
-    final form = dictionaryForm[_movementType];
-    try {
-      await GetHttpClientCustom().postDio(
-        context: context,
-        urlPath: dictionaryPath[_movementType], // ajustar si aplica
-        jsonData: form,
-      );
-      if (mounted) {
-        _showSnackBarSafe('Formulario enviado correctamente', isError: false);
-        Navigator.of(context).pop(); // Volver a la pantalla anterior
-      }
-    } on DioException catch (e) {
-      if (mounted) {
-        _showSnackBarSafe(errorMessage(e));
-      }
-    }
-  }
-
-  handleArticlesFetch() async {
-    // Filter SavedList with _articleSearchQuery
-    setState(() {
-      _savedList = _savedByWarehouse!
-          .where((e) {
-            final article = e['article'];
-            final name = (article is Map)
-                ? (article['short_desc']?.toString() ?? '')
-                : '';
-            return name
-                .toLowerCase()
-                .contains(_articleSearchQuery.trim().toLowerCase());
-          })
-          .map((e) => e)
-          .toList();
-    });
-  }
-
-  void _onArticleSearchChanged(String v) {
-    if (_debounce?.isActive ?? false) _debounce!.cancel();
-    _debounce = Timer(const Duration(milliseconds: 800), () {
-      if (_selectedOption != null) {
-        handleArticlesFetch();
-      }
-    });
-  }
-
-  void _onArticleSearchChangedLocal(String v) {
-    if (_debounce?.isActive ?? false) _debounce!.cancel();
-    _debounce = Timer(const Duration(milliseconds: 800), () {
-      setState(() {
-        _savedList = _savedByWarehouse!
-            .where((e) {
-              final article = e['article'];
-              final name = (article is Map)
-                  ? (article['short_desc']?.toString() ?? '')
-                  : '';
-              return name.toLowerCase().contains(v.trim().toLowerCase());
-            })
-            .map((e) => e)
-            .toList();
-      });
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fetchWarehouses());
   }
 
   @override
   void dispose() {
-    _articleSearchController.dispose();
-    _dateController.dispose();
-    _plateController.dispose();
-    for (final c in _rowControllers.values) {
-      c.dispose();
-    }
-    for (final c in _descRowControllers.values) {
-      c.dispose();
-    }
-    _debounce?.cancel();
+    for (final c in _lineControllers.values) c.dispose();
     super.dispose();
   }
 
-  handleGetArticlesByWarehouseAndLocation() async {
+  void _reset() {
+    for (final c in _lineControllers.values) c.dispose();
+    _lineControllers.clear();
+    _lineConfirmed.clear();
+    _lineDestSlots.clear();
+    setState(() {
+      _currentStep = 0;
+      _orderDetail = null;
+      _orders = [];
+      _qrData = null;
+      _qrConfirmed = false;
+    });
+  }
+
+  // ── API ──────────────────────────────────────────────────────────────────
+
+  Future<void> _fetchWarehouses() async {
+    setState(() => _loadingWarehouses = true);
     try {
-      final endpoint = 'api/v1/sga/warehouses/stocks/articles/$_step1Warehouse';
       final res = await GetHttpClientCustom().getDio(
         context: context,
-        urlPath: endpoint,
-        loader: true,
+        urlPath: 'api/v1/sga/warehouses/list',
+        loader: false,
       );
-      final List<dynamic> data = res['data'];
+      final data = (res is Map && res['data'] is List)
+          ? res['data']
+          : (res is List ? res : []);
+      if (mounted) setState(() => _warehouses = data);
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingWarehouses = false);
+    }
+  }
+
+  Future<void> _fetchOrders() async {
+    if (_selectedWarehouse == null) return;
+    setState(() => _loadingOrders = true);
+    try {
+      final wId = _selectedWarehouse;
+      final results = await Future.wait<dynamic>([
+        GetHttpClientCustom().getDio(
+          context: context,
+          urlPath:
+              'api/v1/sga/internal/orders/list?status=pending&warehouse_id=$wId',
+          loader: false,
+        ),
+        GetHttpClientCustom().getDio(
+          context: context,
+          urlPath:
+              'api/v1/sga/internal/orders/list?status=in_picking&warehouse_id=$wId',
+          loader: false,
+        ),
+      ]);
+      final List pending = (results[0] is Map && results[0]['data'] is List)
+          ? results[0]['data']
+          : [];
+      final List inPicking = (results[1] is Map && results[1]['data'] is List)
+          ? results[1]['data']
+          : [];
+      if (mounted) setState(() => _orders = [...pending, ...inPicking]);
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingOrders = false);
+    }
+  }
+
+  Future<void> _openOrder(Map<String, dynamic> order) async {
+    setState(() => _loadingDetail = true);
+    try {
+      final orderId = order['id'];
+
+      if (order['status'] == 'pending') {
+        await GetHttpClientCustom().postDio(
+          context: context,
+          urlPath: 'api/v1/sga/internal/orders/$orderId/start-picking',
+          jsonData: FormData.fromMap({}),
+          loader: false,
+        );
+      }
+
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: 'api/v1/sga/internal/orders/$orderId',
+        loader: false,
+      );
+      final detail = (res is Map && res['data'] is Map)
+          ? Map<String, dynamic>.from(res['data'])
+          : null;
+      if (detail == null || !mounted) return;
+
+      for (final c in _lineControllers.values) c.dispose();
+      _lineControllers.clear();
+      _lineConfirmed.clear();
+      _lineDestSlots.clear();
+
+      final lines = (detail['lines'] as List?) ?? [];
+      for (final line in lines) {
+        if (line['status'] == 'cancelled') continue;
+        final lineId = line['id'] as int;
+        final requested =
+            (line['requested_quantity'] as num?)?.toDouble() ?? 0;
+        final available =
+            (line['available_stock'] as num?)?.toDouble() ?? 0;
+        final initial = requested <= available ? requested : available;
+        _lineControllers[lineId] =
+            TextEditingController(text: initial.toInt().toString());
+        _lineConfirmed[lineId] = line['status'] == 'picked';
+      }
+
+      setState(() {
+        _orderDetail = detail;
+        _qrData = null;
+        _qrConfirmed = false;
+        _currentStep = 1;
+      });
+    } on DioException catch (e) {
       if (mounted) {
-        final list = List<Map<String, dynamic>>.from(data)
-            .where((e) => e['location_inner_id'] != _locationInner)
-            .map((e) {
-          return {
-            ...e,
-            'stock_quantity_from_q': e['stock_quantity'] ?? 0,
-          };
-        }).toList();
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
+      }
+    } finally {
+      if (mounted) setState(() => _loadingDetail = false);
+    }
+  }
+
+  Future<void> _confirmLine(int orderId, int lineId, double qty) async {
+    try {
+      final body = <String, dynamic>{'picked_quantity': qty};
+      if (_filterType == 'transfer' &&
+          _lineDestSlots[lineId] != null) {
+        body['destination_slot_id'] = _lineDestSlots[lineId]!['id'];
+      }
+      await GetHttpClientCustom().putJsonDio(
+        context: context,
+        urlPath: 'api/v1/sga/internal/orders/$orderId/lines/$lineId',
+        jsonData: body,
+        loader: false,
+      );
+      if (mounted) {
         setState(() {
-          _pickedItems.clear();
-          _savedByWarehouse = list;
-          _savedList = list;
-          _scannedByIndex.clear();
-          _rowControllers.clear();
-          _descRowControllers.clear();
-          for (int i = 0; i < _savedList.length; i++) {
-            final s = int.tryParse('${_savedList[i]['stock_quantity']}') ?? 0;
-            _rowControllers[i] = TextEditingController(text: s.toString());
-            _descRowControllers[i] = TextEditingController();
+          _lineConfirmed[lineId] = true;
+          if (_filterType == 'transfer' && _allLinesConfirmed &&
+              _qrData == null) {
+            _qrData = DateTime.now().toIso8601String();
+            _qrConfirmed = false;
           }
         });
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalSuccessful('Artículo recogido'));
       }
     } on DioException catch (e) {
-      if (mounted && e.response!.statusCode == 404) {
-        _showSnackBarSafe('No se encontraron artículos');
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return ScaffoldGetAssetsComponent(
-      keyForm: _formKey,
-      widgetList: [
-        Stepper(
-          physics: NeverScrollableScrollPhysics(),
-          key: ValueKey(
-              'stepper_$_movementType'), // Forzar reconstrucción completa cuando cambia el tipo
-          currentStep: _currentStep,
-          onStepContinue: () async {
-            if (_currentStep == 0) {
-              if (_movementType == 'traslado') {
-                if (_dateController.text.trim().isEmpty) {
-                  _showSnackBarSafe('Seleccione fecha estimada de envío');
-                  return;
-                }
-                if (_step1Warehouse == null) {
-                  _showSnackBarSafe('Seleccione almacén de traslado');
-                  return;
-                }
-                setState(() => _currentStep = 1);
-              } else if (_movementType == 'traslado_interno') {
-                await handleGetArticlesByWarehouseAndLocation();
-                setState(() => _currentStep = 1);
-              } else if (_movementType == 'consumo') {
-                if (_step1Warehouse == null) {
-                  _showSnackBarSafe('Seleccione almacén');
-                  return;
-                }
-                // Cargar órdenes de picking y tipo de movimiento antes de avanzar
-                setState(() => _loadingPickingOrders = true);
-                try {
-                  await _fetchMovementTypeSalida();
-                  await _fetchPickingOrders(_step1Warehouse);
-                } catch (e) {
-                  if (mounted) {
-                    _showSnackBarSafe('Error al cargar datos: ${e.toString()}');
-                    setState(() => _loadingPickingOrders = false);
-                    return;
-                  }
-                }
-                if (mounted) {
-                  setState(() => _currentStep = 1);
-                }
-              }
-            } else if (_currentStep == 1) {
-              if (_movementType == 'consumo') {
-                // Validar selección de orden de picking
-                if (_selectedPickingOrder == null) {
-                  _showSnackBarSafe('Seleccione una orden de picking');
-                  return;
-                }
-                // Cargar detalles de la orden seleccionada
-                await _loadPickingOrderDetails(_selectedPickingOrder);
-                setState(() => _currentStep = 2);
-              } else {
-                // Flujo normal para traslado
-                if (_pickedItems.isEmpty) {
-                  _showSnackBarSafe('Debe recoger al menos un artículo');
-                  return;
-                }
-                setState(() => _currentStep = 2);
-              }
-            } else if (_currentStep == 2) {
-              if (_movementType == 'consumo') {
-                if (_pickedItems.isEmpty) {
-                  _showSnackBarSafe('Debe recoger al menos un artículo');
-                  return;
-                }
-                setState(() => _currentStep = 3);
-              } else {
-                handleSubmit();
-              }
-            } else if (_currentStep == 3) {
-              // Último paso para consumo interno
-              handleSubmit();
-            }
-          },
-          onStepCancel: () {
-            if (_currentStep == 0) {
-              Navigator.of(context).maybePop();
-            } else {
-              setState(() => _currentStep -= 1);
-            }
-          },
-          steps: [
-            Step(
-              title: const Text('Tipo movimiento'),
-              isActive: _currentStep >= 0,
-              state: _currentStep > 0 ? StepState.complete : StepState.indexed,
-              content: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+  Future<void> _completeOrder() async {
+    if (_orderDetail == null) return;
+    setState(() => _loadingComplete = true);
+    try {
+      final orderId = _orderDetail!['id'];
+      await GetHttpClientCustom().postDio(
+        context: context,
+        urlPath: 'api/v1/sga/internal/orders/$orderId/complete',
+        jsonData: FormData.fromMap({}),
+        loader: false,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalSuccessful('Orden completada'));
+        Navigator.of(context).pop();
+      }
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
+      }
+    } finally {
+      if (mounted) setState(() => _loadingComplete = false);
+    }
+  }
+
+  Future<void> _pickDestinationSlot(int lineId) async {
+    final slot = await showModalBottomSheet<Map>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (ctx) =>
+          _PickingSlotPickerSheet(warehouseId: _selectedWarehouse),
+    );
+    if (slot == null || !mounted) return;
+    setState(() => _lineDestSlots[lineId] = Map<String, dynamic>.from(slot));
+  }
+
+  Future<void> _printQr() async {
+    if (_qrData == null || _orderDetail == null) return;
+    final code = _orderDetail!['code']?.toString() ?? '';
+    final warehouseFrom = _orderDetail!['warehouse_from'] as Map?;
+    final warehouseTo = _orderDetail!['warehouse_to'] as Map?;
+    final lines = (_orderDetail!['lines'] as List?) ?? [];
+    final active = lines.where((l) => l['status'] != 'cancelled').toList();
+
+    final qrPainter = QrPainter(
+      data: _qrData!,
+      version: QrVersions.auto,
+      errorCorrectionLevel: QrErrorCorrectLevel.M,
+      color: const ui.Color(0xFF000000),
+      emptyColor: const ui.Color(0xFFFFFFFF),
+    );
+    final imageData = await qrPainter.toImageData(512);
+    if (imageData == null) return;
+    final bytes = imageData.buffer.asUint8List();
+
+    final now = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final dateStr =
+        '${two(now.day)}/${two(now.month)}/${now.year}  ${two(now.hour)}:${two(now.minute)}';
+
+    final labelStyle = pw.TextStyle(
+        fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700);
+    final valueStyle =
+        pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold);
+
+    await Printing.layoutPdf(
+      onLayout: (_) async {
+        final pdf = pw.Document();
+        final img = pw.MemoryImage(bytes);
+        pdf.addPage(pw.Page(
+          pageFormat: PdfPageFormat.a5,
+          margin:
+              const pw.EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          build: (ctx) => pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: [
+              pw.Container(
+                padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 12, vertical: 10),
+                decoration: pw.BoxDecoration(
+                  color: PdfColors.grey900,
+                  borderRadius: pw.BorderRadius.circular(4),
+                ),
+                child: pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Seleccione tipo de movimiento'),
-                    // RadioListTile<String>(
-                    //     title: const Text('Traslado a otro almacén'),
-                    //     value: 'traslado',
-                    //     groupValue: _movementType,
-                    //     onChanged: null
-                    //     // (v) {
-                    //     //   if (v == null) return;
-                    //     //   setState(() => _movementType = v);
-                    //     // },
-                    //     ),
-                    // RadioListTile<String>(
-                    //   title: const Text('Traslado dentro del mismo almacén'),
-                    //   value: 'traslado_interno',
-                    //   groupValue: _movementType,
-                    //   onChanged: (v) {
-                    //     if (v == null) return;
-                    //     setState(() => _movementType = v);
-                    //   },
-                    // ),
-                    RadioListTile<String>(
-                      title: const Text('Consumo'),
-                      value: 'consumo',
-                      groupValue: _movementType,
-                      onChanged: (v) {
-                        if (v == null || v != 'consumo') {
-                          return;
-                        }
-                        // Usar Future.microtask para evitar bloqueos durante el build
-                        Future.microtask(() {
-                          if (!mounted) {
-                            return;
-                          }
-                          try {
-                            setState(() {
-                              _currentStep = 0;
-                              _movementType = v;
-                              // Resetear variables de consumo interno
-                              _selectedPickingOrder = null;
-                              _pickingOrderDetails = null;
-                              _pickedItems.clear();
-                              _savedList = [];
-                              _scannedByIndex.clear();
-                              _outputOrderInfo = null;
-                              _step1Warehouse = null;
-                              _pickingOrders = [];
-                              _loadingPickingOrders = false;
-                            });
-                          } catch (_) {}
-                        });
-                      },
-                    ),
-                    if (_movementType == 'traslado_interno') ...[
-                      // const SizedBox(height: 12),
-                      // _loadingOptions
-                      //     ? const LinearProgressIndicator()
-                      //     : SelectComponent(
-                      //         label: 'Almacén origen *',
-                      //         items: _buildItems(_apiOptions),
-                      //         value: _step1Warehouse,
-                      //         onChanged: (v) {
-                      //           setState(() {
-                      //             _locationInner = null;
-                      //             _step1Warehouse = v;
-                      //             _pickedItems.clear();
-                      //             _selectedOption = null;
-                      //             _savedList = [];
-                      //             // if (_selectedOption == _step1Warehouse) {
-                      //             //   _selectedOption = null;
-                      //             //   _savedList = [];
-                      //             //   _pickedItems.clear();
-                      //             // }
-                      //           });
-                      //         },
-                      //       ),
-                      // const SizedBox(height: 12),
-                      // _loadingOptions && _step1Warehouse == null
-                      //     ? SizedBox.shrink()
-                      //     : SelectComponent(
-                      //         label: 'Ubicación destino interna',
-                      //         items: _buildItemsInner(_apiOptions),
-                      //         value: _locationInner,
-                      //         onChanged: (v) {
-                      //           setState(() {
-                      //             _locationInner = v;
-                      //             if (_selectedOption == _locationInner) {
-                      //               _selectedOption = null;
-                      //               _savedList = [];
-                      //               _pickedItems.clear();
-                      //             }
-                      //           });
-                      //         },
-                      //       ),
-                      const SizedBox(height: 12),
-                      const Text(
-                          'Escanear los artículos a trasladar dentro del almacén:'),
-                      const SizedBox(height: 12),
-                      QrScannerComponent(
-                        onIncidentsScanned: (incidents) {
-                          print('incidents: $incidents');
-                        },
-                      )
-                    ],
-                    if (_movementType == 'traslado') ...[
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _dateController,
-                        readOnly: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Fecha estimada de envío *',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        onTap: () async {
-                          final now = DateTime.now();
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: now,
-                            firstDate: now,
-                            lastDate: DateTime(now.year + 2),
-                          );
-                          if (picked != null) {
-                            _dateController.text =
-                                picked.toIso8601String().split('T').first;
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _plateController,
-                        decoration: const InputDecoration(
-                          labelText: 'Matrícula del vehículo',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      _loadingOptions
-                          ? const LinearProgressIndicator()
-                          : SelectComponent(
-                              label: 'Almacén que recibe el traslado *',
-                              items: _buildItems(_apiOptions),
-                              value: _step1Warehouse,
-                              onChanged: (v) {
-                                setState(() {
-                                  _step1Warehouse = v;
-                                  if (_selectedOption == _step1Warehouse) {
-                                    _selectedOption = null;
-                                    _savedList = [];
-                                    _pickedItems.clear();
-                                  }
-                                });
-                              },
-                            ),
-                    ],
-                    // FASE 2: Selector de almacén para consumo interno
-                    Builder(
-                      builder: (context) {
-                        return const SizedBox.shrink();
-                      },
-                    ),
-                    if (_movementType == 'consumo') ...[
-                      Builder(
-                        builder: (context) {
-                          try {
-                            if (_loadingOptions) {
-                              return const SizedBox(
-                                  height: 12, child: LinearProgressIndicator());
-                            }
-                            if (_apiOptions.isEmpty) {
-                              return const SizedBox(
-                                  height: 12,
-                                  child: Text('Cargando almacenes...'));
-                            }
-                            final items = _buildItems(_apiOptions);
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 12.0),
-                              child: SelectComponent(
-                                label: 'Almacén *',
-                                items: items,
-                                value: _step1Warehouse,
-                                onChanged: (v) {
-                                  try {
-                                    setState(() {
-                                      _step1Warehouse = v;
-                                      // Limpiar datos relacionados
-                                      _selectedPickingOrder = null;
-                                      _pickingOrderDetails = null;
-                                      _pickedItems.clear();
-                                      _savedList = [];
-                                      _scannedByIndex.clear();
-                                      _outputOrderInfo = null;
-                                      _pickingOrders = [];
-                                      _loadingPickingOrders = false;
-                                    });
-                                  } catch (_) {}
-                                  // NO cargar automáticamente - se cargará cuando avance al siguiente paso
-                                },
-                              ),
-                            );
-                          } catch (e) {
-                            return Text('Error: $e');
-                          }
-                        },
-                      ),
-                    ],
+                    pw.Text('TRASLADO',
+                        style: pw.TextStyle(
+                            fontSize: 14,
+                            fontWeight: pw.FontWeight.bold,
+                            color: PdfColors.white,
+                            letterSpacing: 1.5)),
+                    pw.Text('PICKING SGA',
+                        style: pw.TextStyle(
+                            fontSize: 7,
+                            color: PdfColors.grey300,
+                            letterSpacing: 0.8)),
                   ],
                 ),
               ),
-            ),
-            // FASE 3.3: Step para seleccionar orden de picking (solo consumo)
-            if (_movementType == 'consumo')
-              Step(
-                title: const Text('Seleccionar orden de picking'),
-                isActive: _currentStep >= 1,
-                state:
-                    _currentStep > 1 ? StepState.complete : StepState.indexed,
-                content: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (_outputOrderInfo != null) ...[
-                        Card(
-                          color: Colors.blue.shade50,
-                          child: Padding(
-                            padding: const EdgeInsets.all(12.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Orden de salida: ${_outputOrderInfo!['code'] ?? 'N/A'}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                                if (_outputOrderInfo!['destination'] != null)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 4.0),
-                                    child: Text(
-                                        'Destino: ${_outputOrderInfo!['destination']}'),
-                                  ),
-                              ],
-                            ),
+              pw.SizedBox(height: 14),
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Container(
+                    padding: const pw.EdgeInsets.all(8),
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border.all(
+                          color: PdfColors.grey300, width: 0.8),
+                      borderRadius: pw.BorderRadius.circular(4),
+                    ),
+                    child: pw.Column(
+                      children: [
+                        pw.Image(img, width: 120, height: 120),
+                        pw.SizedBox(height: 4),
+                        pw.Text('Escanear para validar',
+                            style: pw.TextStyle(
+                                fontSize: 6.5,
+                                color: PdfColors.grey600)),
+                      ],
+                    ),
+                  ),
+                  pw.SizedBox(width: 14),
+                  pw.Expanded(
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Container(
+                          width: double.infinity,
+                          padding: const pw.EdgeInsets.all(6),
+                          decoration: pw.BoxDecoration(
+                            color: PdfColors.grey100,
+                            borderRadius: pw.BorderRadius.circular(3),
+                          ),
+                          child: pw.Column(
+                            crossAxisAlignment:
+                                pw.CrossAxisAlignment.start,
+                            children: [
+                              pw.Text('ORDEN', style: labelStyle),
+                              pw.SizedBox(height: 2),
+                              pw.Text(code, style: valueStyle),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        pw.SizedBox(height: 8),
+                        pw.Text('FECHA', style: labelStyle),
+                        pw.SizedBox(height: 2),
+                        pw.Text(dateStr, style: valueStyle),
+                        pw.SizedBox(height: 8),
+                        if (warehouseFrom != null) ...[
+                          pw.Text('ORIGEN', style: labelStyle),
+                          pw.SizedBox(height: 2),
+                          pw.Text(
+                              warehouseFrom['name']?.toString() ?? '',
+                              style: valueStyle),
+                          pw.SizedBox(height: 8),
+                        ],
+                        if (warehouseTo != null) ...[
+                          pw.Text('DESTINO', style: labelStyle),
+                          pw.SizedBox(height: 2),
+                          pw.Text(
+                              warehouseTo['name']?.toString() ?? '',
+                              style: valueStyle),
+                        ],
                       ],
-                      const SizedBox(height: 12),
-                      Builder(
-                        builder: (context) {
-                          if (_loadingPickingOrders) {
-                            return const LinearProgressIndicator();
-                          }
+                    ),
+                  ),
+                ],
+              ),
+              if (active.isNotEmpty) ...[
+                pw.SizedBox(height: 14),
+                pw.Container(
+                  width: double.infinity,
+                  padding: const pw.EdgeInsets.all(10),
+                  decoration: pw.BoxDecoration(
+                    border: pw.Border.all(
+                        color: PdfColors.grey300, width: 0.6),
+                    borderRadius: pw.BorderRadius.circular(3),
+                  ),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text('ARTÍCULOS',
+                          style: pw.TextStyle(
+                              fontSize: 8,
+                              fontWeight: pw.FontWeight.bold,
+                              color: PdfColors.grey700)),
+                      pw.SizedBox(height: 4),
+                      pw.Divider(
+                          color: PdfColors.grey300, thickness: 0.5),
+                      ...active.map((l) {
+                        final art = l['article'] as Map?;
+                        final desc =
+                            art?['short_desc']?.toString() ?? '';
+                        final sku =
+                            art?['sku_code']?.toString() ?? '';
+                        final qty =
+                            l['requested_quantity']?.toString() ?? '';
+                        return pw.Padding(
+                          padding:
+                              const pw.EdgeInsets.symmetric(vertical: 2.5),
+                          child: pw.Row(
+                            children: [
+                              pw.Expanded(
+                                flex: 3,
+                                child: pw.Column(
+                                  crossAxisAlignment:
+                                      pw.CrossAxisAlignment.start,
+                                  children: [
+                                    if (sku.isNotEmpty)
+                                      pw.Text(sku,
+                                          style: pw.TextStyle(
+                                              fontSize: 6.5,
+                                              color: PdfColors.grey600,
+                                              fontWeight:
+                                                  pw.FontWeight.bold)),
+                                    pw.Text(desc,
+                                        style: pw.TextStyle(fontSize: 8)),
+                                  ],
+                                ),
+                              ),
+                              pw.Text(qty,
+                                  style: pw.TextStyle(
+                                      fontSize: 8,
+                                      fontWeight: pw.FontWeight.bold)),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ],
+              pw.Spacer(),
+              pw.Divider(color: PdfColors.grey300, thickness: 0.5),
+              pw.SizedBox(height: 3),
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text('Generado el $dateStr',
+                      style: pw.TextStyle(
+                          fontSize: 6.5, color: PdfColors.grey500)),
+                  pw.Text('GetAssets-e · SGA',
+                      style: pw.TextStyle(
+                          fontSize: 6.5, color: PdfColors.grey500)),
+                ],
+              ),
+            ],
+          ),
+        ));
+        return pdf.save();
+      },
+    );
+  }
 
-                          if (_pickingOrders.isEmpty) {
-                            return const Text(
-                                'No hay órdenes de picking disponibles');
-                          }
+  // ── Build ─────────────────────────────────────────────────────────────────
 
-                          return SelectComponent(
-                            label: 'Orden de picking *',
-                            items: _pickingOrders.map((order) {
-                              final code = order['code'] ?? 'N/A';
-                              final observations = order['observations'] ?? '';
-                              final id = order['id'];
-                              final isExpedition =
-                                  order['transfer2'].isNotEmpty;
-                              return DropdownMenuItem(
-                                value: id,
-                                child: Text(
-                                    '$code ${isExpedition ? ' - (Expedición a proveedores)' : '(Consumo interno)'}'),
-                              );
-                            }).toList(),
-                            value: _selectedPickingOrder,
-                            onChanged: (v) {
-                              if (!mounted || v == null) {
-                                return;
-                              }
-                              setState(() {
-                                _selectedPickingOrder = v;
-                                _pickingOrderDetails = null;
-                                _pickedItems.clear();
-                                _savedList = [];
-                                _scannedByIndex.clear();
-                                _outputOrderInfo = null;
-                              });
-                            },
-                          );
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+
+    return ScaffoldGetAssetsComponent(
+      goBack: true,
+      codeTitle: 'Picking SGA',
+      widgetList: [
+        if (_loadingWarehouses ||
+            _loadingOrders ||
+            _loadingDetail ||
+            _loadingComplete)
+          const LinearProgressIndicator(),
+
+        // ── Type filter ──────────────────────────────────────
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: _TypeCard(
+                  title: 'Consumo interno',
+                  subtitle: 'Retirar del almacén',
+                  icon: Icons.inventory_2_outlined,
+                  selected: _filterType == 'consumption',
+                  primary: primary,
+                  onTap: () {
+                    if (_filterType != 'consumption' &&
+                        _currentStep == 0) {
+                      setState(() => _filterType = 'consumption');
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _TypeCard(
+                  title: 'Traslado',
+                  subtitle: 'Entre almacenes',
+                  icon: Icons.swap_horiz,
+                  selected: _filterType == 'transfer',
+                  primary: primary,
+                  onTap: () {
+                    if (_filterType != 'transfer' && _currentStep == 0) {
+                      setState(() => _filterType = 'transfer');
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // ── Stepper ───────────────────────────────────────────
+        Stepper(
+          currentStep: _currentStep,
+          physics: const NeverScrollableScrollPhysics(),
+          controlsBuilder: (ctx, details) {
+            if (_currentStep == 0) {
+              return Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: OutlinedButton.icon(
+                  onPressed:
+                      (_loadingOrders || _selectedWarehouse == null)
+                          ? null
+                          : _fetchOrders,
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text('Actualizar'),
+                  style: OutlinedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+              );
+            }
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  ElevatedButton(
+                    onPressed: (_canComplete && !_loadingComplete)
+                        ? _completeOrder
+                        : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: _loadingComplete
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Text('Completar orden'),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed:
+                        _loadingComplete || _loadingDetail ? null : _reset,
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: const Text('Volver'),
+                  ),
+                ],
+              ),
+            );
+          },
+          onStepContinue: null,
+          onStepCancel: null,
+          steps: [
+            _buildStep0(primary),
+            _buildStep1(primary),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ── Step 0: Order list ────────────────────────────────────────────────────
+
+  Step _buildStep0(Color primary) {
+    final filtered = _filteredOrders;
+    return Step(
+      title: Text(_filterType == 'consumption'
+          ? 'Órdenes de consumo'
+          : 'Órdenes de traslado'),
+      isActive: _currentStep >= 0,
+      state: _currentStep > 0 ? StepState.complete : StepState.indexed,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_loadingWarehouses)
+            const LinearProgressIndicator()
+          else
+            SelectComponent(
+              label: 'Almacén de origen',
+              items: _warehouses.map((w) {
+                final val = w['id'] ?? w['value'] ?? w;
+                final label = (w['name'] ?? w['label'] ?? w).toString();
+                return DropdownMenuItem(value: val, child: Text(label));
+              }).toList(),
+              value: _selectedWarehouse,
+              onChanged: (v) {
+                setState(() {
+                  _selectedWarehouse = v;
+                  _orders = [];
+                });
+                if (v != null) _fetchOrders();
+              },
+              validator: (v) => v == null ? 'Requerido' : null,
+            ),
+          const SizedBox(height: 16),
+
+          if (_selectedWarehouse == null)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: Text('Selecciona un almacén para ver las órdenes',
+                    style: TextStyle(color: Colors.grey)),
+              ),
+            )
+          else if (_loadingOrders)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (filtered.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: Text('No hay órdenes disponibles',
+                    style: TextStyle(color: Colors.grey)),
+              ),
+            )
+          else
+            ...filtered.map((o) =>
+                _buildOrderCard(Map<String, dynamic>.from(o), primary)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOrderCard(Map<String, dynamic> order, Color primary) {
+    final code = order['code']?.toString() ?? '';
+    final status = order['status']?.toString() ?? '';
+    final warehouseFrom = order['warehouse_from'] as Map?;
+    final warehouseTo = order['warehouse_to'] as Map?;
+    final requestedBy = order['requested_by'] as Map?;
+    final observations = order['observations']?.toString() ?? '';
+    final isInPicking = status == 'in_picking';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(
+          color: isInPicking
+              ? primary.withOpacity(0.4)
+              : Colors.grey.shade200,
+          width: isInPicking ? 1.5 : 1,
+        ),
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: [
+          BoxShadow(
+              color: isInPicking
+                  ? primary.withOpacity(0.07)
+                  : Colors.black.withOpacity(0.04),
+              blurRadius: 6,
+              offset: const Offset(0, 2)),
+        ],
+      ),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (code.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(code,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey,
+                        letterSpacing: 0.5,
+                      )),
+                ),
+              const Spacer(),
+              _StatusBadge(status: status),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 16,
+            runSpacing: 4,
+            children: [
+              if (warehouseFrom != null)
+                _InfoChip(
+                    label: 'Origen',
+                    value: warehouseFrom['name']?.toString() ?? ''),
+              if (warehouseTo != null)
+                _InfoChip(
+                    label: 'Destino',
+                    value: warehouseTo['name']?.toString() ?? ''),
+              if (requestedBy != null)
+                _InfoChip(
+                    label: 'Solicitado por',
+                    value:
+                        '${requestedBy['name'] ?? ''} ${requestedBy['first_last_name'] ?? ''}'
+                            .trim()),
+            ],
+          ),
+          if (observations.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(observations,
+                style: TextStyle(
+                    fontSize: 11.5, color: Colors.grey.shade600),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis),
+          ],
+          const SizedBox(height: 10),
+          const Divider(height: 1),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed:
+                  _loadingDetail ? null : () => _openOrder(order),
+              icon: Icon(
+                  isInPicking
+                      ? Icons.play_arrow_outlined
+                      : Icons.start_outlined,
+                  size: 16),
+              label: Text(isInPicking
+                  ? 'Continuar picking'
+                  : 'Iniciar picking'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Step 1: Picking lines ─────────────────────────────────────────────────
+
+  Step _buildStep1(Color primary) {
+    if (_orderDetail == null) {
+      return const Step(
+        title: Text('Picking'),
+        isActive: false,
+        content: SizedBox.shrink(),
+      );
+    }
+
+    final code = _orderDetail!['code']?.toString() ?? '';
+    final warehouseFrom = _orderDetail!['warehouse_from'] as Map?;
+    final warehouseTo = _orderDetail!['warehouse_to'] as Map?;
+    final observations = _orderDetail!['observations']?.toString() ?? '';
+    final lines = (_orderDetail!['lines'] as List?) ?? [];
+    final active =
+        lines.where((l) => l['status'] != 'cancelled').toList();
+    final confirmedCount = active
+        .where((l) => _lineConfirmed[l['id'] as int] == true)
+        .length;
+
+    return Step(
+      title: Text('Picking — $code'),
+      isActive: _currentStep >= 1,
+      state: StepState.indexed,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Order header
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: primary.withOpacity(0.04),
+              border: Border.all(color: primary.withOpacity(0.15)),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 4,
+                  children: [
+                    if (warehouseFrom != null)
+                      _InfoChip(
+                          label: 'Origen',
+                          value:
+                              warehouseFrom['name']?.toString() ?? ''),
+                    if (warehouseTo != null)
+                      _InfoChip(
+                          label: 'Destino',
+                          value: warehouseTo['name']?.toString() ?? ''),
+                  ],
+                ),
+                if (observations.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(observations,
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          color: Colors.grey.shade600)),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Progress badge
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: primary.withOpacity(0.07),
+              border: Border.all(color: primary.withOpacity(0.28)),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 11,
+                  backgroundColor: primary,
+                  child: Text(
+                    '$confirmedCount/${active.length}',
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '$confirmedCount de ${active.length} artículo(s) recogido(s)',
+                  style: TextStyle(
+                      color: primary,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
+          ),
+
+          ...active.map((line) => _buildLineCard(line, primary)),
+
+          // ── QR section (transfer only) ────────────────────
+          if (_filterType == 'transfer' && _qrData != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border.all(color: Colors.grey.shade200),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                children: [
+                  const Text('Código QR del traslado',
+                      style: TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text(_qrData!,
+                      style: TextStyle(
+                          fontSize: 10, color: Colors.grey.shade500),
+                      textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  QrImageView(
+                    data: _qrData!,
+                    version: QrVersions.auto,
+                    size: 180,
+                    backgroundColor: Colors.white,
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _printQr,
+                      icon: const Icon(Icons.print, size: 18),
+                      label: const Text('Imprimir / Descargar QR'),
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text(
+                      'Confirmo que he impreso y entregado el QR al transportista',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                    value: _qrConfirmed,
+                    onChanged: (v) =>
+                        setState(() => _qrConfirmed = v ?? false),
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLineCard(dynamic line, Color primary) {
+    final lineId = line['id'] as int;
+    final article = line['article'] as Map?;
+    final slot = line['slot'] as Map?;
+    final shortDesc = article?['short_desc']?.toString() ?? '';
+    final skuCode = article?['sku_code']?.toString() ?? '';
+    final slotCode = slot?['code']?.toString() ?? '';
+    final available =
+        (line['available_stock'] as num?)?.toDouble() ?? 0;
+    final requested =
+        (line['requested_quantity'] as num?)?.toDouble() ?? 0;
+    final confirmed = _lineConfirmed[lineId] == true;
+    final ctrl = _lineControllers[lineId];
+    final orderId = _orderDetail!['id'] as int;
+    final maxQty = requested <= available ? requested : available;
+
+    final destSlot = _lineDestSlots[lineId];
+    final destSlotCode = destSlot?['code']?.toString() ?? '';
+    final hasDestSlot = destSlot != null;
+    final canConfirm = _filterType == 'consumption' ||
+        (_filterType == 'transfer' && hasDestSlot);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(
+          color:
+              confirmed ? Colors.green.shade300 : Colors.grey.shade200,
+          width: confirmed ? 1.5 : 1,
+        ),
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: [
+          BoxShadow(
+              color: confirmed
+                  ? Colors.green.withOpacity(0.06)
+                  : Colors.black.withOpacity(0.04),
+              blurRadius: 6,
+              offset: const Offset(0, 2)),
+        ],
+      ),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (skuCode.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(skuCode,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey,
+                        letterSpacing: 0.5,
+                      )),
+                ),
+              const Spacer(),
+              if (confirmed)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: Colors.green.shade50,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.check_circle,
+                          size: 12, color: Colors.green.shade600),
+                      const SizedBox(width: 4),
+                      Text('Recogido',
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.green.shade700,
+                              fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          if (shortDesc.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(shortDesc,
+                style: const TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w600)),
+          ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 16,
+            runSpacing: 4,
+            children: [
+              if (slotCode.isNotEmpty)
+                _InfoChip(label: 'Origen', value: slotCode),
+              _InfoChip(
+                  label: 'Disponible',
+                  value: available.toInt().toString()),
+              _InfoChip(
+                  label: 'Solicitado',
+                  value: requested.toInt().toString()),
+            ],
+          ),
+
+          // ── Destination slot (transfer only) ─────────────
+          if (_filterType == 'transfer' && !confirmed) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                  horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: hasDestSlot
+                    ? primary.withOpacity(0.04)
+                    : Colors.orange.shade50,
+                border: Border.all(
+                    color: hasDestSlot
+                        ? primary.withOpacity(0.18)
+                        : Colors.orange.shade200),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    hasDestSlot
+                        ? Icons.location_on
+                        : Icons.location_off_outlined,
+                    size: 16,
+                    color: hasDestSlot
+                        ? primary
+                        : Colors.orange.shade600,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      hasDestSlot
+                          ? 'Destino: $destSlotCode'
+                          : 'Sin ubicación destino',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: hasDestSlot
+                            ? primary
+                            : Colors.orange.shade700,
+                      ),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => _pickDestinationSlot(lineId),
+                    child: Text(
+                      hasDestSlot ? 'Cambiar' : 'Seleccionar',
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: primary,
+                          fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          if (!confirmed && ctrl != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Text('Cantidad',
+                    style: TextStyle(
+                        fontSize: 12, color: Colors.grey.shade600)),
+                const Spacer(),
+                Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey.shade300),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _QtyBtn(
+                        label: '−',
+                        primary: primary,
+                        enabled:
+                            (int.tryParse(ctrl.text) ?? 0) > 0,
+                        onTap: () {
+                          final n = int.tryParse(ctrl.text) ?? 0;
+                          if (n > 0) {
+                            setState(
+                                () => ctrl.text = (n - 1).toString());
+                          }
+                        },
+                      ),
+                      SizedBox(
+                        width: 52,
+                        child: TextField(
+                          controller: ctrl,
+                          textAlign: TextAlign.center,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly
+                          ],
+                          style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600),
+                          decoration: const InputDecoration(
+                            border: InputBorder.none,
+                            contentPadding:
+                                EdgeInsets.symmetric(vertical: 8),
+                            isDense: true,
+                          ),
+                          onChanged: (v) {
+                            final n = int.tryParse(v) ?? 0;
+                            if (n > maxQty.toInt()) {
+                              setState(() => ctrl.text =
+                                  maxQty.toInt().toString());
+                            } else {
+                              setState(() {});
+                            }
+                          },
+                        ),
+                      ),
+                      _QtyBtn(
+                        label: '+',
+                        primary: primary,
+                        enabled: (int.tryParse(ctrl.text) ?? 0) <
+                            maxQty.toInt(),
+                        onTap: () {
+                          final n = int.tryParse(ctrl.text) ?? 0;
+                          if (n < maxQty.toInt()) {
+                            setState(
+                                () => ctrl.text = (n + 1).toString());
+                          }
                         },
                       ),
                     ],
                   ),
                 ),
-              ),
-            Step(
-              title: const Text('Picking artículos'),
-              isActive: _currentStep >= (_movementType == 'consumo' ? 2 : 1),
-              state: _currentStep > 1
-                  ? StepState.complete
-                  : (_pickedItems.isNotEmpty
-                      ? StepState.editing
-                      : StepState.indexed),
-              content: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _loadingOptions
-                        ? const LinearProgressIndicator()
-                        : Column(
-                            children: [
-                              _movementType == 'traslado'
-                                  ? Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        SelectComponent(
-                                          label: 'Seleccionar almacén origen',
-                                          items: _buildItems(
-                                              _apiOptions.where((o) {
-                                            if (_step1Warehouse == null)
-                                              return true;
-                                            if (o is Map) {
-                                              final id = o['id'] ??
-                                                  o['value'] ??
-                                                  o['code'] ??
-                                                  o;
-                                              return id != _step1Warehouse;
-                                            }
-                                            return o != _step1Warehouse;
-                                          }).toList()),
-                                          value: _selectedOption,
-                                          onChanged: (v) async {
-                                            setState(() {
-                                              _selectedOption = v;
-                                            });
-                                          },
-                                          validator: (v) =>
-                                              v == null ? 'Requerido' : null,
-                                        ),
-                                        const SizedBox(height: 12),
-                                        if (_selectedOption != null)
-                                          TextField(
-                                            controller:
-                                                _articleSearchController,
-                                            decoration: const InputDecoration(
-                                              labelText: 'Buscar artículo',
-                                              border: OutlineInputBorder(),
-                                              isDense: true,
-                                            ),
-                                            onChanged: _onArticleSearchChanged,
-                                          ),
-                                      ],
-                                    )
-                                  : SizedBox.shrink(),
-                              _movementType == 'traslado_interno'
-                                  ? Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        TextField(
-                                          controller: _articleSearchController,
-                                          decoration: const InputDecoration(
-                                            labelText: 'Buscar artículo',
-                                            border: OutlineInputBorder(),
-                                            isDense: true,
-                                          ),
-                                          onChanged:
-                                              _onArticleSearchChangedLocal,
-                                        ),
-                                      ],
-                                    )
-                                  : SizedBox.shrink(),
-                            ],
-                          ),
-                    const SizedBox(height: 12),
-                    Builder(
-                      builder: (context) {
-                        if (_savedList.isEmpty) {
-                          if (_movementType == 'consumo' &&
-                              _selectedPickingOrder != null) {
-                            return const Padding(
-                              padding: EdgeInsets.all(16.0),
-                              child: Text('Cargando artículos de la orden...'),
-                            );
-                          }
-                          return const SizedBox.shrink();
-                        }
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Información de orden de picking para consumo
-                            if (_movementType == 'consumo' &&
-                                _pickingOrderDetails != null) ...[
-                              Card(
-                                color: Colors.blue.shade50,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(12.0),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Orden de picking: ${_pickingOrderDetails!['code'] ?? 'N/A'}',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 16,
-                                        ),
-                                      ),
-                                      ...() {
-                                        final seenIds = <dynamic>{};
-                                        return (_pickingOrderDetails!['details']
-                                                as List)
-                                            .where((d) =>
-                                                seenIds.add(d['article_id']))
-                                            .map((d) => Padding(
-                                                  padding:
-                                                      const EdgeInsets.all(8.0),
-                                                  child: Text(
-                                                      '- ${d['article']?['short_desc'] ?? 'Artículo ${d['article_id']}'} - Cantidad solicitada: ${d['requested_quantity'] ?? 'N/A'}'),
-                                                ))
-                                            .toList();
-                                      }(),
-                                      if (_pickingOrderDetails!['transfer2'] !=
-                                              null &&
-                                          _pickingOrderDetails!['transfer2']
-                                              .isNotEmpty) ...[
-                                        ...providersArticles(),
-                                      ],
-                                      if (_outputOrderInfo != null) ...[
-                                        const SizedBox(height: 4),
-                                        Text(
-                                            'Orden de salida: ${_outputOrderInfo!['code'] ?? 'N/A'}'),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                            ],
-                            // Campo de búsqueda para consumo
-                            if (_movementType == 'consumo')
-                              TextField(
-                                controller: _articleSearchController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Buscar artículo',
-                                  border: OutlineInputBorder(),
-                                  isDense: true,
-                                ),
-                                onChanged: (value) {
-                                  setState(() {
-                                    _articleSearchQuery = value.toLowerCase();
-                                  });
-                                },
-                              ),
-                            if (_movementType == 'consumo')
-                              const SizedBox(height: 12),
-                            const Text('Artículos disponibles'),
-                            const SizedBox(height: 8),
-                            Column(
-                              children: List.generate(_savedList.length, (i) {
-                                final item = _savedList[i];
-                                final article = item['article'];
-                                final name = (article is Map)
-                                    ? (article['short_desc']?.toString() ?? '')
-                                    : '';
-
-                                // Filtrar por búsqueda si es consumo
-                                if (_movementType == 'consumo' &&
-                                    _articleSearchQuery.isNotEmpty) {
-                                  if (!name
-                                      .toLowerCase()
-                                      .contains(_articleSearchQuery)) {
-                                    return const SizedBox.shrink();
-                                  }
-                                }
-
-                                final saved =
-                                    int.tryParse('${item['stock_quantity']}') ??
-                                        0;
-                                final requestedQty =
-                                    item['requested_quantity'] ?? 0;
-                                final pickedQty = item['picked_quantity'] ?? 0;
-                                final remainingQty =
-                                    item['remaining_quantity'] ?? 0;
-                                final articleId =
-                                    (article is Map) ? article['id'] : null;
-                                final selectedIndex = _pickedItems.indexWhere(
-                                  (e) {
-                                    if (e['article_id'] != articleId) {
-                                      return false;
-                                    }
-                                    if (_movementType == 'consumo') {
-                                      return e['picking_detail_id'] ==
-                                          item['picking_detail_id'];
-                                    }
-                                    return true;
-                                  },
-                                );
-                                final selectedQty = selectedIndex >= 0
-                                    ? (_pickedItems[selectedIndex]
-                                            ['quantity'] ??
-                                        0)
-                                    : 0;
-
-                                final ctrl = _rowControllers[i] ??
-                                    TextEditingController(
-                                        text: (remainingQty < saved
-                                                ? remainingQty
-                                                : saved)
-                                            .toString());
-                                _rowControllers[i] = ctrl;
-                                final descCtrl = _descRowControllers[i] ??
-                                    TextEditingController();
-                                _descRowControllers[i] = descCtrl;
-
-                                // Calcular cantidad máxima permitida
-                                final maxQty =
-                                    remainingQty < saved ? remainingQty : saved;
-                                return Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 6),
-                                  child: Card(
-                                    color: remainingQty <= 0
-                                        ? Colors.grey.shade200
-                                        : null,
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(8.0),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          // Nombre + datos del artículo (todo debajo del nombre)
-                                          Text(
-                                            name.toUpperCase(),
-                                            style: const TextStyle(
-                                                fontWeight: FontWeight.bold),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          if (_movementType == 'consumo') ...[
-                                            Text('Solicitado: $requestedQty'),
-                                            const SizedBox(height: 4),
-                                          ],
-                                          Text(
-                                              'Ubicación: ${item['location_name'] ?? 'N/A'}'),
-                                          const SizedBox(height: 24),
-                                          Text(
-                                            'Disponible: $saved',
-                                            style: TextStyle(
-                                                color: Colors.black,
-                                                fontWeight: FontWeight.bold),
-                                          ),
-                                          if (selectedQty > 0) ...[
-                                            Text(
-                                              'Cantidad de artículos recogidos: $selectedQty',
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                color:
-                                                    requestedQty == selectedQty
-                                                        ? Colors.green
-                                                        : Colors.red,
-                                              ),
-                                            ),
-                                            // TextButton(
-                                            //   onPressed: () {
-                                            //     showDialog(
-                                            //       context: context,
-                                            //       builder: (context) {
-                                            //         return AlertDialog(
-                                            //           title: const Text(
-                                            //               'Confirmar escaneo'),
-                                            //           content: Column(
-                                            //             mainAxisSize:
-                                            //                 MainAxisSize.min,
-                                            //             children: [
-                                            //               QrScannerComponent(
-                                            //                   onIncidentsScanned:
-                                            //                       (incidents) {
-                                            //                 print(
-                                            //                     'incidents: $incidents');
-                                            //               }),
-                                            //             ],
-                                            //           ),
-                                            //           actions: [
-                                            //             TextButton(
-                                            //               onPressed: () {
-                                            //                 Navigator.of(
-                                            //                         context)
-                                            //                     .pop();
-                                            //               },
-                                            //               child:
-                                            //                   const Text('No'),
-                                            //             ),
-                                            //             TextButton(
-                                            //               onPressed: () {
-                                            //                 setState(() {
-                                            //                   _scannedByIndex[
-                                            //                       i] = !scanned;
-                                            //                 });
-                                            //                 Navigator.of(
-                                            //                         context)
-                                            //                     .pop();
-                                            //               },
-                                            //               child:
-                                            //                   const Text('Sí'),
-                                            //             ),
-                                            //           ],
-                                            //         );
-                                            //       },
-                                            //     );
-                                            //     // setState(() {
-                                            //     //   _scannedByIndex[i] = !scanned;
-                                            //     // });
-                                            //   },
-                                            //   child: Text(
-                                            //     scanned
-                                            //         ? 'Activo recogido escaneado'
-                                            //         : 'Escanear activo recogido',
-                                            //     style: TextStyle(
-                                            //         color: scanned
-                                            //             ? Colors.green
-                                            //             : Colors.red),
-                                            //   ),
-                                            // ),
-                                          ],
-
-                                          // Campo cantidad debajo de los datos
-                                          const SizedBox(height: 12),
-                                          TextField(
-                                            controller: ctrl,
-                                            keyboardType: TextInputType.number,
-                                            inputFormatters: [
-                                              FilteringTextInputFormatter
-                                                  .digitsOnly
-                                            ],
-                                            decoration: const InputDecoration(
-                                              isDense: true,
-                                              border: OutlineInputBorder(),
-                                              labelText: 'Cantidad',
-                                            ),
-                                            onChanged: (v) {
-                                              final n = int.tryParse(v) ?? 0;
-                                              // Validar que no exceda lo permitido
-                                              if (n > maxQty) {
-                                                ctrl.text = maxQty.toString();
-                                                ctrl.selection =
-                                                    TextSelection.fromPosition(
-                                                  TextPosition(
-                                                      offset: ctrl.text.length),
-                                                );
-                                                _showSnackBarSafe(
-                                                  'La cantidad no puede exceder $maxQty (pendiente: $remainingQty, disponible: $saved)',
-                                                );
-                                              }
-                                            },
-                                          ),
-
-                                          // Botón recoger debajo del campo cantidad
-                                          const SizedBox(height: 10),
-                                          requestedQty == selectedQty
-                                              ? SizedBox.shrink()
-                                              : SizedBox(
-                                                  width: double.infinity,
-                                                  child: ElevatedButton(
-                                                    onPressed: remainingQty <= 0
-                                                        ? null
-                                                        : () {
-                                                            final qty =
-                                                                int.tryParse(ctrl
-                                                                        .text) ??
-                                                                    0;
-                                                            if (qty <= 0) {
-                                                              _showSnackBarSafe(
-                                                                  'Cantidad inválida');
-                                                              return;
-                                                            }
-                                                            if (qty > maxQty) {
-                                                              _showSnackBarSafe(
-                                                                  'La cantidad no puede exceder $maxQty');
-                                                              return;
-                                                            }
-                                                            if (requestedQty <
-                                                                selectedQty +
-                                                                    qty) {
-                                                              _showSnackBarSafe(
-                                                                  'La cantidad no puede exceder a lo pedido ($requestedQty)');
-                                                              return;
-                                                            }
-                                                            final articleId =
-                                                                (article is Map)
-                                                                    ? article[
-                                                                        'id']
-                                                                    : null;
-                                                            final existingIndex =
-                                                                _pickedItems.indexWhere((e) =>
-                                                                    e['article_id'] ==
-                                                                        articleId &&
-                                                                    e['picking_detail_id'] ==
-                                                                        item[
-                                                                            'picking_detail_id']);
-                                                            setState(() {
-                                                              if (existingIndex >=
-                                                                  0) {
-                                                                _pickedItems[
-                                                                        existingIndex][
-                                                                    'quantity'] = _pickedItems[
-                                                                            existingIndex]
-                                                                        [
-                                                                        'quantity'] +
-                                                                    qty;
-                                                              } else {
-                                                                _pickedItems
-                                                                    .add({
-                                                                  'article_id':
-                                                                      articleId,
-                                                                  'name': name,
-                                                                  'quantity':
-                                                                      qty,
-                                                                  'warehouse_id':
-                                                                      _step1Warehouse,
-                                                                  'stock_quantity_from_q':
-                                                                      item[
-                                                                          'stock_quantity_from_q'],
-                                                                  'location_inner_id':
-                                                                      item[
-                                                                          'location_inner_id'],
-                                                                  'shelf_id': item[
-                                                                      'shelf_id'],
-                                                                  'origin_id': item[
-                                                                      'origin_id'],
-                                                                  'picking_detail_id':
-                                                                      item[
-                                                                          'picking_detail_id'],
-                                                                  'requested_quantity':
-                                                                      requestedQty,
-                                                                  'picked_quantity':
-                                                                      pickedQty,
-                                                                  'remaining_quantity':
-                                                                      remainingQty,
-                                                                  'id_incident':
-                                                                      item[
-                                                                          'id_incident'],
-                                                                });
-                                                              }
-                                                              // Descontar de disponible local
-                                                              final newAvailable =
-                                                                  saved - qty;
-                                                              item['stock_quantity'] =
-                                                                  newAvailable <
-                                                                          0
-                                                                      ? 0
-                                                                      : newAvailable;
-                                                              ctrl.text = item[
-                                                                      'stock_quantity']
-                                                                  .toString();
-                                                            });
-                                                            _showSnackBarSafe(
-                                                                'Artículo agregado',
-                                                                isError: false);
-                                                          },
-                                                    child:
-                                                        const Text('Recoger'),
-                                                  ),
-                                                ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }).where((widget) {
-                                // Filtrar SizedBox vacíos que se generan cuando el artículo no pasa el filtro de búsqueda
-                                if (widget is SizedBox &&
-                                    widget.child == null) {
-                                  return false;
-                                }
-                                return true;
-                              }).toList(),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ],
+              ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: canConfirm
+                    ? () {
+                        final qty =
+                            double.tryParse(ctrl.text) ?? 0;
+                        _confirmLine(orderId, lineId, qty);
+                      }
+                    : null,
+                icon: const Icon(Icons.check, size: 16),
+                label: const Text('Recoger'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
             ),
-            Step(
-              title: const Text('Resumen'),
-              isActive: _currentStep >= (_movementType == 'consumo' ? 3 : 2),
-              state: _currentStep > (_movementType == 'consumo' ? 3 : 2)
-                  ? StepState.complete
-                  : (_currentStep == (_movementType == 'consumo' ? 3 : 2)
-                      ? StepState.editing
-                      : StepState.indexed),
-              content: SingleChildScrollView(
-                child: _pickedItems.isEmpty
-                    ? const Text('No hay artículos recogidos')
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Información de orden de salida para consumo
-                          if (_movementType == 'consumo' &&
-                              _outputOrderInfo != null) ...[
-                            Card(
-                              color: Colors.blue.shade50,
-                              child: Padding(
-                                padding: const EdgeInsets.all(12.0),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Orden de salida: ${_outputOrderInfo!['code'] ?? 'N/A'}',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 16,
-                                      ),
-                                    ),
-                                    if (_outputOrderInfo!['destination'] !=
-                                        null)
-                                      Padding(
-                                        padding:
-                                            const EdgeInsets.only(top: 4.0),
-                                        child: Text(
-                                            'Destino: ${_outputOrderInfo!['destination']}'),
-                                      ),
-                                    if (_pickingOrderDetails != null)
-                                      Padding(
-                                        padding:
-                                            const EdgeInsets.only(top: 4.0),
-                                        child: Text(
-                                            'Orden de picking: ${_pickingOrderDetails!['code'] ?? 'N/A'}'),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-                          // Información de almacén
-                          if (_movementType == 'consumo') ...[
-                            Text('Almacén: ${_apiOptions.firstWhere((o) {
-                                  final id = (o is Map)
-                                      ? (o['id'] ??
-                                          o['value'] ??
-                                          o['code'] ??
-                                          o)
-                                      : o;
-                                  return id == _step1Warehouse;
-                                }, orElse: () => {
-                                      'name': _step1Warehouse
-                                    })['name'] ?? _step1Warehouse}'),
-                            const SizedBox(height: 8),
-                          ] else if (_movementType == 'traslado')
-                            Text(
-                                'Almacén traslado: ${_apiOptions.firstWhere((o) {
-                                      final id = (o is Map)
-                                          ? (o['id'] ??
-                                              o['value'] ??
-                                              o['code'] ??
-                                              o)
-                                          : o;
-                                      return id == _step1Warehouse;
-                                    }, orElse: () => {
-                                          'name': _step1Warehouse
-                                        })['name'] ?? _step1Warehouse}'),
-                          const SizedBox(height: 8),
-                          Text('Artículos distintos: ${_pickedItems.length}'),
-                          Text(
-                              'Total unidades: ${_pickedItems.fold<int>(0, (p, e) => p + ((e['quantity'] as int?) ?? 0))}'),
-                          const SizedBox(height: 12),
-                          ..._pickedItems.map((e) => Card(
-                                child: ListTile(
-                                  dense: true,
-                                  title: Text(e['name'] ?? ''),
-                                  subtitle: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                          'ID: ${e['article_id']} | Cantidad: ${e['quantity']}'),
-                                      if (_movementType == 'consumo' &&
-                                          e['requested_quantity'] != null) ...[
-                                        const SizedBox(height: 4),
-                                        Text(
-                                            'Solicitado: ${e['requested_quantity']}'),
-                                      ],
-                                    ],
-                                  ),
-                                  trailing: TextButton(
-                                    onPressed: () {
-                                      setState(() {
-                                        try {
-                                          final int qty =
-                                              (e['quantity'] as int?) ?? 0;
-                                          final whId = e['warehouse_id'];
+          ],
+        ],
+      ),
+    );
+  }
+}
 
-                                          // Buscar el artículo en _savedList para devolver el stock
-                                          final idx =
-                                              _savedList.indexWhere((it) {
-                                            if (_movementType == 'consumo') {
-                                              return it['picking_detail_id'] ==
-                                                  e['picking_detail_id'];
-                                            } else {
-                                              final a = it['article'];
-                                              final id =
-                                                  (a is Map) ? a['id'] : null;
-                                              return id == e['article_id'];
-                                            }
-                                          });
+// ─── Slot picker sheet ────────────────────────────────────────────────────────
 
-                                          if (idx >= 0) {
-                                            final current = int.tryParse(
-                                                    '${_savedList[idx]['stock_quantity']}') ??
-                                                0;
-                                            final newVal = current + qty;
-                                            _savedList[idx]['stock_quantity'] =
-                                                newVal;
-                                            final c = _rowControllers[idx];
-                                            if (c != null)
-                                              c.text = newVal.toString();
-                                          }
+class _PickingSlotPickerSheet extends StatefulWidget {
+  final dynamic warehouseId;
+  const _PickingSlotPickerSheet({required this.warehouseId});
 
-                                          // Remover de _pickedItems
-                                          if (_movementType == 'consumo') {
-                                            _pickedItems.removeWhere((x) =>
-                                                x['article_id'] ==
-                                                    e['article_id'] &&
-                                                x['picking_detail_id'] ==
-                                                    e['picking_detail_id']);
-                                          } else {
-                                            _pickedItems.removeWhere((x) =>
-                                                x['article_id'] ==
-                                                    e['article_id'] &&
-                                                x['warehouse_id'] == whId);
-                                          }
-                                        } catch (err) {}
-                                      });
-                                      _showSnackBarSafe('Artículo removido',
-                                          isError: false);
-                                    },
-                                    child: const Text('Quitar'),
-                                  ),
-                                ),
-                              )),
+  @override
+  State<_PickingSlotPickerSheet> createState() =>
+      _PickingSlotPickerSheetState();
+}
+
+class _PickingSlotPickerSheetState extends State<_PickingSlotPickerSheet> {
+  List<dynamic> _slots = [];
+  List<dynamic> _filtered = [];
+  bool _loading = false;
+  final TextEditingController _searchCtrl = TextEditingController();
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fetch());
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _fetch() async {
+    setState(() => _loading = true);
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath:
+            'api/v1/sga/location/slots/dependency/crossdocking?warehouse_id=${widget.warehouseId}',
+        loader: false,
+      );
+      final List data = (res is Map && res['data'] is List)
+          ? res['data']
+          : (res is List ? res : []);
+      if (mounted) {
+        setState(() {
+          _slots = data;
+          _filtered = data;
+        });
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _onSearch(String q) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      final lower = q.toLowerCase();
+      setState(() {
+        _filtered = q.isEmpty
+            ? _slots
+            : _slots.where((s) {
+                final code =
+                    (s as Map)['code']?.toString().toLowerCase() ?? '';
+                final den =
+                    s['denominacion']?.toString().toLowerCase() ?? '';
+                return code.contains(lower) || den.contains(lower);
+              }).toList();
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+        left: 16,
+        right: 16,
+        top: 20,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const Text('Seleccionar ubicación destino',
+              style:
+                  TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _searchCtrl,
+            decoration: InputDecoration(
+              hintText: 'Buscar por código o denominación',
+              prefixIcon: const Icon(Icons.search, size: 20),
+              suffixIcon: _searchCtrl.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear, size: 18),
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        _onSearch('');
+                      },
+                    )
+                  : null,
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8)),
+              contentPadding: const EdgeInsets.symmetric(
+                  vertical: 10, horizontal: 14),
+              isDense: true,
+            ),
+            onChanged: _onSearch,
+          ),
+          const SizedBox(height: 12),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_filtered.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Center(
+                  child: Text('Sin resultados',
+                      style: TextStyle(color: Colors.grey))),
+            )
+          else
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxHeight:
+                      MediaQuery.of(context).size.height * 0.4),
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: _filtered.length,
+                itemBuilder: (ctx, i) {
+                  final slot = _filtered[i] as Map;
+                  final code = slot['code']?.toString() ?? '';
+                  final den =
+                      slot['denominacion']?.toString() ?? '';
+                  final nave = slot['nave']?.toString() ?? '';
+                  final pasillo = slot['pasillo']?.toString() ?? '';
+                  final altura = slot['altura']?.toString() ?? '';
+                  final profundidad =
+                      slot['profundidad']?.toString() ?? '';
+                  return GestureDetector(
+                    onTap: () => Navigator.of(context).pop(slot),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        border:
+                            Border.all(color: Colors.grey.shade200),
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: [
+                          BoxShadow(
+                              color:
+                                  Colors.black.withOpacity(0.04),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2)),
                         ],
                       ),
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (code.isNotEmpty)
+                            Container(
+                              margin:
+                                  const EdgeInsets.only(bottom: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade100,
+                                borderRadius:
+                                    BorderRadius.circular(4),
+                              ),
+                              child: Text(code,
+                                  style: const TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.grey,
+                                    letterSpacing: 0.5,
+                                  )),
+                            ),
+                          if (den.isNotEmpty)
+                            Text(den,
+                                style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 4,
+                            children: [
+                              if (nave.isNotEmpty)
+                                _InfoChip(
+                                    label: 'Nave', value: nave),
+                              if (pasillo.isNotEmpty)
+                                _InfoChip(
+                                    label: 'Pasillo',
+                                    value: pasillo),
+                              if (altura.isNotEmpty)
+                                _InfoChip(
+                                    label: 'Altura',
+                                    value: altura),
+                              if (profundidad.isNotEmpty)
+                                _InfoChip(
+                                    label: 'Profundidad',
+                                    value: profundidad),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: primary.withOpacity(0.08),
+                                borderRadius:
+                                    BorderRadius.circular(6),
+                              ),
+                              child: Text('Seleccionar',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: primary,
+                                      fontWeight:
+                                          FontWeight.w600)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          const SizedBox(height: 16),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Sub-widgets ──────────────────────────────────────────────────────────────
+
+class _TypeCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+  final Color primary;
+
+  const _TypeCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+    required this.primary,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: selected ? primary.withOpacity(0.06) : Colors.white,
+          border: Border.all(
+            color: selected ? primary : Colors.grey.shade300,
+            width: selected ? 1.5 : 1,
+          ),
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                      color: primary.withOpacity(0.08),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2))
+                ]
+              : null,
+        ),
+        child: Row(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: selected ? primary : Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon,
+                  size: 16,
+                  color: selected
+                      ? Colors.white
+                      : Colors.grey.shade600),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: selected
+                          ? primary.withOpacity(0.9)
+                          : Colors.grey.shade900,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                        fontSize: 10.5, color: Colors.grey.shade500),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
             ),
           ],
         ),
-      ],
-      goBack: true,
-      codeTitle: 'Picking SGA',
-      listWidgetBaseAppBar: [],
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      ),
+    );
+  }
+}
+
+class _QtyBtn extends StatelessWidget {
+  final String label;
+  final bool enabled;
+  final VoidCallback onTap;
+  final Color primary;
+
+  const _QtyBtn({
+    required this.label,
+    required this.enabled,
+    required this.onTap,
+    required this.primary,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: enabled ? onTap : null,
+      child: Container(
+        width: 32,
+        height: 36,
+        decoration: BoxDecoration(
+          color: Colors.grey.shade50,
+          borderRadius: label == '−'
+              ? const BorderRadius.only(
+                  topLeft: Radius.circular(8),
+                  bottomLeft: Radius.circular(8))
+              : const BorderRadius.only(
+                  topRight: Radius.circular(8),
+                  bottomRight: Radius.circular(8)),
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: enabled ? primary : Colors.grey.shade300,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoChip extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _InfoChip({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return RichText(
+      text: TextSpan(
+        style: const TextStyle(fontSize: 11.5, color: Colors.black87),
+        children: [
+          TextSpan(
+            text: '$label: ',
+            style: const TextStyle(
+                fontWeight: FontWeight.w500, color: Colors.black54),
+          ),
+          TextSpan(
+            text: value,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusBadge extends StatelessWidget {
+  final String status;
+
+  const _StatusBadge({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, bg, fg) = switch (status) {
+      'pending' => (
+          'Pendiente',
+          const Color(0xFFFFF3CD),
+          const Color(0xFF856404)
+        ),
+      'in_picking' => (
+          'En picking',
+          const Color(0xFFCFE2FF),
+          const Color(0xFF084298)
+        ),
+      'completed' => (
+          'Completado',
+          const Color(0xFFD1E7DD),
+          const Color(0xFF0A3622)
+        ),
+      'cancelled' => (
+          'Cancelado',
+          const Color(0xFFF8D7DA),
+          const Color(0xFF842029)
+        ),
+      _ => (status, const Color(0xFFF0F0F0), const Color(0xFF666666)),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style:
+            TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
+      ),
     );
   }
 }

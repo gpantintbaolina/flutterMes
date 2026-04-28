@@ -30,6 +30,14 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
   }
 
   @override
+  void reassemble() {
+    super.reassemble();
+    if (_mode == 'escanear') {
+      _qrController?.resumeCamera();
+    }
+  }
+
+  @override
   void dispose() {
     _qrController?.dispose();
     _idController.dispose();

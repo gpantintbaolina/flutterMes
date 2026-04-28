@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
-
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
@@ -20,50 +20,7 @@ class SgaOrderLipasamSap extends StatefulWidget {
 class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
   List<dynamic> _apiOptions = [];
   dynamic _selectedWarehouse;
-  // Selector de almacén (igual que SgaLocationForm)
-  // ignore: unused_field
   bool _loadingOptions = false;
-
-  void _showRecibirDialog(Map<String, dynamic> item) {
-    final TextEditingController qtyCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Cantidad recibida'),
-        content: TextField(
-          controller: qtyCtrl,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Cantidad'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final qty = qtyCtrl.text.trim();
-              setState(() {
-                _itemsSeleccionados.add({
-                  'codeSku': item['MATNR'],
-                  'quantity': qty,
-                  'short_desc': item['TXZ01'],
-                  'unit_measure': item['MEINS'],
-                  'n_position_order': item['BNFPO'],
-                  'cantidad_pendiente': item['MENGE_PDTE'],
-                });
-              });
-              Navigator.of(context).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                snackBarFinalSuccessful('Item agregado'),
-              );
-            },
-            child: const Text('Enviar'),
-          ),
-        ],
-      ),
-    );
-  }
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _desdeController = TextEditingController();
@@ -87,16 +44,232 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
 
   bool _exceedsPending(Map<String, dynamic> sel) {
     final qty = num.tryParse((sel['quantity'] ?? '0').toString()) ?? 0;
-    final pending = num.tryParse(
-            (sel['cantidad_pendiente'] ?? sel['cantidad_pendiente'] ?? '0')
-                .toString()) ??
-        0;
+    final pending =
+        num.tryParse((sel['cantidad_pendiente'] ?? '0').toString()) ?? 0;
     return qty > pending;
   }
 
   bool _hasUnreportedExcesses() {
     return _itemsSeleccionados
         .any((sel) => _exceedsPending(sel) && sel['reported_excess'] != true);
+  }
+
+  void _showRecibirDialog(Map<String, dynamic> item) {
+    final maxQty =
+        num.tryParse((item['MENGE_PDTE'] ?? '0').toString())?.toInt() ?? 0;
+    int currentQty = maxQty;
+    final ctrl = TextEditingController(text: maxQty.toString());
+    final formKey = GlobalKey<FormState>();
+    final primary = Theme.of(context).colorScheme.primary;
+    final code = item['MATNR']?.toString() ?? '';
+    final desc = item['TXZ01']?.toString() ?? '';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+          contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: primary.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child:
+                    Icon(Icons.inventory_2_outlined, color: primary, size: 20),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text('Validar cantidad', style: TextStyle(fontSize: 16)),
+              ),
+            ],
+          ),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (code.isNotEmpty || desc.isNotEmpty) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade50,
+                      border: Border.all(color: Colors.grey.shade200),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (code.isNotEmpty)
+                          Text(code,
+                              style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 10.5,
+                                  color: Colors.grey,
+                                  fontWeight: FontWeight.w600)),
+                        if (desc.isNotEmpty)
+                          Text(desc,
+                              style: const TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                Text('Cantidad recibida',
+                    style:
+                        TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    GestureDetector(
+                      onTap: currentQty > 0
+                          ? () => setDialog(() {
+                                currentQty--;
+                                ctrl.text = currentQty.toString();
+                              })
+                          : null,
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: currentQty > 0
+                              ? primary.withOpacity(0.08)
+                              : Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                              color: currentQty > 0
+                                  ? primary.withOpacity(0.3)
+                                  : Colors.grey.shade200),
+                        ),
+                        child: Icon(Icons.remove,
+                            size: 20,
+                            color: currentQty > 0
+                                ? primary
+                                : Colors.grey.shade300),
+                      ),
+                    ),
+                    Expanded(
+                      child: TextFormField(
+                        controller: ctrl,
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly
+                        ],
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold),
+                        decoration: InputDecoration(
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 10),
+                          isDense: true,
+                        ),
+                        onChanged: (v) {
+                          final n = int.tryParse(v);
+                          if (n != null) setDialog(() => currentQty = n);
+                        },
+                        validator: (v) {
+                          final n = int.tryParse((v ?? '').trim());
+                          if (n == null || n < 0) return 'Número inválido';
+                          return null;
+                        },
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => setDialog(() {
+                        currentQty++;
+                        ctrl.text = currentQty.toString();
+                      }),
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: primary.withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: primary.withOpacity(0.3)),
+                        ),
+                        child: Icon(Icons.add, size: 20, color: primary),
+                      ),
+                    ),
+                  ],
+                ),
+                if (maxQty > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('Pendiente: $maxQty unidades',
+                        style: TextStyle(
+                            fontSize: 11, color: Colors.grey.shade500)),
+                  ),
+              ],
+            ),
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          actions: [
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: const Text('Cancelar'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      if (formKey.currentState?.validate() != true) return;
+                      final qty = ctrl.text.trim();
+                      setState(() {
+                        final entry = {
+                          'codeSku': item['MATNR'],
+                          'quantity': qty,
+                          'short_desc': item['TXZ01'],
+                          'unit_measure': item['MEINS'],
+                          'n_position_order': item['BNFPO'],
+                          'cantidad_pendiente': item['MENGE_PDTE'],
+                        };
+                        final idx = _itemsSeleccionados.indexWhere(
+                          (s) => s['n_position_order'] == item['BNFPO'],
+                        );
+                        if (idx >= 0) {
+                          _itemsSeleccionados[idx] = entry;
+                        } else {
+                          _itemsSeleccionados.add(entry);
+                        }
+                      });
+                      Navigator.of(ctx).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        snackBarFinalSuccessful('Item agregado'),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: const Text('Agregar'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _pickDate(TextEditingController controller) async {
@@ -125,8 +298,6 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
           : (res is List ? res : []);
       setState(() => _apiOptions = data);
     } catch (_) {
-      print('Error fetching warehouse options');
-      // Silenciar, se mostrará select vacío
     } finally {
       if (mounted) setState(() => _loadingOptions = false);
     }
@@ -142,7 +313,6 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
               DateTime.now());
 
       final pos = _itemsSeleccionados.map((e) {
-        // parsear cantidad de forma robusta (acepta "9", "9.0", 9.0, etc.)
         final num? parsed = num.tryParse(e['quantity'].toString());
         final int cantidadInt = parsed == null
             ? 0
@@ -222,7 +392,6 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
         'check_price': 0,
         'images_report': jsonEncode([]),
         'products': jsonEncode(products),
-        // id_albaran DEBERA VENIR DEL SAP
         'warehouse_current_id': _selectedWarehouse,
         'n_pedido': _orderNumberController.text,
         'n_proveedor': _providerNumberController.text,
@@ -337,9 +506,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
           _itemsSeleccionados.remove(sel);
         });
       }
-    } catch (e) {
-      // print('Error en el manejo del envío: $e');
-    }
+    } catch (_) {}
   }
 
   List<DropdownMenuItem> _buildItems(List opts) {
@@ -375,6 +542,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
     final lastMonday = now.subtract(Duration(days: now.weekday - 1));
     _desdeController.text = _formatDate(lastMonday);
     _hastaController.text = _formatDate(now);
+    _fechaDocumentoController.text = _formatDate(now);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _fetchWarehouseOptions();
     });
@@ -382,54 +550,69 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
 
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+
     return ScaffoldGetAssetsComponent(
       codeTitle: 'Lipasam SAP',
       keyForm: _formKey,
       goBack: true,
       widgetList: [
-        if (_loadingSap || _loadingSubmit) const LinearProgressIndicator(),
+        if (_loadingSap || _loadingSubmit || _loadingOptions)
+          const LinearProgressIndicator(),
         Stepper(
           currentStep: _currentStep,
-          physics: NeverScrollableScrollPhysics(),
-          controlsBuilder: (context, details) {
-            final blocking = _currentStep == 2 &&
-                _itemsSeleccionados.any((sel) {
-                  final qty =
-                      num.tryParse((sel['quantity'] ?? '0').toString()) ?? 0;
-                  final pending = num.tryParse((sel['cantidad_pendiente'] ??
-                              sel['cantidad_pendiente'] ??
-                              '0')
-                          .toString()) ??
-                      0;
-                  return qty > pending && sel['reported_excess'] != true;
-                });
-            final noItems = _currentStep == 2 && _itemsSeleccionados.isEmpty;
-            final disabled =
-                _loadingSap || _loadingSubmit || blocking || noItems;
-            return Row(
-              children: [
-                ElevatedButton(
-                  onPressed: disabled ? null : details.onStepContinue,
-                  child: _currentStep == 2 && _loadingSubmit
-                      ? SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor:
-                                AlwaysStoppedAnimation<Color>(Colors.white),
-                          ),
-                        )
-                      : const Text('Continuar'),
-                ),
-                if (_currentStep > 0) const SizedBox(width: 8),
-                if (_currentStep > 0)
-                  OutlinedButton(
+          physics: const NeverScrollableScrollPhysics(),
+          controlsBuilder: (ctx, details) {
+            final isLast = _currentStep == 2;
+            final blocking = isLast &&
+                _itemsSeleccionados.any((sel) =>
+                    _exceedsPending(sel) && sel['reported_excess'] != true);
+            final noItems = isLast && _itemsSeleccionados.isEmpty;
+            final missingDates = isLast &&
+                (_fechaDocumentoController.text.trim().isEmpty ||
+                    _fechaContabilizacionController.text.trim().isEmpty);
+            final disabled = _loadingSap ||
+                _loadingSubmit ||
+                blocking ||
+                noItems ||
+                missingDates;
+
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  ElevatedButton(
+                    onPressed: disabled ? null : details.onStepContinue,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: (_loadingSap || _loadingSubmit) && isLast
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white),
+                          )
+                        : Text(isLast ? 'Generar albarán' : 'Continuar'),
+                  ),
+                  if (_currentStep > 0) ...[
+                    const SizedBox(width: 8),
+                    OutlinedButton(
                       onPressed: (_loadingSap || _loadingSubmit)
                           ? null
                           : details.onStepCancel,
-                      child: const Text('Atrás')),
-              ],
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                      child: const Text('Atrás'),
+                    ),
+                  ],
+                ],
+              ),
             );
           },
           onStepContinue: () async {
@@ -486,383 +669,525 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                 );
                 return;
               }
+              if (_fechaContabilizacionController.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                      content: Text('Fecha de contabilización es requerida')),
+                );
+                return;
+              }
               await handleSubmitSap();
             }
           },
           onStepCancel: () {
-            if (_currentStep > 0) {
-              setState(() {
-                _currentStep -= 1;
-              });
-            }
+            if (_currentStep > 0) setState(() => _currentStep--);
           },
           steps: [
-            Step(
-              title: const Text('Datos'),
-              isActive: _currentStep == 0,
-              state: _currentStep == 0 ? StepState.editing : StepState.complete,
-              content: Column(
-                children: [
-                  SelectComponent(
-                    label: 'Almacén',
-                    items: _buildItems(_apiOptions),
-                    value: _selectedWarehouse,
-                    onChanged: (v) => setState(() => _selectedWarehouse = v),
-                    validator: (v) => v == null ? 'Requerido' : null,
+            _buildStep0(primary),
+            _buildStep1(primary),
+            _buildStep2(primary),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ── Step 0: Datos ──────────────────────────────────────────────────────────
+
+  Step _buildStep0(Color primary) {
+    return Step(
+      title: const Text('Datos del pedido'),
+      isActive: _currentStep >= 0,
+      state: _currentStep > 0 ? StepState.complete : StepState.indexed,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_loadingOptions) const LinearProgressIndicator(),
+          const SizedBox(height: 4),
+          SelectComponent(
+            label: 'Almacén',
+            items: _buildItems(_apiOptions),
+            value: _selectedWarehouse,
+            onChanged: (v) => setState(() => _selectedWarehouse = v),
+            validator: (v) => v == null ? 'Requerido' : null,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _desdeController,
+                  readOnly: true,
+                  decoration: InputDecoration(
+                    labelText: 'Desde',
+                    suffixIcon: const Icon(Icons.calendar_today, size: 18),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    isDense: true,
                   ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  onTap: () => _pickDate(_desdeController),
+                  validator: (v) =>
+                      (v == null || v.isEmpty) ? 'Requerido' : null,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextFormField(
+                  controller: _hastaController,
+                  readOnly: true,
+                  decoration: InputDecoration(
+                    labelText: 'Hasta',
+                    suffixIcon: const Icon(Icons.calendar_today, size: 18),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    isDense: true,
+                  ),
+                  onTap: () => _pickDate(_hastaController),
+                  validator: (v) =>
+                      (v == null || v.isEmpty) ? 'Requerido' : null,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _orderNumberController,
+            decoration: InputDecoration(
+              labelText: 'Número de pedido',
+              prefixIcon: const Icon(Icons.tag, size: 20),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              isDense: true,
+            ),
+            validator: (v) {
+              final order = _orderNumberController.text.trim();
+              final prov = _providerNumberController.text.trim();
+              if (order.isEmpty && prov.isEmpty) {
+                return 'Ingrese número de pedido';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 4),
+        ],
+      ),
+    );
+  }
+
+  // ── Step 1: Pedidos ────────────────────────────────────────────────────────
+
+  Step _buildStep1(Color primary) {
+    return Step(
+      title: const Text('Líneas del pedido'),
+      isActive: _currentStep >= 1,
+      state: _currentStep > 1 ? StepState.complete : StepState.indexed,
+      content: _pedidosMap.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: Text('Sin resultados',
+                    style: TextStyle(color: Colors.grey)),
+              ),
+            )
+          : Column(
+              children: _pedidosMap.map((item) {
+                final menge = item['MENGE']?.toString() ?? '';
+                final preis = item['PREIS']?.toString() ?? '';
+                final txz01 = item['TXZ01']?.toString() ?? '';
+                final waers = item['WAERS']?.toString() ?? '';
+                final matnr = item['MATNR']?.toString() ?? '';
+                final peinh = item['PEINH']?.toString() ?? '';
+                final mengePdte = item['MENGE_PDTE']?.toString() ?? '';
+                final importe = item['IMPORTE']?.toString() ?? '';
+
+                final existing = _itemsSeleccionados.firstWhere(
+                  (s) => s['n_position_order'] == item['BNFPO'],
+                  orElse: () => {},
+                );
+                final isAdded = existing.isNotEmpty;
+                final addedQty = existing['quantity']?.toString() ?? '';
+
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    border: Border.all(
+                      color: isAdded ? primary : Colors.grey.shade200,
+                      width: isAdded ? 1.5 : 1,
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      BoxShadow(
+                          color: isAdded
+                              ? primary.withOpacity(0.08)
+                              : Colors.black.withOpacity(0.04),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2)),
+                    ],
+                  ),
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _desdeController,
-                          readOnly: true,
-                          decoration: const InputDecoration(labelText: 'Desde'),
-                          onTap: () => _pickDate(_desdeController),
-                          validator: (v) => (v == null || v.isEmpty)
-                              ? 'Campo requerido'
-                              : null,
-                        ),
+                      Row(
+                        children: [
+                          if (matnr.isNotEmpty)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade100,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(matnr,
+                                  style: const TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.grey,
+                                    letterSpacing: 0.5,
+                                  )),
+                            ),
+                          const Spacer(),
+                          if (isAdded)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: primary.withOpacity(0.10),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.check_circle,
+                                      size: 12, color: primary),
+                                  const SizedBox(width: 4),
+                                  Text('Validado: $addedQty',
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: primary,
+                                          fontWeight: FontWeight.w600)),
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
-                      const SizedBox(width: 16.0),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _hastaController,
-                          readOnly: true,
-                          decoration: const InputDecoration(labelText: 'Hasta'),
-                          onTap: () => _pickDate(_hastaController),
-                          validator: (v) => (v == null || v.isEmpty)
-                              ? 'Campo requerido'
-                              : null,
+                      if (txz01.isNotEmpty)
+                        Text(txz01,
+                            style: const TextStyle(
+                                fontSize: 14, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 16,
+                        runSpacing: 4,
+                        children: [
+                          if (menge.isNotEmpty)
+                            _InfoChip(label: 'Cantidad', value: menge),
+                          if (mengePdte.isNotEmpty)
+                            _InfoChip(label: 'Pendiente', value: mengePdte),
+                          if (preis.isNotEmpty)
+                            _InfoChip(
+                                label: 'Precio',
+                                value:
+                                    '$preis${waers.isNotEmpty ? ' $waers' : ''}'),
+                          if (importe.isNotEmpty)
+                            _InfoChip(label: 'Importe', value: importe),
+                          if (peinh.isNotEmpty)
+                            _InfoChip(label: 'Base precio', value: peinh),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      const Divider(height: 1),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: ElevatedButton.icon(
+                          onPressed: () => _showRecibirDialog(item),
+                          icon: Icon(
+                              isAdded
+                                  ? Icons.edit_outlined
+                                  : Icons.add_circle_outline,
+                              size: 16),
+                          label: Text(
+                              isAdded ? 'Editar cantidad' : 'Validar cantidad'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor:
+                                isAdded ? Colors.grey.shade600 : primary,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16.0),
-                  DefaultTabController(
-                    length: 1,
-                    initialIndex: 0,
-                    child: Column(
+                );
+              }).toList(),
+            ),
+    );
+  }
+
+  // ── Step 2: Seleccionados ──────────────────────────────────────────────────
+
+  Step _buildStep2(Color primary) {
+    return Step(
+      title: const Text('Confirmar recepción'),
+      isActive: _currentStep >= 2,
+      state: StepState.indexed,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 4),
+          // Badge conteo
+          if (_itemsSeleccionados.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: primary.withOpacity(0.07),
+                border: Border.all(color: primary.withOpacity(0.28)),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 11,
+                    backgroundColor: primary,
+                    child: Text(
+                      '${_itemsSeleccionados.length}',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${_itemsSeleccionados.length} artículo(s) seleccionado(s)',
+                    style: TextStyle(
+                        color: primary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+            ),
+
+          // Fechas y referencia
+          TextFormField(
+            controller: _fechaDocumentoController,
+            readOnly: true,
+            decoration: InputDecoration(
+              labelText: 'Fecha de documento',
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              suffixIcon: const Icon(Icons.calendar_today, size: 18),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              isDense: true,
+            ),
+            onTap: () => _pickDate(_fechaDocumentoController),
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: _fechaContabilizacionController,
+            readOnly: true,
+            decoration: InputDecoration(
+              labelText: 'Fecha de contabilización *',
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              suffixIcon: const Icon(Icons.calendar_today, size: 18),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              isDense: true,
+            ),
+            onTap: () => _pickDate(_fechaContabilizacionController),
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: _referenciaProveedorController,
+            decoration: InputDecoration(
+              labelText: 'Referencia del proveedor',
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              isDense: true,
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          if (_itemsSeleccionados.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: Text('Sin items seleccionados',
+                    style: TextStyle(color: Colors.grey)),
+              ),
+            )
+          else
+            ..._itemsSeleccionados.map((sel) {
+              final code = sel['codeSku']?.toString() ?? '';
+              final qty = sel['quantity']?.toString() ?? '';
+              final desc = sel['short_desc']?.toString() ?? '';
+              final pending = sel['cantidad_pendiente']?.toString() ?? '';
+              final qtyNum = num.tryParse(qty) ?? 0;
+              final pendingNum = num.tryParse(pending) ?? 0;
+              final exceeds = qtyNum > pendingNum;
+              final reported = sel['reported_excess'] == true;
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(
+                    color: exceeds && !reported
+                        ? Colors.red.shade200
+                        : Colors.grey.shade200,
+                    width: exceeds && !reported ? 1.5 : 1,
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: [
+                    BoxShadow(
+                        color: Colors.black.withOpacity(0.04),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2)),
+                  ],
+                ),
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (code.isNotEmpty)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(code,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.grey,
+                              letterSpacing: 0.5,
+                            )),
+                      ),
+                    Text(desc,
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 16,
+                      runSpacing: 4,
                       children: [
-                        const TabBar(
-                          dividerColor: Colors.transparent,
-                          tabs: [
-                            Tab(text: 'Número de pedido'),
-                            // Tab(text: 'Número de proveedor'),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          height: 80,
-                          child: TabBarView(
-                            physics: const NeverScrollableScrollPhysics(),
-                            children: [
-                              TextFormField(
-                                controller: _orderNumberController,
-                                decoration: const InputDecoration(
-                                    labelText: 'Número de pedido'),
-                                validator: (v) {
-                                  final order =
-                                      _orderNumberController.text.trim();
-                                  final prov =
-                                      _providerNumberController.text.trim();
-                                  if (order.isEmpty && prov.isEmpty) {
-                                    return 'Ingrese pedido o proveedor';
-                                  }
-                                  if (order.isNotEmpty && prov.isNotEmpty) {
-                                    return 'Ingrese solo uno';
-                                  }
-                                  return null;
-                                },
-                              ),
-                              // TextFormField(
-                              //   controller: _providerNumberController,
-                              //   decoration: const InputDecoration(
-                              //       labelText: 'Número de proveedor'),
-                              //   validator: (v) {
-                              //     final order =
-                              //         _orderNumberController.text.trim();
-                              //     final prov =
-                              //         _providerNumberController.text.trim();
-                              //     if (order.isEmpty && prov.isEmpty) {
-                              //       return 'Ingrese pedido o proveedor';
-                              //     }
-                              //     if (order.isNotEmpty && prov.isNotEmpty) {
-                              //       return 'Ingrese solo uno';
-                              //     }
-                              //     return null;
-                              //   },
-                              // ),
-                            ],
-                          ),
-                        ),
+                        _InfoChip(label: 'Recibida', value: qty),
+                        _InfoChip(label: 'Pendiente', value: pending),
                       ],
                     ),
-                  ),
-                ],
-              ),
-            ),
-            Step(
-              title: const Text('Pedidos'),
-              isActive: _currentStep >= 1,
-              state: _currentStep >= 1 ? StepState.indexed : StepState.disabled,
-              content: _pedidosMap.isEmpty
-                  ? const Text('Sin resultados')
-                  : Column(
-                      children: _pedidosMap.map((item) {
-                        final menge = item['MENGE'] ?? item['menge'] ?? '';
-                        final preis = item['PREIS'] ?? item['preis'] ?? '';
-                        final txz01 = item['TXZ01'] ?? item['txz01'] ?? '';
-                        final waers = item['WAERS'] ?? item['waers'] ?? '';
-                        final matnr = item['MATNR'] ?? item['matnr'] ?? '';
-                        final peinh = item['PEINH'] ?? item['peinh'] ?? '';
-                        final mengePdte =
-                            item['MENGE_PDTE'] ?? item['menge_pdte'] ?? '';
-                        final importe =
-                            item['IMPORTE'] ?? item['importe'] ?? '';
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          child: Padding(
-                            padding: const EdgeInsets.all(12.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Wrap(
-                                  spacing: 8.0,
-                                  children: [
-                                    Text('Nombre del artículo',
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.bold)),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '$txz01',
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(width: 16.0),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text('Cantidad de artículo',
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.bold)),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '$menge',
-                                    ),
-                                  ],
-                                ),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text('Precio del artículo',
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.bold)),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '$preis',
-                                    ),
-                                  ],
-                                ),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text('Cantidad base precio',
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.bold)),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '$peinh',
-                                    ),
-                                  ],
-                                ),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text('Importe total',
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.bold)),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '$importe',
-                                    ),
-                                  ],
-                                ),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text('Cantidad pendiente',
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.bold)),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '$mengePdte',
-                                    ),
-                                  ],
-                                ),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text('Moneda',
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.bold)),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '$waers',
-                                    ),
-                                  ],
-                                ),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text('Código del artículo',
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.bold)),
-                                    const SizedBox(width: 8),
-                                    Flexible(
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8.0),
-                                        child: Text(
-                                          '$matnr',
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: ElevatedButton(
-                                    onPressed: () => _showRecibirDialog(item),
-                                    child: const Text('Validar cantidad'),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-            ),
-            Step(
-              title: const Text('Seleccionados'),
-              isActive: _currentStep >= 2,
-              state: _currentStep >= 2 ? StepState.indexed : StepState.disabled,
-              content: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: _fechaDocumentoController,
-                    readOnly: true,
-                    decoration:
-                        const InputDecoration(labelText: 'Fecha de documento'),
-                    onTap: () => _pickDate(_fechaDocumentoController),
-                  ),
-                  TextField(
-                    controller: _fechaContabilizacionController,
-                    readOnly: true,
-                    decoration: const InputDecoration(
-                        labelText: 'Fecha de contabilización'),
-                    onTap: () => _pickDate(_fechaContabilizacionController),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _referenciaProveedorController,
-                    decoration: const InputDecoration(
-                        labelText: 'Referencia del proveedor'),
-                  ),
-                  const SizedBox(height: 12),
-                  if (_itemsSeleccionados.isEmpty)
-                    const Text('Sin items seleccionados')
-                  else
-                    ..._itemsSeleccionados.map((sel) {
-                      final code = sel['codeSku'] ?? '';
-                      final qty = sel['quantity'] ?? '';
-                      final desc = sel['short_desc'] ?? '';
-                      final pending = sel['cantidad_pendiente'] ?? '';
-                      final qtyNum = num.tryParse(qty.toString()) ?? 0;
-                      final pendingNum = num.tryParse(pending.toString()) ?? 0;
-                      final exceeds = qtyNum > pendingNum;
-                      final reported = sel['reported_excess'] == true;
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text('$desc'),
-                              Text('Código: $code'),
-                              Text(
-                                  'Cant recibida: $qty  |  Pendiente: $pending'),
-                              const SizedBox(height: 8),
-                              Column(
-                                children: [
-                                  OutlinedButton(
-                                    onPressed: () {
-                                      setState(() {
-                                        _itemsSeleccionados.remove(sel);
-                                      });
-                                    },
-                                    child: const Text('Remover'),
-                                  ),
-                                  // OutlinedButton(
-                                  //   onPressed: () {
-                                  //     handleSubmitForProduct([
-                                  //       {
-                                  //         "sku_code": sel['codeSku'],
-                                  //         "quantityValidated": sel['quantity'],
-                                  //         "unit_measure": sel['unit_measure'],
-                                  //         "short_desc": sel['short_desc'],
-                                  //       }
-                                  //     ], {
-                                  //       'id_albaran':
-                                  //           'PRUEBA-${DateTime.now().millisecondsSinceEpoch}',
-                                  //       'n_pedido': _orderNumberController.text
-                                  //     });
-                                  //   },
-                                  //   child: const Text('Enviar a SGA (PRUEBA)'),
-                                  // ),
-                                  if (exceeds)
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 4.0),
-                                      child: Text(
-                                        'La cantidad a recibir no puede ser mayor a la del pedido',
-                                        style: TextStyle(
-                                            color: Colors.red,
-                                            fontWeight: FontWeight.bold),
-                                        textAlign: TextAlign.center,
-                                      ),
-                                    ),
-                                  if (exceeds && reported)
-                                    const Padding(
-                                      padding: EdgeInsets.only(left: 8.0),
-                                      child: Text('Exceso reportado',
-                                          style:
-                                              TextStyle(color: Colors.orange)),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
+                    if (exceeds && !reported)
+                      Container(
+                        margin: const EdgeInsets.only(top: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade50,
+                          borderRadius: BorderRadius.circular(6),
                         ),
-                      );
-                    }).toList(),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ],
+                        child: Text(
+                          'La cantidad supera la pendiente del pedido',
+                          style: TextStyle(
+                              fontSize: 11.5, color: Colors.red.shade700),
+                        ),
+                      ),
+                    if (exceeds && reported)
+                      Container(
+                        margin: const EdgeInsets.only(top: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.shade50,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.check_circle_outline,
+                                color: Colors.orange.shade600, size: 14),
+                            const SizedBox(width: 6),
+                            Text('Exceso reportado',
+                                style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: Colors.orange.shade700)),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 10),
+                    const Divider(height: 1),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton.icon(
+                        onPressed: () =>
+                            setState(() => _itemsSeleccionados.remove(sel)),
+                        icon: const Icon(Icons.delete_outline, size: 16),
+                        label: const Text('Eliminar'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.red.shade600,
+                          side: BorderSide(color: Colors.red.shade200),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Sub-widgets ──────────────────────────────────────────────────────────────
+
+class _InfoChip extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _InfoChip({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return RichText(
+      text: TextSpan(
+        style: const TextStyle(fontSize: 11.5, color: Colors.black87),
+        children: [
+          TextSpan(
+            text: '$label: ',
+            style: const TextStyle(
+                fontWeight: FontWeight.w500, color: Colors.black54),
+          ),
+          TextSpan(
+            text: value,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
     );
   }
 }

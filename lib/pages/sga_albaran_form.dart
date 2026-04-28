@@ -4,14 +4,11 @@ import 'dart:io';
 import 'dart:convert';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
-import 'package:flutter_application_1/components/text_button_with_icon.dart';
-import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/download_file.dart';
 import 'package:flutter_application_1/hooks/pickup_image.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
-import 'package:flutter_application_1/components/item_mes_data_table.dart';
 
 class SgaAlbaranForm extends StatefulWidget {
   final String idAlbaran;
@@ -38,9 +35,6 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
   bool albaranCheck = false;
   bool? _packagingDamaged;
   bool priceCheck = false;
-  final TextEditingController _labelNameController = TextEditingController();
-  final TextEditingController _providerController = TextEditingController();
-  int _labelsToPrint = 0;
   final List<Map<String, dynamic>> _selectedProductos = [];
   final Map<String, int> _validatedCountsById = {};
 
@@ -51,14 +45,15 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
       _selectedProductos.isNotEmpty &&
       _selectedProductos.every((p) => p['priceCheck'] == true);
 
-  // Selector de almacén (igual que SgaLocationForm)
   bool _loadingOptions = false;
   List<dynamic> _apiOptions = [];
   dynamic _selectedWarehouse;
   List<dynamic> _receptionSlots = [];
   List<dynamic> _quarantineSlots = [];
+
+  // ── Step navigation ──────────────────────────────────────────────────────
+
   void _onStepContinue() {
-    print(_uploadedPhotoPaths.length);
     if (_currentStep == 0 && _packagingDamaged == true) {
       if (_damagePhotos.isEmpty && _uploadedPhotoPaths.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -81,40 +76,15 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
   }
 
   void _onStepCancel() {
-    if (_currentStep > 0) {
-      setState(() => _currentStep -= 1);
-    }
+    if (_currentStep > 0) setState(() => _currentStep -= 1);
   }
 
-  bool validateSteps() {
-    if (_currentStep == 0) {
-      if (_packagingDamaged == null) {
-        return false;
-      }
-    }
-    if (_currentStep == 1) {
-      return false;
-    }
-    if (_currentStep == 2) {
-      // Ningún contador por producto puede ser 0
-      final bool anyZero = _selectedProductos.any((p) {
-        final String id = p['productoId'].toString();
-        final int cur = _validatedCountsById[id] ?? 0;
-        return cur < 1;
-      });
-      if (anyZero) return false;
-      if (_labelsToPrint > 0) {
-        if (_labelNameController.text.trim().isEmpty ||
-            _providerController.text.trim().isEmpty) {
-          return false;
-        }
-      }
-    }
-    return true;
-//  (_currentStep == 1 && (albaranCheck || priceCheck))
-//                     ? null
-//                     : _onStepContinue
+  bool _canContinue() {
+    if (_currentStep == 0) return _packagingDamaged != null;
+    return false;
   }
+
+  // ── API ──────────────────────────────────────────────────────────────────
 
   Future<void> _fetchLocationSlots() async {
     try {
@@ -157,65 +127,12 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
           : (res is List ? res : []);
       setState(() => _apiOptions = data);
     } catch (_) {
-      // Silenciar, se mostrará select vacío
     } finally {
       if (mounted) setState(() => _loadingOptions = false);
     }
   }
 
-  List<DropdownMenuItem> _buildItems(List opts) {
-    return opts.map((o) {
-      if (o is Map) {
-        final val = o['id'] ?? o['value'] ?? o['code'] ?? o;
-        final label =
-            (o['name'] ?? o['label'] ?? o['description'] ?? o['title'] ?? o)
-                .toString();
-        return DropdownMenuItem(value: val, child: Text(label));
-      }
-      return DropdownMenuItem(value: o, child: Text(o.toString()));
-    }).toList();
-  }
-
-  List<DropdownMenuItem> _buildSlotItems(List opts) {
-    return opts.map((o) {
-      if (o is Map) {
-        final val = o['id'] ?? o['code'] ?? o;
-        final code = o['code']?.toString() ?? '';
-        final denomination = o['denominacion']?.toString() ?? '';
-        final label =
-            [code, denomination].where((s) => s.isNotEmpty).join(' - ');
-        return DropdownMenuItem(value: val, child: Text(label));
-      }
-      return DropdownMenuItem(value: o, child: Text(o.toString()));
-    }).toList();
-  }
-
-  onPress() {
-    if (_currentStep >= 1 && _selectedWarehouse != null) {
-      if (_allAlbaranChecked || _allPriceChecked) {
-        handleSubmit();
-      }
-    }
-  }
-
-  handleSubmitReport(sel, slot, text) async {
-    try {
-      await reportToIncident(sel, slot, text);
-      if (mounted) {
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Incidencia reportada y item removido')),
-        );
-        setState(() {
-          // sel['reported_excess'] = true;
-          // _itemsSeleccionados.remove(sel);
-          _selectedProductos.remove(sel);
-        });
-      }
-    } catch (e) {
-      // print('Error en el manejo del envío: $e');
-    }
-  }
+  // ── Submit handlers ──────────────────────────────────────────────────────
 
   handleSubmit() async {
     try {
@@ -252,13 +169,10 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
                 context: context,
                 urlPath: 'api/v1/sga/receptionsv2/${widget.idForm}',
                 jsonData: formData);
-        // ignore: use_build_context_synchronously
         ScaffoldMessenger.of(context)
             .showSnackBar(snackBarFinalSuccessful('Albaran guardado'));
       }
-      if (mounted) {
-        Navigator.of(context).pop();
-      }
+      if (mounted) Navigator.of(context).pop();
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -289,25 +203,20 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
         final List dataRes = jsonDecode(upRes.data)['data'];
         uploadedPaths = dataRes.map((e) => e.toString()).toList();
       }
-      final bool itemAlb = (p['albaranCheck'] ?? false) == true;
-      final bool itemPrice = (p['priceCheck'] ?? false) == true;
       final formData = FormData.fromMap({
         "action": "validated",
         "slot_id": p['slot_id'],
       });
-      print(formData.fields);
       final Response res = await GetHttpClientCustom().postDio(
         context: context,
         urlPath:
             'api/v1/sga/albaran/receptions/lines/${p['productoId']}/review',
         jsonData: formData,
       );
-
       if (mounted) {
-        if (itemAlb && itemPrice) {
-          setState(() {
-            _selectedProductos.remove(p);
-          });
+        if ((p['albaranCheck'] ?? false) == true &&
+            (p['priceCheck'] ?? false) == true) {
+          setState(() => _selectedProductos.remove(p));
         }
         if (returnValue) {
           return res;
@@ -316,6 +225,46 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
             snackBarFinalSuccessful('Item guardado'),
           );
         }
+      }
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalError(errorMessage(e)),
+        );
+      }
+    }
+  }
+
+  handleSubmitReport(sel, slot, text) async {
+    try {
+      await reportToIncident(sel, slot, text);
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Incidencia reportada y item removido')),
+        );
+        setState(() => _selectedProductos.remove(sel));
+      }
+    } catch (_) {}
+  }
+
+  handleSender(sel, slot, text) async {
+    try {
+      await GetHttpClientCustom().postDio(
+        context: context,
+        urlPath:
+            'api/v1/sga/albaran/receptions/lines/${sel['productoId']}/review',
+        jsonData: FormData.fromMap({
+          'action': 'validated',
+          'slot_id': slot,
+        }),
+      );
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalSuccessful('Item guardado'),
+        );
+        setState(() => _selectedProductos.remove(sel));
       }
     } on DioException catch (e) {
       if (mounted) {
@@ -426,40 +375,271 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
     }
   }
 
-  handleSender(sel, slot, text) async {
-    try {
-      await GetHttpClientCustom().postDio(
-        context: context,
-        urlPath:
-            'api/v1/sga/albaran/receptions/lines/${sel['productoId']}/review',
-        jsonData: FormData.fromMap({
-          'action': 'validated',
-          'slot_id': slot,
-        }),
-      );
-      if (mounted) {
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalSuccessful('Item guardado'),
+  // ── Dialogs ───────────────────────────────────────────────────────────────
+
+  void _showSaveDialog(Map<String, dynamic> p) {
+    final primary = Theme.of(context).colorScheme.primary;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) {
+        dynamic selectedSlot;
+        return StatefulBuilder(
+          builder: (ctx, setSheet) => Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(ctx).viewInsets.bottom,
+              left: 20,
+              right: 20,
+              top: 20,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Handle
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                // Header
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: primary.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child:
+                          Icon(Icons.save_outlined, color: primary, size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    const Text('Guardar en ubicación',
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                // Producto
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade50,
+                    border: Border.all(color: Colors.grey.shade200),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    p['descripcion']?.toString() ?? '',
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SelectComponent(
+                  label: 'Ubicación interna',
+                  items: _buildSlotItems(_receptionSlots),
+                  value: selectedSlot,
+                  onChanged: (v) => setSheet(() => selectedSlot = v),
+                  validator: (v) => v == null ? 'Requerido' : null,
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        style: OutlinedButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
+                        child: const Text('Cancelar'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: selectedSlot == null
+                            ? null
+                            : () => handleSender(p, selectedSlot, ''),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primary,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
+                        child: const Text('Confirmar'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
         );
-        setState(() {
-          _selectedProductos.remove(sel);
-        });
-      }
-    } on DioException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalError(errorMessage(e)),
-        );
-      }
-    }
+      },
+    );
   }
+
+  void _showReportDialog(Map<String, dynamic> p) {
+    dynamic selectedSlot;
+    final obsController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+          contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.red.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(Icons.flag_outlined,
+                    color: Colors.red.shade600, size: 20),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child:
+                    Text('Reportar incidencia', style: TextStyle(fontSize: 16)),
+              ),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 4),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade50,
+                    border: Border.all(color: Colors.grey.shade200),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    p['descripcion']?.toString() ?? '',
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SelectComponent(
+                  label: 'Ubicación de cuarentena',
+                  items: _buildSlotItems(_quarantineSlots),
+                  value: selectedSlot,
+                  onChanged: (v) => setDialog(() => selectedSlot = v),
+                  validator: (v) => v == null ? 'Requerido' : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: obsController,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: 'Observaciones',
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    isDense: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          actions: [
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: const Text('Cancelar'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: selectedSlot == null
+                        ? null
+                        : () => handleSubmitReport(
+                            p, selectedSlot, obsController.text),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red.shade600,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: const Text('Reportar'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+
+  List<DropdownMenuItem> _buildItems(List opts) {
+    return opts.map((o) {
+      if (o is Map) {
+        final val = o['id'] ?? o['value'] ?? o['code'] ?? o;
+        final label =
+            (o['name'] ?? o['label'] ?? o['description'] ?? o['title'] ?? o)
+                .toString();
+        return DropdownMenuItem(value: val, child: Text(label));
+      }
+      return DropdownMenuItem(value: o, child: Text(o.toString()));
+    }).toList();
+  }
+
+  List<DropdownMenuItem> _buildSlotItems(List opts) {
+    return opts.map((o) {
+      if (o is Map) {
+        final val = o['id'] ?? o['code'] ?? o;
+        final code = o['code']?.toString() ?? '';
+        final denomination = o['denominacion']?.toString() ?? '';
+        final label =
+            [code, denomination].where((s) => s.isNotEmpty).join(' - ');
+        return DropdownMenuItem(value: val, child: Text(label));
+      }
+      return DropdownMenuItem(value: o, child: Text(o.toString()));
+    }).toList();
+  }
+
+  // ── Lifecycle ─────────────────────────────────────────────────────────────
 
   @override
   void initState() {
     super.initState();
 
-    // Map incoming widget.products to our internal product structure
     if (_selectedProductos.isEmpty && widget.products.isNotEmpty) {
       final mapped = widget.products.map<Map<String, dynamic>>((p) {
         final name = p['short_desc']?.toString() ?? p['name']?.toString() ?? '';
@@ -520,596 +700,514 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
     });
   }
 
+  // ── Build ─────────────────────────────────────────────────────────────────
+
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+
     return ScaffoldGetAssetsComponent(
       keyForm: _formKey,
-      widgetList: [
-        Stepper(
-            physics: NeverScrollableScrollPhysics(),
-            currentStep: _currentStep,
-            onStepContinue: validateSteps() == true ? _onStepContinue : null,
-            onStepCancel: _onStepCancel,
-            steps: [
-              Step(
-                title: const Text('Paso 1'),
-                content: Column(
-                  children: [
-                    const Text(
-                        '¿Algun embalaje tiene algún golpe o deterioro?'),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: RadioListTile<bool>(
-                            title: const Text('Sí'),
-                            value: true,
-                            groupValue: _packagingDamaged,
-                            onChanged: (v) =>
-                                setState(() => _packagingDamaged = v),
-                          ),
-                        ),
-                        Expanded(
-                          child: RadioListTile<bool>(
-                            title: const Text('No'),
-                            value: false,
-                            groupValue: _packagingDamaged,
-                            onChanged: (v) => setState(() {
-                              _packagingDamaged = v;
-                              if (v == false) _damagePhotos.clear();
-                            }),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_packagingDamaged == true)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            TextButtonWithIcon(
-                              label: 'Tomar Foto',
-                              icon: Icons.camera_alt,
-                              onClick: () async {
-                                final File? imageFromCamera =
-                                    await imageCamera();
-                                if (imageFromCamera != null) {
-                                  setState(
-                                      () => _damagePhotos.add(imageFromCamera));
-                                }
-                              },
-                            ),
-                            if (_packagingDamaged == true)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 8.0),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                        '${_damagePhotos.length + _uploadedPhotoPaths.length} foto(s) añadida(s)'),
-                                    const SizedBox(height: 8),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      children: _damagePhotos.map((f) {
-                                        return Stack(
-                                          children: [
-                                            ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                              child: Image.file(
-                                                f,
-                                                width: 120,
-                                                height: 120,
-                                                fit: BoxFit.cover,
-                                              ),
-                                            ),
-                                            Positioned(
-                                              right: 0,
-                                              top: 0,
-                                              child: IconButton(
-                                                icon: const Icon(Icons.close,
-                                                    color: Colors.red),
-                                                onPressed: () {
-                                                  setState(() {
-                                                    _damagePhotos.remove(f);
-                                                  });
-                                                },
-                                                tooltip: 'Eliminar',
-                                              ),
-                                            ),
-                                          ],
-                                        );
-                                      }).toList(),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      children: _uploadedPhotoPaths.map((path) {
-                                        return Stack(
-                                          children: [
-                                            ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                              child: Image.network(
-                                                urlDoc(
-                                                    url: path,
-                                                    context: context),
-                                                width: 120,
-                                                height: 120,
-                                                fit: BoxFit.cover,
-                                              ),
-                                            ),
-                                            Positioned(
-                                              right: 0,
-                                              top: 0,
-                                              child: IconButton(
-                                                icon: const Icon(Icons.close,
-                                                    color: Colors.red),
-                                                onPressed: () {
-                                                  setState(() {
-                                                    _uploadedPhotoPaths
-                                                        .remove(path);
-                                                  });
-                                                },
-                                                tooltip: 'Eliminar',
-                                              ),
-                                            ),
-                                          ],
-                                        );
-                                      }).toList(),
-                                    )
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                      )
-                  ],
-                ),
-                isActive: _currentStep >= 0,
-                state:
-                    _currentStep > 0 ? StepState.complete : StepState.indexed,
-              ),
-              Step(
-                title: const Text('Paso 2'),
-                content: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (_loadingOptions)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8.0),
-                        child: LinearProgressIndicator(),
-                      ),
-                    const SizedBox(height: 8),
-                    SelectComponent(
-                      label: 'Almacén',
-                      items: _buildItems(_apiOptions),
-                      value: _selectedWarehouse,
-                      // onChanged: (v) => setState(() => _selectedWarehouse = v),
-                      onChanged: null,
-                      validator: (v) => v == null ? 'Requerido' : null,
-                    ),
-                    const SizedBox(height: 12),
-                    const Text('Productos del albarán:'),
-                    const Text('Precio total del albarán: 439.50 €'),
-                    const SizedBox(height: 8),
-                    Column(
-                      children: _selectedProductos.map((p) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 8.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              ItemMesDataTable(
-                                setState: setState,
-                                element: p,
-                                listCard: _selectedProductos,
-                                rowRaw: [
-                                  Flex(
-                                    direction: Axis.vertical,
-                                    children: [
-                                      Text(
-                                        'Producto',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .onPrimary),
-                                      ),
-                                      Text('${p['descripcion']}',
-                                          style: TextStyle(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .onPrimary,
-                                          )),
-                                    ],
-                                  ),
-                                  Flex(
-                                    direction: Axis.vertical,
-                                    children: [
-                                      Text(
-                                        'Cantidad',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .onPrimary),
-                                      ),
-                                      Text('${p['cantidad']}',
-                                          style: TextStyle(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .onPrimary,
-                                          ))
-                                    ],
-                                  ),
-                                  Flex(
-                                    direction: Axis.vertical,
-                                    children: [
-                                      CheckboxListTile(
-                                        contentPadding: EdgeInsets.zero,
-                                        title: Text(
-                                          'Cantidad correcta',
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .onPrimary),
-                                        ),
-                                        value: (p['albaranCheck'] ?? false)
-                                            as bool,
-                                        onChanged: (v) => setState(() {
-                                          p['albaranCheck'] = v ?? false;
-                                        }),
-                                      ),
-                                    ],
-                                  ),
-                                  Flex(
-                                    direction: Axis.vertical,
-                                    children: [
-                                      CheckboxListTile(
-                                        contentPadding: EdgeInsets.zero,
-                                        title: Text(
-                                          'Precio correcto',
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .onPrimary),
-                                        ),
-                                        value:
-                                            (p['priceCheck'] ?? false) as bool,
-                                        onChanged: (v) => setState(() {
-                                          p['priceCheck'] = v ?? false;
-                                        }),
-                                      ),
-                                      Flex(
-                                        direction: Axis.vertical,
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.center,
-                                        children: [
-                                          ElevatedButton.icon(
-                                            onPressed:
-                                                (_selectedWarehouse != null &&
-                                                        ((p['albaranCheck'] ??
-                                                                false) ==
-                                                            true) &&
-                                                        ((p['priceCheck'] ??
-                                                                false) ==
-                                                            true))
-                                                    ? () {
-                                                        if (((p['albaranCheck'] ??
-                                                                    false) ==
-                                                                true) &&
-                                                            ((p['priceCheck'] ??
-                                                                    false) ==
-                                                                true)) {
-                                                          showDialog(
-                                                            context: context,
-                                                            builder: (context) {
-                                                              dynamic
-                                                                  _dialogSelectedWarehouse =
-                                                                  null;
-                                                              TextEditingController
-                                                                  _obsController =
-                                                                  TextEditingController();
-                                                              return AlertDialog(
-                                                                title: const Text(
-                                                                    'Guardado temporal'),
-                                                                content:
-                                                                    SingleChildScrollView(
-                                                                  child: Column(
-                                                                    children: [
-                                                                      TextSingleComponent(
-                                                                          textContent:
-                                                                              'Indique a cual Ubicación interna debera guardarse.'),
-                                                                      SizedBox(
-                                                                          height:
-                                                                              12),
-                                                                      SelectComponent(
-                                                                        label:
-                                                                            'Ubicación interna',
-                                                                        items: _buildSlotItems(
-                                                                            _receptionSlots),
-                                                                        value:
-                                                                            _dialogSelectedWarehouse,
-                                                                        onChanged:
-                                                                            (v) {
-                                                                          _dialogSelectedWarehouse =
-                                                                              v;
-                                                                        },
-                                                                        validator: (v) => v ==
-                                                                                null
-                                                                            ? 'Requerido'
-                                                                            : null,
-                                                                      ),
-                                                                      SizedBox(
-                                                                          height:
-                                                                              12),
-                                                                    ],
-                                                                  ),
-                                                                ),
-                                                                actions: [
-                                                                  TextButton(
-                                                                    onPressed: () =>
-                                                                        Navigator.of(context)
-                                                                            .pop(),
-                                                                    child: const Text(
-                                                                        'Cancelar'),
-                                                                  ),
-                                                                  ElevatedButton(
-                                                                    onPressed:
-                                                                        () async {
-                                                                      if (_dialogSelectedWarehouse ==
-                                                                          null) {
-                                                                        ScaffoldMessenger.of(context)
-                                                                            .showSnackBar(
-                                                                          const SnackBar(
-                                                                              content: Text('Seleccione un ubicación interna')),
-                                                                        );
-                                                                        return;
-                                                                      }
-                                                                      // handleSubmit(
-                                                                      //     sel,
-                                                                      //     _dialogSelectedWarehouse,
-                                                                      //     _obsController.text);
-                                                                      handleSender(
-                                                                          p,
-                                                                          _dialogSelectedWarehouse,
-                                                                          _obsController
-                                                                              .text);
-                                                                    },
-                                                                    child: const Text(
-                                                                        'Confirmar'),
-                                                                  ),
-                                                                ],
-                                                              );
-                                                            },
-                                                          );
-                                                        } else {
-                                                          handleSubmitForProduct(
-                                                              p);
-                                                        }
-                                                      }
-                                                    : null,
-                                            icon: const Icon(Icons.save),
-                                            label: const Text('Guardar item'),
-                                          ),
-                                          if (!(((p['albaranCheck'] ?? false) ==
-                                                  true) &&
-                                              ((p['priceCheck'] ?? false) ==
-                                                  true)))
-                                            ElevatedButton.icon(
-                                              style: ElevatedButton.styleFrom(
-                                                fixedSize: Size(200, 50),
-                                                backgroundColor: Colors.white,
-                                                foregroundColor: Colors.red,
-                                              ),
-                                              onPressed: () async {
-                                                if (!mounted) return;
-                                                showDialog(
-                                                  context: context,
-                                                  builder: (context) {
-                                                    dynamic
-                                                        _dialogSelectedWarehouse =
-                                                        null;
-                                                    TextEditingController
-                                                        _obsController =
-                                                        TextEditingController();
-                                                    return AlertDialog(
-                                                      title: const Text(
-                                                          'Reportar incidencia'),
-                                                      content:
-                                                          SingleChildScrollView(
-                                                        child: Column(
-                                                          children: [
-                                                            TextSingleComponent(
-                                                                textContent:
-                                                                    'Indique a cual Ubicación interna debera guardarse esta solicitud.'),
-                                                            SizedBox(
-                                                                height: 12),
-                                                            SelectComponent(
-                                                              label:
-                                                                  'Ubicación interna',
-                                                              items: _buildSlotItems(
-                                                                  _quarantineSlots),
-                                                              value:
-                                                                  _dialogSelectedWarehouse,
-                                                              onChanged: (v) {
-                                                                _dialogSelectedWarehouse =
-                                                                    v;
-                                                              },
-                                                              validator: (v) =>
-                                                                  v == null
-                                                                      ? 'Requerido'
-                                                                      : null,
-                                                            ),
-                                                            SizedBox(
-                                                                height: 12),
-                                                            TextFormField(
-                                                              controller:
-                                                                  _obsController,
-                                                              maxLines: 3,
-                                                              decoration:
-                                                                  const InputDecoration(
-                                                                labelText:
-                                                                    'Observaciones',
-                                                                border:
-                                                                    OutlineInputBorder(),
-                                                              ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                      actions: [
-                                                        TextButton(
-                                                          onPressed: () =>
-                                                              Navigator.of(
-                                                                      context)
-                                                                  .pop(),
-                                                          child: const Text(
-                                                              'Cancelar'),
-                                                        ),
-                                                        ElevatedButton(
-                                                          onPressed: () async {
-                                                            if (_dialogSelectedWarehouse ==
-                                                                null) {
-                                                              ScaffoldMessenger
-                                                                      .of(context)
-                                                                  .showSnackBar(
-                                                                const SnackBar(
-                                                                    content: Text(
-                                                                        'Seleccione un almacén')),
-                                                              );
-                                                              return;
-                                                            }
-                                                            handleSubmitReport(
-                                                                p,
-                                                                _dialogSelectedWarehouse,
-                                                                _obsController
-                                                                    .text);
-                                                          },
-                                                          child: const Text(
-                                                              'Confirmar'),
-                                                        ),
-                                                      ],
-                                                    );
-                                                  },
-                                                );
-                                              },
-                                              icon: const Icon(Icons.report),
-                                              label: const Text(
-                                                  'Reportar al sistema de incidencias'),
-                                            ),
-                                        ],
-                                      )
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    if (_selectedProductos.isNotEmpty) ...[],
-                  ],
-                ),
-                isActive: _currentStep >= 1,
-                state:
-                    _currentStep > 1 ? StepState.complete : StepState.indexed,
-              ),
-              // Step(
-              //   title: const Text('Paso 3'),
-              //   content: SingleChildScrollView(
-              //     child: Column(
-              //       crossAxisAlignment: CrossAxisAlignment.start,
-              //       children: [
-              //         const Text('Indique la cantidad de artículos validados'),
-              //         const SizedBox(height: 8),
-              //         if (_selectedProductos.isEmpty)
-              //           const Text('No hay productos seleccionados'),
-              //         if (_selectedProductos.isNotEmpty)
-              //           Column(
-              //             children: _selectedProductos.map((p) {
-              //               final String id = p['productoId'].toString();
-              //               final int max = (p['cantidad'] is int)
-              //                   ? p['cantidad'] as int
-              //                   : int.tryParse('${p['cantidad']}') ?? 0;
-              //               final int current = _validatedCountsById[id] ?? max;
-              //               return ListTile(
-              //                 dense: true,
-              //                 contentPadding: EdgeInsets.zero,
-              //                 title: Text('${p['descripcion']}'),
-              //                 subtitle: Text('Máx: $max'),
-              //                 trailing: Row(
-              //                   mainAxisSize: MainAxisSize.min,
-              //                   children: [
-              //                     IconButton(
-              //                       icon:
-              //                           const Icon(Icons.remove_circle_outline),
-              //                       onPressed: () {
-              //                         setState(() {
-              //                           final int cur =
-              //                               _validatedCountsById[id] ?? 1;
-              //                           if (cur > 1)
-              //                             _validatedCountsById[id] = cur - 1;
-              //                         });
-              //                       },
-              //                       tooltip: 'Disminuir',
-              //                     ),
-              //                     SizedBox(
-              //                       width: 64,
-              //                       child: TextFormField(
-              //                         initialValue: '$current',
-              //                         keyboardType: TextInputType.number,
-              //                         textAlign: TextAlign.center,
-              //                         onChanged: (v) {
-              //                           final int? val = int.tryParse(v);
-              //                           setState(() {
-              //                             final int clamped =
-              //                                 (val == null || val < 1)
-              //                                     ? 1
-              //                                     : (val > max ? max : val);
-              //                             _validatedCountsById[id] = clamped;
-              //                           });
-              //                         },
-              //                       ),
-              //                     ),
-              //                     IconButton(
-              //                       icon: const Icon(Icons.add_circle_outline),
-              //                       onPressed: () {
-              //                         setState(() {
-              //                           final int cur =
-              //                               _validatedCountsById[id] ?? 0;
-              //                           if (cur < max)
-              //                             _validatedCountsById[id] = cur + 1;
-              //                         });
-              //                       },
-              //                       tooltip: 'Aumentar',
-              //                     ),
-              //                   ],
-              //                 ),
-              //               );
-              //             }).toList(),
-              //           ),
-              //       ],
-              //     ),
-              //   ),
-              //   isActive: _currentStep >= 2,
-              //   state:
-              //       _currentStep == 2 ? StepState.editing : StepState.indexed,
-              // ),
-            ])
-      ],
       goBack: true,
       codeTitle: 'Formulario de Albarán SGA',
       listWidgetBaseAppBar: [],
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      widgetList: [
+        if (_loadingOptions) const LinearProgressIndicator(),
+        Stepper(
+          physics: const NeverScrollableScrollPhysics(),
+          currentStep: _currentStep,
+          onStepContinue: _onStepContinue,
+          onStepCancel: _onStepCancel,
+          controlsBuilder: (ctx, details) {
+            final canContinue = _canContinue();
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  if (canContinue)
+                    ElevatedButton(
+                      onPressed: details.onStepContinue,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                      child: const Text('Continuar'),
+                    ),
+                  if (_currentStep > 0) ...[
+                    const SizedBox(width: 8),
+                    OutlinedButton(
+                      onPressed: details.onStepCancel,
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                      child: const Text('Anterior'),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+          steps: [
+            _buildStep0(primary),
+            _buildStep1(primary),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ── Step 0: Embalaje ──────────────────────────────────────────────────────
+
+  Step _buildStep0(Color primary) {
+    return Step(
+      title: const Text('Estado del embalaje'),
+      isActive: _currentStep >= 0,
+      state: _currentStep > 0 ? StepState.complete : StepState.indexed,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 4),
+          Text(
+            '¿Algún embalaje presenta golpes o deterioro?',
+            style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w500,
+                color: Colors.grey.shade800),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _OptionCard(
+                  label: 'Sí, hay daños',
+                  icon: Icons.warning_amber_rounded,
+                  selected: _packagingDamaged == true,
+                  selectedColor: Colors.orange.shade600,
+                  onTap: () => setState(() => _packagingDamaged = true),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _OptionCard(
+                  label: 'Sin daños',
+                  icon: Icons.check_circle_outline,
+                  selected: _packagingDamaged == false,
+                  selectedColor: primary,
+                  onTap: () => setState(() {
+                    _packagingDamaged = false;
+                    _damagePhotos.clear();
+                  }),
+                ),
+              ),
+            ],
+          ),
+          if (_packagingDamaged == true) ...[
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.orange.shade50,
+                border: Border.all(color: Colors.orange.shade200),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.camera_alt_outlined,
+                          color: Colors.orange.shade700, size: 18),
+                      const SizedBox(width: 8),
+                      Text('Fotografías del daño',
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.orange.shade800)),
+                      const Spacer(),
+                      Text(
+                          '${_damagePhotos.length + _uploadedPhotoPaths.length} foto(s)',
+                          style: TextStyle(
+                              fontSize: 11.5, color: Colors.orange.shade700)),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final File? img = await imageCamera();
+                        if (img != null) setState(() => _damagePhotos.add(img));
+                      },
+                      icon: const Icon(Icons.add_a_photo, size: 18),
+                      label: const Text('Tomar foto'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.orange.shade700,
+                        side: BorderSide(color: Colors.orange.shade300),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                  ),
+                  if (_damagePhotos.isNotEmpty ||
+                      _uploadedPhotoPaths.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ..._damagePhotos.map((f) => _PhotoThumb(
+                              child: Image.file(f,
+                                  width: 90, height: 90, fit: BoxFit.cover),
+                              onRemove: () =>
+                                  setState(() => _damagePhotos.remove(f)),
+                            )),
+                        ..._uploadedPhotoPaths.map((path) => _PhotoThumb(
+                              child: Image.network(
+                                  urlDoc(url: path, context: context),
+                                  width: 90,
+                                  height: 90,
+                                  fit: BoxFit.cover),
+                              onRemove: () => setState(
+                                  () => _uploadedPhotoPaths.remove(path)),
+                            )),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 4),
+        ],
+      ),
+    );
+  }
+
+  // ── Step 1: Revisión ──────────────────────────────────────────────────────
+
+  Step _buildStep1(Color primary) {
+    return Step(
+      title: const Text('Revisión de productos'),
+      isActive: _currentStep >= 1,
+      state: _currentStep > 1 ? StepState.complete : StepState.indexed,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 4),
+          SelectComponent(
+            label: 'Almacén',
+            items: _buildItems(_apiOptions),
+            value: _selectedWarehouse,
+            onChanged: null,
+            validator: (v) => v == null ? 'Requerido' : null,
+          ),
+          const SizedBox(height: 16),
+          if (_selectedProductos.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: Text('Todos los productos han sido procesados',
+                    style: TextStyle(color: Colors.grey)),
+              ),
+            )
+          else ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: primary.withOpacity(0.07),
+                border: Border.all(color: primary.withOpacity(0.28)),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 11,
+                    backgroundColor: primary,
+                    child: Text(
+                      '${_selectedProductos.length}',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${_selectedProductos.length} producto(s) pendiente(s)',
+                    style: TextStyle(
+                        color: primary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+            ),
+            ..._selectedProductos.map((p) => _buildProductCard(p, primary)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProductCard(Map<String, dynamic> p, Color primary) {
+    final allChecked = (p['albaranCheck'] ?? false) == true &&
+        (p['priceCheck'] ?? false) == true;
+    final desc = p['descripcion']?.toString() ?? '';
+    final qty = p['cantidad']?.toString() ?? '0';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(
+          color: allChecked ? primary : Colors.grey.shade200,
+          width: allChecked ? 1.5 : 1,
+        ),
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: [
+          BoxShadow(
+              color: allChecked
+                  ? primary.withOpacity(0.07)
+                  : Colors.black.withOpacity(0.04),
+              blurRadius: 6,
+              offset: const Offset(0, 2)),
+        ],
+      ),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(desc,
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '$qty uds',
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey.shade700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // Checkboxes
+          _CheckRow(
+            label: 'Cantidad correcta',
+            value: (p['albaranCheck'] ?? false) as bool,
+            primary: primary,
+            onChanged: (v) => setState(() => p['albaranCheck'] = v ?? false),
+          ),
+          const SizedBox(height: 4),
+          _CheckRow(
+            label: 'Precio correcto',
+            value: (p['priceCheck'] ?? false) as bool,
+            primary: primary,
+            onChanged: (v) => setState(() => p['priceCheck'] = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          const Divider(height: 1),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _showReportDialog(p),
+                  icon: const Icon(Icons.flag_outlined, size: 16),
+                  label: const Text('Incidencia'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.red.shade600,
+                    side: BorderSide(color: Colors.red.shade200),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: (allChecked && _selectedWarehouse != null)
+                      ? () => _showSaveDialog(p)
+                      : null,
+                  icon: const Icon(Icons.save_outlined, size: 16),
+                  label: const Text('Guardar'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Sub-widgets ──────────────────────────────────────────────────────────────
+
+class _OptionCard extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final Color selectedColor;
+  final VoidCallback onTap;
+
+  const _OptionCard({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.selectedColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+        decoration: BoxDecoration(
+          color: selected ? selectedColor.withOpacity(0.07) : Colors.white,
+          border: Border.all(
+            color: selected ? selectedColor : Colors.grey.shade300,
+            width: selected ? 1.5 : 1,
+          ),
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                      color: selectedColor.withOpacity(0.10),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2))
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon,
+                size: 18,
+                color: selected ? selectedColor : Colors.grey.shade500),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: selected ? selectedColor : Colors.grey.shade700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CheckRow extends StatelessWidget {
+  final String label;
+  final bool value;
+  final Color primary;
+  final ValueChanged<bool?> onChanged;
+
+  const _CheckRow({
+    required this.label,
+    required this.value,
+    required this.primary,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => onChanged(!value),
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+        child: Row(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: value ? primary : Colors.transparent,
+                border: Border.all(
+                    color: value ? primary : Colors.grey.shade400, width: 1.5),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: value
+                  ? const Icon(Icons.check, size: 14, color: Colors.white)
+                  : null,
+            ),
+            const SizedBox(width: 10),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                color: value ? Colors.grey.shade800 : Colors.grey.shade600,
+                fontWeight: value ? FontWeight.w500 : FontWeight.normal,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PhotoThumb extends StatelessWidget {
+  final Widget child;
+  final VoidCallback onRemove;
+
+  const _PhotoThumb({required this.child, required this.onRemove});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: SizedBox(width: 90, height: 90, child: child),
+        ),
+        Positioned(
+          right: 2,
+          top: 2,
+          child: GestureDetector(
+            onTap: onRemove,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.55),
+                shape: BoxShape.circle,
+              ),
+              padding: const EdgeInsets.all(3),
+              child: const Icon(Icons.close, size: 14, color: Colors.white),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
