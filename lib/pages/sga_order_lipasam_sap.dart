@@ -240,6 +240,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                           'unit_measure': item['MEINS'],
                           'n_position_order': item['BNFPO'],
                           'cantidad_pendiente': item['MENGE_PDTE'],
+                          'preis': item['PREIS'],
                         };
                         final idx = _itemsSeleccionados.indexWhere(
                           (s) => s['n_position_order'] == item['BNFPO'],
@@ -323,6 +324,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
           'unidadMedida': e['unit_measure'],
           'codigoArticulo': e['codeSku'],
           'short_desc': e['short_desc'],
+          'preis': e['preis'],
         };
       }).toList();
 
@@ -361,6 +363,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
           "quantityValidated": e['cantidad'],
           "unit_measure": e['unidadMedida'],
           "short_desc": e['short_desc'],
+          "unit_price": double.tryParse(e['preis']?.toString() ?? '0') ?? 0.0,
         };
       }).toList();
       await handleSubmitForProduct(products,

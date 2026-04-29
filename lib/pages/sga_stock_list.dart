@@ -15,6 +15,7 @@ class _SgaStockListState extends State<SgaStockList> {
     return MesDataTablePage(
       codeTitle: 'Stock',
       urlGet: 'api/v1/sga/location/slots/stock/list',
+      moreFilters: '&include_quarantine=true',
       reload: reloder,
       longstring: 50,
       onClick: (element) async {},

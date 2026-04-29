@@ -63,7 +63,7 @@ class _GmaoRemplamentForOperationPageState
                         if (listing.isEmpty || isOneValidate.isEmpty) {
                           ScaffoldMessenger.of(context).showSnackBar(
                               snackBarFinalError(
-                                  'Debes selecionar repuestos y la cantidad de repuestos debe ser mayor a 0'));
+                                  'Debes seleccionar repuestos y la cantidad de repuestos debe ser mayor a 0'));
                         } else {
                           final List forBackend = [];
                           for (var element in isOneValidate) {

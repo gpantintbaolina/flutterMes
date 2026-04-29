@@ -114,26 +114,6 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> checkDirectUpdate2() async {
     if (!Platform.isAndroid) return;
-    try {
-      final updateInfo = await GetHttpClientCustom()
-          .getUrlAdmin(
-            context: context,
-            mounted: mounted,
-            urlPath: 'api/v1/apk/$currentVersion',
-          )
-          .timeout(
-            NetworkConstants.requestTimeout,
-            onTimeout: () =>
-                throw TimeoutException(NetworkConstants.timeoutMessage),
-          );
-      if (updateInfo['data'] == true && mounted) {
-        downloadApk();
-      }
-    } on TimeoutException {
-      // Sin respuesta; omitir comprobación de actualización
-    } catch (e) {
-      print('checkDirectUpdate2: $e');
-    }
   }
 
   downloadApk() {

@@ -50,6 +50,14 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
   dynamic _selectedWarehouse;
   List<dynamic> _receptionSlots = [];
   List<dynamic> _quarantineSlots = [];
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   // ── Step navigation ──────────────────────────────────────────────────────
 
@@ -250,6 +258,21 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
 
   handleSender(sel, slot, text) async {
     try {
+      List<String> uploadedPaths = [];
+      if (_damagePhotos.isNotEmpty) {
+        final uploadData = FormData();
+        await multipleFiles(
+            images: _damagePhotos, formData: uploadData, label: 'files[]');
+        final Response upRes = await GetHttpClientCustom().postDio(
+          context: context,
+          urlPath: 'api/v1/sga/upload/locationsv2',
+          jsonData: uploadData,
+        );
+        final List dataRes = jsonDecode(upRes.data)['data'];
+        uploadedPaths = dataRes.map((e) => e.toString()).toList();
+      }
+      final allImages = [..._uploadedPhotoPaths, ...uploadedPaths];
+
       await GetHttpClientCustom().postDio(
         context: context,
         urlPath:
@@ -257,6 +280,7 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
         jsonData: FormData.fromMap({
           'action': 'validated',
           'slot_id': slot,
+          'images_report': jsonEncode(allImages),
         }),
       );
       if (mounted) {
@@ -324,6 +348,21 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
 
   reportToIncident(e, slotId, textReport) async {
     try {
+      List<String> uploadedPaths = [];
+      if (_damagePhotos.isNotEmpty) {
+        final uploadData = FormData();
+        await multipleFiles(
+            images: _damagePhotos, formData: uploadData, label: 'files[]');
+        final Response upRes = await GetHttpClientCustom().postDio(
+          context: context,
+          urlPath: 'api/v1/sga/upload/locationsv2',
+          jsonData: uploadData,
+        );
+        final List dataRes = jsonDecode(upRes.data)['data'];
+        uploadedPaths = dataRes.map((e) => e.toString()).toList();
+      }
+      final allImages = [..._uploadedPhotoPaths, ...uploadedPaths];
+
       final Response res = await GetHttpClientCustom().postDio(
         context: context,
         urlPath:
@@ -333,6 +372,7 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
           "slot_id": slotId,
           "observations": textReport ?? "Incidencia reportada sin descripción",
           "type_id": 2,
+          "images_report": jsonEncode(allImages),
         }),
       );
       final data = jsonDecode(res.data)['data'];
@@ -607,6 +647,8 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
+  String _fmt(double v) => '${v.toStringAsFixed(2).replaceAll('.', ',')} €';
+
   List<DropdownMenuItem> _buildItems(List opts) {
     return opts.map((o) {
       if (o is Map) {
@@ -647,14 +689,22 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
             double.tryParse('${p['quantity_validated'] ?? p['quantity'] ?? 0}')
                     ?.toInt() ??
                 0;
+        final price = double.tryParse(
+                '${p['unit_price'] ?? p['price'] ?? p['precio_unitario'] ?? p['precio'] ?? 0}') ??
+            0.0;
+        final code = p['sku_code']?.toString() ??
+            p['code_sku']?.toString() ??
+            p['code']?.toString() ??
+            '';
         return {
           'productoId': p['id'],
           'descripcion': name,
           'nameProduct': name,
+          'codigoArticulo': code,
           'cantidad': qty,
           'quantityValidated': qty,
           'unidadMedida': p['unit_measure']?.toString() ?? 'unidad',
-          'precioUnitario': 0.0,
+          'precioUnitario': price,
           'albaranCheck': false,
           'priceCheck': false,
           'article_id': p['article_id'] ?? p['id'],
@@ -906,49 +956,147 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
             validator: (v) => v == null ? 'Requerido' : null,
           ),
           const SizedBox(height: 16),
-          if (_selectedProductos.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(
-                child: Text('Todos los productos han sido procesados',
-                    style: TextStyle(color: Colors.grey)),
-              ),
-            )
-          else ...[
-            Container(
+          // Total price banner (from original products list)
+          Builder(builder: (ctx) {
+            final total = widget.products.fold<double>(0, (sum, p) {
+              final price = double.tryParse(
+                      '${p['unit_price'] ?? p['price'] ?? p['precio_unitario'] ?? p['precio'] ?? 0}') ??
+                  0.0;
+              final qty = double.tryParse(
+                      '${p['quantity_validated'] ?? p['quantity'] ?? 0}') ??
+                  0;
+              return sum + price * qty;
+            });
+            if (total <= 0) return const SizedBox.shrink();
+            return Container(
               margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: primary.withOpacity(0.07),
-                border: Border.all(color: primary.withOpacity(0.28)),
+                color: Colors.white,
+                border: Border.all(color: Colors.grey.shade200),
                 borderRadius: BorderRadius.circular(8),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.04),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1)),
+                ],
               ),
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 11,
-                    backgroundColor: primary,
-                    child: Text(
-                      '${_selectedProductos.length}',
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold),
-                    ),
-                  ),
+                  Icon(Icons.receipt_outlined,
+                      size: 18, color: Colors.grey.shade600),
                   const SizedBox(width: 8),
+                  Text('Total albarán',
+                      style: TextStyle(
+                          fontSize: 12.5, color: Colors.grey.shade600)),
+                  const Spacer(),
                   Text(
-                    '${_selectedProductos.length} producto(s) pendiente(s)',
-                    style: TextStyle(
-                        color: primary,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500),
+                    _fmt(total),
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
+            );
+          }),
+
+          if (_selectedProductos.isNotEmpty) ...[
+            // Search
+            TextField(
+              controller: _searchController,
+              decoration: InputDecoration(
+                hintText: 'Buscar por nombre o código',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () => setState(() {
+                          _searchQuery = '';
+                          _searchController.clear();
+                        }),
+                      )
+                    : null,
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                contentPadding:
+                    const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+                isDense: true,
+              ),
+              onChanged: (v) => setState(() => _searchQuery = v),
             ),
-            ..._selectedProductos.map((p) => _buildProductCard(p, primary)),
+            const SizedBox(height: 12),
           ],
+
+          Builder(builder: (ctx) {
+            final filtered = _selectedProductos.where((p) {
+              if (_searchQuery.trim().isEmpty) return true;
+              final q = _searchQuery.trim().toLowerCase();
+              final name = (p['descripcion'] ?? '').toString().toLowerCase();
+              final code = (p['codigoArticulo'] ?? '').toString().toLowerCase();
+              return name.contains(q) || code.contains(q);
+            }).toList();
+
+            if (_selectedProductos.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(
+                  child: Text('Todos los productos han sido procesados',
+                      style: TextStyle(color: Colors.grey)),
+                ),
+              );
+            }
+            if (filtered.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(
+                  child: Text('Sin resultados',
+                      style: TextStyle(color: Colors.grey)),
+                ),
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: primary.withOpacity(0.07),
+                    border: Border.all(color: primary.withOpacity(0.28)),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 11,
+                        backgroundColor: primary,
+                        child: Text(
+                          '${_selectedProductos.length}',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _searchQuery.isNotEmpty
+                            ? '${filtered.length} de ${_selectedProductos.length} producto(s)'
+                            : '${_selectedProductos.length} producto(s) pendiente(s)',
+                        style: TextStyle(
+                            color: primary,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                ),
+                ...filtered.map((p) => _buildProductCard(p, primary)),
+              ],
+            );
+          }),
         ],
       ),
     );
@@ -958,7 +1106,12 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
     final allChecked = (p['albaranCheck'] ?? false) == true &&
         (p['priceCheck'] ?? false) == true;
     final desc = p['descripcion']?.toString() ?? '';
-    final qty = p['cantidad']?.toString() ?? '0';
+    final code = p['codigoArticulo']?.toString() ?? '';
+    final qtyInt = (p['cantidad'] is int)
+        ? p['cantidad'] as int
+        : int.tryParse('${p['cantidad']}') ?? 0;
+    final unitPrice = (p['precioUnitario'] as double?) ?? 0.0;
+    final lineTotal = unitPrice * qtyInt;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -982,6 +1135,23 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (code.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(code,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey,
+                    letterSpacing: 0.5,
+                  )),
+            ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -998,7 +1168,7 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  '$qty uds',
+                  '$qtyInt uds',
                   style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -1007,7 +1177,23 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          // Price info
+          Row(
+            children: [
+              _PriceChip(
+                  label: 'Precio/ud',
+                  value: _fmt(unitPrice),
+                  dim: unitPrice == 0),
+              const SizedBox(width: 12),
+              _PriceChip(
+                  label: 'Total línea',
+                  value: _fmt(lineTotal),
+                  dim: lineTotal == 0,
+                  highlight: lineTotal > 0),
+            ],
+          ),
+          const SizedBox(height: 10),
           // Checkboxes
           _CheckRow(
             label: 'Cantidad correcta',
@@ -1173,6 +1359,44 @@ class _CheckRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PriceChip extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool dim;
+  final bool highlight;
+
+  const _PriceChip({
+    required this.label,
+    required this.value,
+    this.dim = false,
+    this.highlight = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return RichText(
+      text: TextSpan(
+        style: TextStyle(
+            fontSize: 11.5, color: dim ? Colors.grey.shade400 : Colors.black87),
+        children: [
+          TextSpan(
+            text: '$label: ',
+            style: const TextStyle(
+                fontWeight: FontWeight.w500, color: Colors.black54),
+          ),
+          TextSpan(
+            text: value,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: highlight ? Colors.black87 : null,
+            ),
+          ),
+        ],
       ),
     );
   }
