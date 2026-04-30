@@ -675,7 +675,8 @@ class _DashboardPageState extends State<DashboardPage> {
                 }),
           ],
           widgetList: [
-            Center(
+            SafeArea(
+            child: Center(
               child: Container(
                 // height: MediaQuery.of(context).size.height - 48,
                 width: MediaQuery.of(context).size.width,
@@ -839,6 +840,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   ],
                 ),
               ),
+            ),
             ),
           ]);
     });

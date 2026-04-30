@@ -566,7 +566,8 @@ class _SgaPickingState extends State<SgaPicking> {
             }
             return Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ElevatedButton(
                     onPressed: (_canComplete && !_loadingComplete)
@@ -587,7 +588,7 @@ class _SgaPickingState extends State<SgaPicking> {
                           )
                         : const Text('Completar orden'),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(height: 6),
                   OutlinedButton(
                     onPressed:
                         _loadingComplete || _loadingDetail ? null : _reset,
@@ -1003,50 +1004,46 @@ class _SgaPickingState extends State<SgaPicking> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              if (skuCode.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(skuCode,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.grey,
-                        letterSpacing: 0.5,
-                      )),
-                ),
-              const Spacer(),
-              if (confirmed)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Colors.green.shade50,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.check_circle,
-                          size: 12, color: Colors.green.shade600),
-                      const SizedBox(width: 4),
-                      Text('Recogido',
-                          style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.green.shade700,
-                              fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-            ],
-          ),
+          if (skuCode.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(skuCode,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey,
+                    letterSpacing: 0.5,
+                  )),
+            ),
+          if (confirmed)
+            Container(
+              margin: const EdgeInsets.only(bottom: 4),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: Colors.green.shade50,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.check_circle,
+                      size: 12, color: Colors.green.shade600),
+                  const SizedBox(width: 4),
+                  Text('Recogido',
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.green.shade700,
+                          fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
           if (shortDesc.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(shortDesc,
@@ -1307,7 +1304,8 @@ class _PickingSlotPickerSheetState extends State<_PickingSlotPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    return Padding(
+    return SafeArea(
+      child: Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
         left: 16,
@@ -1482,6 +1480,7 @@ class _PickingSlotPickerSheetState extends State<_PickingSlotPickerSheet> {
             ),
           const SizedBox(height: 16),
         ],
+      ),
       ),
     );
   }

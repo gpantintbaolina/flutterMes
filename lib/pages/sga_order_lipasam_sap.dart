@@ -838,51 +838,50 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          if (matnr.isNotEmpty)
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 4),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.grey.shade100,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(matnr,
-                                  style: const TextStyle(
-                                    fontFamily: 'monospace',
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.grey,
-                                    letterSpacing: 0.5,
-                                  )),
+                      if (matnr.isNotEmpty)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(matnr,
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.grey,
+                                letterSpacing: 0.5,
+                              )),
+                        ),
+                      if (isAdded)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: primary.withOpacity(0.10),
+                              borderRadius: BorderRadius.circular(20),
                             ),
-                          const Spacer(),
-                          if (isAdded)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: primary.withOpacity(0.10),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.check_circle,
-                                      size: 12, color: primary),
-                                  const SizedBox(width: 4),
-                                  Text('Validado: $addedQty',
-                                      style: TextStyle(
-                                          fontSize: 11,
-                                          color: primary,
-                                          fontWeight: FontWeight.w600)),
-                                ],
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.check_circle,
+                                    size: 12, color: primary),
+                                const SizedBox(width: 4),
+                                Text('Validado: $addedQty',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: primary,
+                                        fontWeight: FontWeight.w600)),
+                              ],
                             ),
-                        ],
-                      ),
+                          ),
+                        ),
                       if (txz01.isNotEmpty)
                         Text(txz01,
                             style: const TextStyle(

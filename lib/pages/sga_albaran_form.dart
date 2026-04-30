@@ -142,21 +142,27 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
 
   // ── Submit handlers ──────────────────────────────────────────────────────
 
+  Future<List<String>> _uploadDamagePhotos() async {
+    List<String> uploadedPaths = [];
+    if (_damagePhotos.isNotEmpty) {
+      final uploadData = FormData();
+      await multipleFiles(
+          images: _damagePhotos, formData: uploadData, label: 'files[]');
+      final Response upRes = await GetHttpClientCustom().postDio(
+        context: context,
+        urlPath: 'api/v1/sga/upload/locationsv2',
+        jsonData: uploadData,
+      );
+      final List dataRes = jsonDecode(upRes.data)['data'];
+      uploadedPaths = dataRes.map((e) => e.toString()).toList();
+    }
+    return uploadedPaths;
+  }
+
   handleSubmit() async {
     try {
-      List<String> uploadedPaths = [];
-      if (_damagePhotos.isNotEmpty) {
-        final uploadData = FormData();
-        await multipleFiles(
-            images: _damagePhotos, formData: uploadData, label: 'files[]');
-        final Response upRes = await GetHttpClientCustom().postDio(
-          context: context,
-          urlPath: 'api/v1/sga/upload/locationsv2',
-          jsonData: uploadData,
-        );
-        final List dataRes = jsonDecode(upRes.data)['data'];
-        uploadedPaths = dataRes.map((e) => e.toString()).toList();
-      }
+      final uploadedPaths =
+          _damagePhotos.isNotEmpty ? await _uploadDamagePhotos() : <String>[];
       final formData = FormData.fromMap({
         'id': widget.idForm,
         'date': DateTime.now().toIso8601String(),
@@ -198,19 +204,6 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
       return;
     }
     try {
-      List<String> uploadedPaths = [];
-      if (_damagePhotos.isNotEmpty) {
-        final uploadData = FormData();
-        await multipleFiles(
-            images: _damagePhotos, formData: uploadData, label: 'files[]');
-        final Response upRes = await GetHttpClientCustom().postDio(
-          context: context,
-          urlPath: 'api/v1/sga/upload/locationsv2',
-          jsonData: uploadData,
-        );
-        final List dataRes = jsonDecode(upRes.data)['data'];
-        uploadedPaths = dataRes.map((e) => e.toString()).toList();
-      }
       final formData = FormData.fromMap({
         "action": "validated",
         "slot_id": p['slot_id'],
@@ -258,19 +251,8 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
 
   handleSender(sel, slot, text) async {
     try {
-      List<String> uploadedPaths = [];
-      if (_damagePhotos.isNotEmpty) {
-        final uploadData = FormData();
-        await multipleFiles(
-            images: _damagePhotos, formData: uploadData, label: 'files[]');
-        final Response upRes = await GetHttpClientCustom().postDio(
-          context: context,
-          urlPath: 'api/v1/sga/upload/locationsv2',
-          jsonData: uploadData,
-        );
-        final List dataRes = jsonDecode(upRes.data)['data'];
-        uploadedPaths = dataRes.map((e) => e.toString()).toList();
-      }
+      final uploadedPaths =
+          _damagePhotos.isNotEmpty ? await _uploadDamagePhotos() : <String>[];
       final allImages = [..._uploadedPhotoPaths, ...uploadedPaths];
 
       await GetHttpClientCustom().postDio(
@@ -348,19 +330,8 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
 
   reportToIncident(e, slotId, textReport) async {
     try {
-      List<String> uploadedPaths = [];
-      if (_damagePhotos.isNotEmpty) {
-        final uploadData = FormData();
-        await multipleFiles(
-            images: _damagePhotos, formData: uploadData, label: 'files[]');
-        final Response upRes = await GetHttpClientCustom().postDio(
-          context: context,
-          urlPath: 'api/v1/sga/upload/locationsv2',
-          jsonData: uploadData,
-        );
-        final List dataRes = jsonDecode(upRes.data)['data'];
-        uploadedPaths = dataRes.map((e) => e.toString()).toList();
-      }
+      final uploadedPaths =
+          _damagePhotos.isNotEmpty ? await _uploadDamagePhotos() : <String>[];
       final allImages = [..._uploadedPhotoPaths, ...uploadedPaths];
 
       final Response res = await GetHttpClientCustom().postDio(
@@ -429,103 +400,105 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
       builder: (ctx) {
         dynamic selectedSlot;
         return StatefulBuilder(
-          builder: (ctx, setSheet) => Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(ctx).viewInsets.bottom,
-              left: 20,
-              right: 20,
-              top: 20,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Handle
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                // Header
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
+          builder: (ctx, setSheet) => SafeArea(
+            child: Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(ctx).viewInsets.bottom,
+                left: 20,
+                right: 20,
+                top: 20,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Handle
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
-                        color: primary.withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(8),
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
                       ),
-                      child:
-                          Icon(Icons.save_outlined, color: primary, size: 20),
                     ),
-                    const SizedBox(width: 12),
-                    const Text('Guardar en ubicación',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                // Producto
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade50,
-                    border: Border.all(color: Colors.grey.shade200),
-                    borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text(
-                    p['descripcion']?.toString() ?? '',
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w600),
+                  // Header
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: primary.withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child:
+                            Icon(Icons.save_outlined, color: primary, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      const Text('Guardar en ubicación',
+                          style: TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.bold)),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 14),
-                SelectComponent(
-                  label: 'Ubicación interna',
-                  items: _buildSlotItems(_receptionSlots),
-                  value: selectedSlot,
-                  onChanged: (v) => setSheet(() => selectedSlot = v),
-                  validator: (v) => v == null ? 'Requerido' : null,
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        style: OutlinedButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
-                        ),
-                        child: const Text('Cancelar'),
-                      ),
+                  const SizedBox(height: 16),
+                  // Producto
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade50,
+                      border: Border.all(color: Colors.grey.shade200),
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: selectedSlot == null
-                            ? null
-                            : () => handleSender(p, selectedSlot, ''),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: primary,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
-                        ),
-                        child: const Text('Confirmar'),
-                      ),
+                    child: Text(
+                      p['descripcion']?.toString() ?? '',
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w600),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-              ],
+                  ),
+                  const SizedBox(height: 14),
+                  SelectComponent(
+                    label: 'Ubicación interna',
+                    items: _buildSlotItems(_receptionSlots),
+                    value: selectedSlot,
+                    onChanged: (v) => setSheet(() => selectedSlot = v),
+                    validator: (v) => v == null ? 'Requerido' : null,
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          style: OutlinedButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                          ),
+                          child: const Text('Cancelar'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: selectedSlot == null
+                              ? null
+                              : () => handleSender(p, selectedSlot, ''),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: primary,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                          ),
+                          child: const Text('Confirmar'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ),
             ),
           ),
         );
@@ -1211,35 +1184,32 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
           const SizedBox(height: 10),
           const Divider(height: 1),
           const SizedBox(height: 8),
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _showReportDialog(p),
-                  icon: const Icon(Icons.flag_outlined, size: 16),
-                  label: const Text('Incidencia'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red.shade600,
-                    side: BorderSide(color: Colors.red.shade200),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                  ),
+              ElevatedButton.icon(
+                onPressed: (allChecked && _selectedWarehouse != null)
+                    ? () => _showSaveDialog(p)
+                    : null,
+                icon: const Icon(Icons.save_outlined, size: 16),
+                label: const Text('Guardar'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: (allChecked && _selectedWarehouse != null)
-                      ? () => _showSaveDialog(p)
-                      : null,
-                  icon: const Icon(Icons.save_outlined, size: 16),
-                  label: const Text('Guardar'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                  ),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                onPressed: () => _showReportDialog(p),
+                icon: const Icon(Icons.flag_outlined, size: 16),
+                label: const Text('Incidencia'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.red.shade600,
+                  side: BorderSide(color: Colors.red.shade200),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
             ],
@@ -1297,12 +1267,15 @@ class _OptionCard extends StatelessWidget {
                 size: 18,
                 color: selected ? selectedColor : Colors.grey.shade500),
             const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: selected ? selectedColor : Colors.grey.shade700,
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? selectedColor : Colors.grey.shade700,
+                ),
               ),
             ),
           ],

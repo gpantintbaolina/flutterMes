@@ -608,7 +608,7 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
                                   await _pickReceptionSlot(warehouseToId);
                               if (slot == null || !mounted) return;
                               await _updateGroupState(5, transferId.toString(),
-                                  slotId: slot['id']);
+                                  saved: qty, slotId: slot['id']);
                             },
                             icon: const Icon(Icons.check_circle_outline,
                                 size: 16),
@@ -728,136 +728,139 @@ class _ReceptionSlotPickerSheetState extends State<_ReceptionSlotPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-        left: 16,
-        right: 16,
-        top: 20,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Seleccionar ubicación de recepción',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _searchCtrl,
-            decoration: InputDecoration(
-              hintText: 'Buscar por código o denominación',
-              prefixIcon: const Icon(Icons.search, size: 20),
-              suffixIcon: _searchCtrl.text.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () {
-                        _searchCtrl.clear();
-                        _onSearch('');
-                      },
-                    )
-                  : null,
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-              isDense: true,
-            ),
-            onChanged: _onSearch,
-          ),
-          const SizedBox(height: 12),
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (_filtered.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(
-                  child: Text('Sin resultados',
-                      style: TextStyle(color: Colors.grey))),
-            )
-          else
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.45),
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: _filtered.length,
-                itemBuilder: (ctx, i) {
-                  final slot = _filtered[i] as Map;
-                  final code = slot['code']?.toString() ?? '';
-                  final denominacion = slot['denominacion']?.toString() ?? '';
-                  final nave = slot['nave']?.toString() ?? '';
-                  final pasillo = slot['pasillo']?.toString() ?? '';
-                  final altura = slot['altura']?.toString() ?? '';
-                  final profundidad = slot['profundidad']?.toString() ?? '';
-                  return GestureDetector(
-                    onTap: () => Navigator.of(context).pop(slot),
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        border: Border.all(color: Colors.grey.shade200),
-                        borderRadius: BorderRadius.circular(10),
-                        boxShadow: [
-                          BoxShadow(
-                              color: Colors.black.withOpacity(0.04),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2)),
-                        ],
-                      ),
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (code.isNotEmpty)
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 4),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.grey.shade100,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(code,
-                                  style: const TextStyle(
-                                    fontFamily: 'monospace',
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.grey,
-                                    letterSpacing: 0.5,
-                                  )),
-                            ),
-                          if (denominacion.isNotEmpty)
-                            Text(denominacion,
-                                style: const TextStyle(
-                                    fontSize: 14, fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 4,
-                            children: [
-                              if (nave.isNotEmpty)
-                                _InfoChip(label: 'Nave', value: nave),
-                              if (pasillo.isNotEmpty)
-                                _InfoChip(label: 'Pasillo', value: pasillo),
-                              if (altura.isNotEmpty)
-                                _InfoChip(label: 'Altura', value: altura),
-                              if (profundidad.isNotEmpty)
-                                _InfoChip(
-                                    label: 'Profundidad', value: profundidad),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+          left: 16,
+          right: 16,
+          top: 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Seleccionar ubicación de recepción',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _searchCtrl,
+              decoration: InputDecoration(
+                hintText: 'Buscar por código o denominación',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _searchCtrl.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          _onSearch('');
+                        },
+                      )
+                    : null,
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                contentPadding:
+                    const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                isDense: true,
               ),
+              onChanged: _onSearch,
             ),
-          const SizedBox(height: 16),
-        ],
+            const SizedBox(height: 12),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_filtered.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(
+                    child: Text('Sin resultados',
+                        style: TextStyle(color: Colors.grey))),
+              )
+            else
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.45),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: _filtered.length,
+                  itemBuilder: (ctx, i) {
+                    final slot = _filtered[i] as Map;
+                    final code = slot['code']?.toString() ?? '';
+                    final denominacion = slot['denominacion']?.toString() ?? '';
+                    final nave = slot['nave']?.toString() ?? '';
+                    final pasillo = slot['pasillo']?.toString() ?? '';
+                    final altura = slot['altura']?.toString() ?? '';
+                    final profundidad = slot['profundidad']?.toString() ?? '';
+                    return GestureDetector(
+                      onTap: () => Navigator.of(context).pop(slot),
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          border: Border.all(color: Colors.grey.shade200),
+                          borderRadius: BorderRadius.circular(10),
+                          boxShadow: [
+                            BoxShadow(
+                                color: Colors.black.withOpacity(0.04),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2)),
+                          ],
+                        ),
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (code.isNotEmpty)
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 4),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.shade100,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(code,
+                                    style: const TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.grey,
+                                      letterSpacing: 0.5,
+                                    )),
+                              ),
+                            if (denominacion.isNotEmpty)
+                              Text(denominacion,
+                                  style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600)),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 12,
+                              runSpacing: 4,
+                              children: [
+                                if (nave.isNotEmpty)
+                                  _InfoChip(label: 'Nave', value: nave),
+                                if (pasillo.isNotEmpty)
+                                  _InfoChip(label: 'Pasillo', value: pasillo),
+                                if (altura.isNotEmpty)
+                                  _InfoChip(label: 'Altura', value: altura),
+                                if (profundidad.isNotEmpty)
+                                  _InfoChip(
+                                      label: 'Profundidad', value: profundidad),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            const SizedBox(height: 16),
+          ],
+        ),
       ),
     );
   }

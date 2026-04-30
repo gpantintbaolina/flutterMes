@@ -736,7 +736,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
                       },
                     ),
                     SizedBox(
-                      width: 52,
+                      width: 72,
                       child: TextField(
                         controller: ctrl,
                         textAlign: TextAlign.center,
@@ -757,8 +757,14 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
                             if (n == null || n == 0) {
                               _selectedQuantities.remove(stockId);
                             } else {
-                              _selectedQuantities[stockId] =
-                                  n > stockQty ? stockQty : n;
+                              final clamped = n > stockQty ? stockQty : n;
+                              _selectedQuantities[stockId] = clamped;
+                              if (clamped != n) {
+                                ctrl.text = clamped.toString();
+                                ctrl.selection = TextSelection.fromPosition(
+                                  TextPosition(offset: ctrl.text.length),
+                                );
+                              }
                             }
                           });
                         },
@@ -945,11 +951,14 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
                       ),
                       onChanged: (v) {
                         final n = int.tryParse(v);
-                        if (n != null && n > saved) {
+                        if (n == null) return;
+                        if (n > saved) {
                           ctrl.text = saved.toString();
                           ctrl.selection = TextSelection.fromPosition(
                             TextPosition(offset: ctrl.text.length),
                           );
+                        } else {
+                          setState(() => _selectedQuantities[stockId] = n);
                         }
                       },
                     ),
@@ -1517,136 +1526,139 @@ class _CrossDockingSlotPickerSheetState
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-        left: 16,
-        right: 16,
-        top: 20,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Ubicación temporal de los artículos',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _searchCtrl,
-            decoration: InputDecoration(
-              hintText: 'Buscar por código o denominación',
-              prefixIcon: const Icon(Icons.search, size: 20),
-              suffixIcon: _searchCtrl.text.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () {
-                        _searchCtrl.clear();
-                        _onSearch('');
-                      },
-                    )
-                  : null,
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-              isDense: true,
-            ),
-            onChanged: _onSearch,
-          ),
-          const SizedBox(height: 12),
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (_filtered.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(
-                  child: Text('Sin resultados',
-                      style: TextStyle(color: Colors.grey))),
-            )
-          else
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.4),
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: _filtered.length,
-                itemBuilder: (ctx, i) {
-                  final slot = _filtered[i] as Map;
-                  final code = slot['code']?.toString() ?? '';
-                  final denominacion = slot['denominacion']?.toString() ?? '';
-                  final nave = slot['nave']?.toString() ?? '';
-                  final pasillo = slot['pasillo']?.toString() ?? '';
-                  final altura = slot['altura']?.toString() ?? '';
-                  final profundidad = slot['profundidad']?.toString() ?? '';
-                  return GestureDetector(
-                    onTap: () => Navigator.of(context).pop(slot),
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        border: Border.all(color: Colors.grey.shade200),
-                        borderRadius: BorderRadius.circular(10),
-                        boxShadow: [
-                          BoxShadow(
-                              color: Colors.black.withOpacity(0.04),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2)),
-                        ],
-                      ),
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (code.isNotEmpty)
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 4),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.grey.shade100,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(code,
-                                  style: const TextStyle(
-                                    fontFamily: 'monospace',
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.grey,
-                                    letterSpacing: 0.5,
-                                  )),
-                            ),
-                          if (denominacion.isNotEmpty)
-                            Text(denominacion,
-                                style: const TextStyle(
-                                    fontSize: 14, fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 4,
-                            children: [
-                              if (nave.isNotEmpty)
-                                _SlotChip(label: 'Nave', value: nave),
-                              if (pasillo.isNotEmpty)
-                                _SlotChip(label: 'Pasillo', value: pasillo),
-                              if (altura.isNotEmpty)
-                                _SlotChip(label: 'Altura', value: altura),
-                              if (profundidad.isNotEmpty)
-                                _SlotChip(
-                                    label: 'Profundidad', value: profundidad),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+          left: 16,
+          right: 16,
+          top: 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Ubicación temporal de los artículos',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _searchCtrl,
+              decoration: InputDecoration(
+                hintText: 'Buscar por código o denominación',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _searchCtrl.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          _onSearch('');
+                        },
+                      )
+                    : null,
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                contentPadding:
+                    const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                isDense: true,
               ),
+              onChanged: _onSearch,
             ),
-          const SizedBox(height: 16),
-        ],
+            const SizedBox(height: 12),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_filtered.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(
+                    child: Text('Sin resultados',
+                        style: TextStyle(color: Colors.grey))),
+              )
+            else
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.4),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: _filtered.length,
+                  itemBuilder: (ctx, i) {
+                    final slot = _filtered[i] as Map;
+                    final code = slot['code']?.toString() ?? '';
+                    final denominacion = slot['denominacion']?.toString() ?? '';
+                    final nave = slot['nave']?.toString() ?? '';
+                    final pasillo = slot['pasillo']?.toString() ?? '';
+                    final altura = slot['altura']?.toString() ?? '';
+                    final profundidad = slot['profundidad']?.toString() ?? '';
+                    return GestureDetector(
+                      onTap: () => Navigator.of(context).pop(slot),
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          border: Border.all(color: Colors.grey.shade200),
+                          borderRadius: BorderRadius.circular(10),
+                          boxShadow: [
+                            BoxShadow(
+                                color: Colors.black.withOpacity(0.04),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2)),
+                          ],
+                        ),
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (code.isNotEmpty)
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 4),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.shade100,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(code,
+                                    style: const TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.grey,
+                                      letterSpacing: 0.5,
+                                    )),
+                              ),
+                            if (denominacion.isNotEmpty)
+                              Text(denominacion,
+                                  style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600)),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 12,
+                              runSpacing: 4,
+                              children: [
+                                if (nave.isNotEmpty)
+                                  _SlotChip(label: 'Nave', value: nave),
+                                if (pasillo.isNotEmpty)
+                                  _SlotChip(label: 'Pasillo', value: pasillo),
+                                if (altura.isNotEmpty)
+                                  _SlotChip(label: 'Altura', value: altura),
+                                if (profundidad.isNotEmpty)
+                                  _SlotChip(
+                                      label: 'Profundidad', value: profundidad),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            const SizedBox(height: 16),
+          ],
+        ),
       ),
     );
   }
@@ -1844,151 +1856,155 @@ class _SlotsPickerSheetState extends State<_SlotsPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-        left: 16,
-        right: 16,
-        top: 20,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Seleccionar ubicación',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _searchCtrl,
-            decoration: InputDecoration(
-              hintText: 'Buscar por código',
-              prefixIcon: const Icon(Icons.search, size: 20),
-              suffixIcon: _searchCtrl.text.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () {
-                        _searchCtrl.clear();
-                        setState(() {});
-                        _fetch();
-                      },
-                    )
-                  : null,
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-              isDense: true,
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+          left: 16,
+          right: 16,
+          top: 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Seleccionar ubicación',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _searchCtrl,
+              decoration: InputDecoration(
+                hintText: 'Buscar por código',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _searchCtrl.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() {});
+                          _fetch();
+                        },
+                      )
+                    : null,
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                contentPadding:
+                    const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                isDense: true,
+              ),
+              onChanged: (v) {
+                setState(() {});
+                _debounce?.cancel();
+                _debounce = Timer(const Duration(seconds: 3), _fetch);
+              },
             ),
-            onChanged: (v) {
-              setState(() {});
-              _debounce?.cancel();
-              _debounce = Timer(const Duration(seconds: 3), _fetch);
-            },
-          ),
-          const SizedBox(height: 12),
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (_slots.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(
-                  child: Text('Sin resultados',
-                      style: TextStyle(color: Colors.grey))),
-            )
-          else
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.4),
-              child: Builder(builder: (ctx) {
-                final visibleSlots = _slots
-                    .where((s) =>
-                        widget.excludeSlotId == null ||
-                        (s as Map)['id'] != widget.excludeSlotId)
-                    .toList();
-                return ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: visibleSlots.length,
-                  itemBuilder: (ctx, i) {
-                    final slot = visibleSlots[i] as Map;
-                    final code = slot['code']?.toString() ?? '';
-                    final denominacion = slot['denominacion']?.toString() ?? '';
-                    final nave = slot['nave']?.toString() ?? '';
-                    final pasillo = slot['pasillo']?.toString() ?? '';
-                    final altura = slot['altura']?.toString() ?? '';
-                    final profundidad = slot['profundidad']?.toString() ?? '';
-                    return GestureDetector(
-                      onTap: () => Navigator.of(context).pop(slot),
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          border: Border.all(color: Colors.grey.shade200),
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: [
-                            BoxShadow(
-                                color: Colors.black.withOpacity(0.04),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2)),
-                          ],
-                        ),
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (code.isNotEmpty)
-                              Container(
-                                margin: const EdgeInsets.only(bottom: 4),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: Colors.grey.shade100,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  code,
-                                  style: const TextStyle(
-                                    fontFamily: 'monospace',
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.grey,
-                                    letterSpacing: 0.5,
+            const SizedBox(height: 12),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_slots.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(
+                    child: Text('Sin resultados',
+                        style: TextStyle(color: Colors.grey))),
+              )
+            else
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.4),
+                child: Builder(builder: (ctx) {
+                  final visibleSlots = _slots
+                      .where((s) =>
+                          widget.excludeSlotId == null ||
+                          (s as Map)['id'] != widget.excludeSlotId)
+                      .toList();
+                  return ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: visibleSlots.length,
+                    itemBuilder: (ctx, i) {
+                      final slot = visibleSlots[i] as Map;
+                      final code = slot['code']?.toString() ?? '';
+                      final denominacion =
+                          slot['denominacion']?.toString() ?? '';
+                      final nave = slot['nave']?.toString() ?? '';
+                      final pasillo = slot['pasillo']?.toString() ?? '';
+                      final altura = slot['altura']?.toString() ?? '';
+                      final profundidad = slot['profundidad']?.toString() ?? '';
+                      return GestureDetector(
+                        onTap: () => Navigator.of(context).pop(slot),
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            border: Border.all(color: Colors.grey.shade200),
+                            borderRadius: BorderRadius.circular(10),
+                            boxShadow: [
+                              BoxShadow(
+                                  color: Colors.black.withOpacity(0.04),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2)),
+                            ],
+                          ),
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (code.isNotEmpty)
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey.shade100,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    code,
+                                    style: const TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.grey,
+                                      letterSpacing: 0.5,
+                                    ),
                                   ),
                                 ),
+                              if (denominacion.isNotEmpty)
+                                Text(denominacion,
+                                    style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 12,
+                                runSpacing: 4,
+                                children: [
+                                  if (nave.isNotEmpty)
+                                    _SlotChip(label: 'Nave', value: nave),
+                                  if (pasillo.isNotEmpty)
+                                    _SlotChip(label: 'Pasillo', value: pasillo),
+                                  if (altura.isNotEmpty)
+                                    _SlotChip(label: 'Altura', value: altura),
+                                  if (profundidad.isNotEmpty)
+                                    _SlotChip(
+                                        label: 'Profundidad',
+                                        value: profundidad),
+                                ],
                               ),
-                            if (denominacion.isNotEmpty)
-                              Text(denominacion,
-                                  style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600)),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 12,
-                              runSpacing: 4,
-                              children: [
-                                if (nave.isNotEmpty)
-                                  _SlotChip(label: 'Nave', value: nave),
-                                if (pasillo.isNotEmpty)
-                                  _SlotChip(label: 'Pasillo', value: pasillo),
-                                if (altura.isNotEmpty)
-                                  _SlotChip(label: 'Altura', value: altura),
-                                if (profundidad.isNotEmpty)
-                                  _SlotChip(
-                                      label: 'Profundidad', value: profundidad),
-                              ],
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                );
-              }),
-            ),
-          const SizedBox(height: 16),
-        ],
+                      );
+                    },
+                  );
+                }),
+              ),
+            const SizedBox(height: 16),
+          ],
+        ),
       ),
     );
   }
