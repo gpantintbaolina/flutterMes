@@ -170,10 +170,8 @@ class _SgaPickingState extends State<SgaPicking> {
       for (final line in lines) {
         if (line['status'] == 'cancelled') continue;
         final lineId = line['id'] as int;
-        final requested =
-            (line['requested_quantity'] as num?)?.toDouble() ?? 0;
-        final available =
-            (line['available_stock'] as num?)?.toDouble() ?? 0;
+        final requested = (line['requested_quantity'] as num?)?.toDouble() ?? 0;
+        final available = (line['available_stock'] as num?)?.toDouble() ?? 0;
         final initial = requested <= available ? requested : available;
         _lineControllers[lineId] =
             TextEditingController(text: initial.toInt().toString());
@@ -199,8 +197,7 @@ class _SgaPickingState extends State<SgaPicking> {
   Future<void> _confirmLine(int orderId, int lineId, double qty) async {
     try {
       final body = <String, dynamic>{'picked_quantity': qty};
-      if (_filterType == 'transfer' &&
-          _lineDestSlots[lineId] != null) {
+      if (_filterType == 'transfer' && _lineDestSlots[lineId] != null) {
         body['destination_slot_id'] = _lineDestSlots[lineId]!['id'];
       }
       await GetHttpClientCustom().putJsonDio(
@@ -212,7 +209,8 @@ class _SgaPickingState extends State<SgaPicking> {
       if (mounted) {
         setState(() {
           _lineConfirmed[lineId] = true;
-          if (_filterType == 'transfer' && _allLinesConfirmed &&
+          if (_filterType == 'transfer' &&
+              _allLinesConfirmed &&
               _qrData == null) {
             _qrData = DateTime.now().toIso8601String();
             _qrConfirmed = false;
@@ -303,14 +301,13 @@ class _SgaPickingState extends State<SgaPicking> {
         final img = pw.MemoryImage(bytes);
         pdf.addPage(pw.Page(
           pageFormat: PdfPageFormat.a5,
-          margin:
-              const pw.EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          margin: const pw.EdgeInsets.symmetric(horizontal: 24, vertical: 20),
           build: (ctx) => pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
               pw.Container(
-                padding: const pw.EdgeInsets.symmetric(
-                    horizontal: 12, vertical: 10),
+                padding:
+                    const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: pw.BoxDecoration(
                   color: PdfColors.grey900,
                   borderRadius: pw.BorderRadius.circular(4),
@@ -339,8 +336,8 @@ class _SgaPickingState extends State<SgaPicking> {
                   pw.Container(
                     padding: const pw.EdgeInsets.all(8),
                     decoration: pw.BoxDecoration(
-                      border: pw.Border.all(
-                          color: PdfColors.grey300, width: 0.8),
+                      border:
+                          pw.Border.all(color: PdfColors.grey300, width: 0.8),
                       borderRadius: pw.BorderRadius.circular(4),
                     ),
                     child: pw.Column(
@@ -349,8 +346,7 @@ class _SgaPickingState extends State<SgaPicking> {
                         pw.SizedBox(height: 4),
                         pw.Text('Escanear para validar',
                             style: pw.TextStyle(
-                                fontSize: 6.5,
-                                color: PdfColors.grey600)),
+                                fontSize: 6.5, color: PdfColors.grey600)),
                       ],
                     ),
                   ),
@@ -367,8 +363,7 @@ class _SgaPickingState extends State<SgaPicking> {
                             borderRadius: pw.BorderRadius.circular(3),
                           ),
                           child: pw.Column(
-                            crossAxisAlignment:
-                                pw.CrossAxisAlignment.start,
+                            crossAxisAlignment: pw.CrossAxisAlignment.start,
                             children: [
                               pw.Text('ORDEN', style: labelStyle),
                               pw.SizedBox(height: 2),
@@ -384,16 +379,14 @@ class _SgaPickingState extends State<SgaPicking> {
                         if (warehouseFrom != null) ...[
                           pw.Text('ORIGEN', style: labelStyle),
                           pw.SizedBox(height: 2),
-                          pw.Text(
-                              warehouseFrom['name']?.toString() ?? '',
+                          pw.Text(warehouseFrom['name']?.toString() ?? '',
                               style: valueStyle),
                           pw.SizedBox(height: 8),
                         ],
                         if (warehouseTo != null) ...[
                           pw.Text('DESTINO', style: labelStyle),
                           pw.SizedBox(height: 2),
-                          pw.Text(
-                              warehouseTo['name']?.toString() ?? '',
+                          pw.Text(warehouseTo['name']?.toString() ?? '',
                               style: valueStyle),
                         ],
                       ],
@@ -407,8 +400,7 @@ class _SgaPickingState extends State<SgaPicking> {
                   width: double.infinity,
                   padding: const pw.EdgeInsets.all(10),
                   decoration: pw.BoxDecoration(
-                    border: pw.Border.all(
-                        color: PdfColors.grey300, width: 0.6),
+                    border: pw.Border.all(color: PdfColors.grey300, width: 0.6),
                     borderRadius: pw.BorderRadius.circular(3),
                   ),
                   child: pw.Column(
@@ -420,19 +412,14 @@ class _SgaPickingState extends State<SgaPicking> {
                               fontWeight: pw.FontWeight.bold,
                               color: PdfColors.grey700)),
                       pw.SizedBox(height: 4),
-                      pw.Divider(
-                          color: PdfColors.grey300, thickness: 0.5),
+                      pw.Divider(color: PdfColors.grey300, thickness: 0.5),
                       ...active.map((l) {
                         final art = l['article'] as Map?;
-                        final desc =
-                            art?['short_desc']?.toString() ?? '';
-                        final sku =
-                            art?['sku_code']?.toString() ?? '';
-                        final qty =
-                            l['requested_quantity']?.toString() ?? '';
+                        final desc = art?['short_desc']?.toString() ?? '';
+                        final sku = art?['sku_code']?.toString() ?? '';
+                        final qty = l['requested_quantity']?.toString() ?? '';
                         return pw.Padding(
-                          padding:
-                              const pw.EdgeInsets.symmetric(vertical: 2.5),
+                          padding: const pw.EdgeInsets.symmetric(vertical: 2.5),
                           child: pw.Row(
                             children: [
                               pw.Expanded(
@@ -446,8 +433,7 @@ class _SgaPickingState extends State<SgaPicking> {
                                           style: pw.TextStyle(
                                               fontSize: 6.5,
                                               color: PdfColors.grey600,
-                                              fontWeight:
-                                                  pw.FontWeight.bold)),
+                                              fontWeight: pw.FontWeight.bold)),
                                     pw.Text(desc,
                                         style: pw.TextStyle(fontSize: 8)),
                                   ],
@@ -516,8 +502,7 @@ class _SgaPickingState extends State<SgaPicking> {
                   selected: _filterType == 'consumption',
                   primary: primary,
                   onTap: () {
-                    if (_filterType != 'consumption' &&
-                        _currentStep == 0) {
+                    if (_filterType != 'consumption' && _currentStep == 0) {
                       setState(() => _filterType = 'consumption');
                     }
                   },
@@ -551,10 +536,9 @@ class _SgaPickingState extends State<SgaPicking> {
               return Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: OutlinedButton.icon(
-                  onPressed:
-                      (_loadingOrders || _selectedWarehouse == null)
-                          ? null
-                          : _fetchOrders,
+                  onPressed: (_loadingOrders || _selectedWarehouse == null)
+                      ? null
+                      : _fetchOrders,
                   icon: const Icon(Icons.refresh, size: 16),
                   label: const Text('Actualizar'),
                   style: OutlinedButton.styleFrom(
@@ -647,7 +631,6 @@ class _SgaPickingState extends State<SgaPicking> {
               validator: (v) => v == null ? 'Requerido' : null,
             ),
           const SizedBox(height: 16),
-
           if (_selectedWarehouse == null)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
@@ -670,8 +653,8 @@ class _SgaPickingState extends State<SgaPicking> {
               ),
             )
           else
-            ...filtered.map((o) =>
-                _buildOrderCard(Map<String, dynamic>.from(o), primary)),
+            ...filtered.map(
+                (o) => _buildOrderCard(Map<String, dynamic>.from(o), primary)),
         ],
       ),
     );
@@ -691,9 +674,7 @@ class _SgaPickingState extends State<SgaPicking> {
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(
-          color: isInPicking
-              ? primary.withOpacity(0.4)
-              : Colors.grey.shade200,
+          color: isInPicking ? primary.withOpacity(0.4) : Colors.grey.shade200,
           width: isInPicking ? 1.5 : 1,
         ),
         borderRadius: BorderRadius.circular(10),
@@ -714,8 +695,8 @@ class _SgaPickingState extends State<SgaPicking> {
             children: [
               if (code.isNotEmpty)
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: Colors.grey.shade100,
                     borderRadius: BorderRadius.circular(4),
@@ -757,8 +738,7 @@ class _SgaPickingState extends State<SgaPicking> {
           if (observations.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(observations,
-                style: TextStyle(
-                    fontSize: 11.5, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis),
           ],
@@ -768,16 +748,14 @@ class _SgaPickingState extends State<SgaPicking> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed:
-                  _loadingDetail ? null : () => _openOrder(order),
+              onPressed: _loadingDetail ? null : () => _openOrder(order),
               icon: Icon(
                   isInPicking
                       ? Icons.play_arrow_outlined
                       : Icons.start_outlined,
                   size: 16),
-              label: Text(isInPicking
-                  ? 'Continuar picking'
-                  : 'Iniciar picking'),
+              label:
+                  Text(isInPicking ? 'Continuar picking' : 'Iniciar picking'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: primary,
                 foregroundColor: Colors.white,
@@ -807,11 +785,9 @@ class _SgaPickingState extends State<SgaPicking> {
     final warehouseTo = _orderDetail!['warehouse_to'] as Map?;
     final observations = _orderDetail!['observations']?.toString() ?? '';
     final lines = (_orderDetail!['lines'] as List?) ?? [];
-    final active =
-        lines.where((l) => l['status'] != 'cancelled').toList();
-    final confirmedCount = active
-        .where((l) => _lineConfirmed[l['id'] as int] == true)
-        .length;
+    final active = lines.where((l) => l['status'] != 'cancelled').toList();
+    final confirmedCount =
+        active.where((l) => _lineConfirmed[l['id'] as int] == true).length;
 
     return Step(
       title: Text('Picking — $code'),
@@ -839,8 +815,7 @@ class _SgaPickingState extends State<SgaPicking> {
                     if (warehouseFrom != null)
                       _InfoChip(
                           label: 'Origen',
-                          value:
-                              warehouseFrom['name']?.toString() ?? ''),
+                          value: warehouseFrom['name']?.toString() ?? ''),
                     if (warehouseTo != null)
                       _InfoChip(
                           label: 'Destino',
@@ -851,8 +826,7 @@ class _SgaPickingState extends State<SgaPicking> {
                   const SizedBox(height: 4),
                   Text(observations,
                       style: TextStyle(
-                          fontSize: 11.5,
-                          color: Colors.grey.shade600)),
+                          fontSize: 11.5, color: Colors.grey.shade600)),
                 ],
               ],
             ),
@@ -862,8 +836,7 @@ class _SgaPickingState extends State<SgaPicking> {
           // Progress badge
           Container(
             margin: const EdgeInsets.only(bottom: 12),
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: primary.withOpacity(0.07),
               border: Border.all(color: primary.withOpacity(0.28)),
@@ -910,12 +883,12 @@ class _SgaPickingState extends State<SgaPicking> {
               child: Column(
                 children: [
                   const Text('Código QR del traslado',
-                      style: TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600)),
+                      style:
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
                   Text(_qrData!,
-                      style: TextStyle(
-                          fontSize: 10, color: Colors.grey.shade500),
+                      style:
+                          TextStyle(fontSize: 10, color: Colors.grey.shade500),
                       textAlign: TextAlign.center),
                   const SizedBox(height: 12),
                   QrImageView(
@@ -946,8 +919,7 @@ class _SgaPickingState extends State<SgaPicking> {
                       style: TextStyle(fontSize: 13),
                     ),
                     value: _qrConfirmed,
-                    onChanged: (v) =>
-                        setState(() => _qrConfirmed = v ?? false),
+                    onChanged: (v) => setState(() => _qrConfirmed = v ?? false),
                     controlAffinity: ListTileControlAffinity.leading,
                   ),
                 ],
@@ -966,10 +938,8 @@ class _SgaPickingState extends State<SgaPicking> {
     final shortDesc = article?['short_desc']?.toString() ?? '';
     final skuCode = article?['sku_code']?.toString() ?? '';
     final slotCode = slot?['code']?.toString() ?? '';
-    final available =
-        (line['available_stock'] as num?)?.toDouble() ?? 0;
-    final requested =
-        (line['requested_quantity'] as num?)?.toDouble() ?? 0;
+    final available = (line['available_stock'] as num?)?.toDouble() ?? 0;
+    final requested = (line['requested_quantity'] as num?)?.toDouble() ?? 0;
     final confirmed = _lineConfirmed[lineId] == true;
     final ctrl = _lineControllers[lineId];
     final orderId = _orderDetail!['id'] as int;
@@ -986,8 +956,7 @@ class _SgaPickingState extends State<SgaPicking> {
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(
-          color:
-              confirmed ? Colors.green.shade300 : Colors.grey.shade200,
+          color: confirmed ? Colors.green.shade300 : Colors.grey.shade200,
           width: confirmed ? 1.5 : 1,
         ),
         borderRadius: BorderRadius.circular(10),
@@ -1024,8 +993,7 @@ class _SgaPickingState extends State<SgaPicking> {
           if (confirmed)
             Container(
               margin: const EdgeInsets.only(bottom: 4),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: Colors.green.shade50,
                 borderRadius: BorderRadius.circular(20),
@@ -1047,8 +1015,8 @@ class _SgaPickingState extends State<SgaPicking> {
           if (shortDesc.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(shortDesc,
-                style: const TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w600)),
+                style:
+                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
           ],
           const SizedBox(height: 8),
           Wrap(
@@ -1058,11 +1026,9 @@ class _SgaPickingState extends State<SgaPicking> {
               if (slotCode.isNotEmpty)
                 _InfoChip(label: 'Origen', value: slotCode),
               _InfoChip(
-                  label: 'Disponible',
-                  value: available.toInt().toString()),
+                  label: 'Disponible', value: available.toInt().toString()),
               _InfoChip(
-                  label: 'Solicitado',
-                  value: requested.toInt().toString()),
+                  label: 'Solicitado', value: requested.toInt().toString()),
             ],
           ),
 
@@ -1071,8 +1037,7 @@ class _SgaPickingState extends State<SgaPicking> {
             const SizedBox(height: 10),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 10, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
                 color: hasDestSlot
                     ? primary.withOpacity(0.04)
@@ -1090,9 +1055,7 @@ class _SgaPickingState extends State<SgaPicking> {
                         ? Icons.location_on
                         : Icons.location_off_outlined,
                     size: 16,
-                    color: hasDestSlot
-                        ? primary
-                        : Colors.orange.shade600,
+                    color: hasDestSlot ? primary : Colors.orange.shade600,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1103,9 +1066,7 @@ class _SgaPickingState extends State<SgaPicking> {
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w500,
-                        color: hasDestSlot
-                            ? primary
-                            : Colors.orange.shade700,
+                        color: hasDestSlot ? primary : Colors.orange.shade700,
                       ),
                     ),
                   ),
@@ -1129,8 +1090,8 @@ class _SgaPickingState extends State<SgaPicking> {
             Row(
               children: [
                 Text('Cantidad',
-                    style: TextStyle(
-                        fontSize: 12, color: Colors.grey.shade600)),
+                    style:
+                        TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                 const Spacer(),
                 Container(
                   decoration: BoxDecoration(
@@ -1143,13 +1104,11 @@ class _SgaPickingState extends State<SgaPicking> {
                       _QtyBtn(
                         label: '−',
                         primary: primary,
-                        enabled:
-                            (int.tryParse(ctrl.text) ?? 0) > 0,
+                        enabled: (int.tryParse(ctrl.text) ?? 0) > 0,
                         onTap: () {
                           final n = int.tryParse(ctrl.text) ?? 0;
                           if (n > 0) {
-                            setState(
-                                () => ctrl.text = (n - 1).toString());
+                            setState(() => ctrl.text = (n - 1).toString());
                           }
                         },
                       ),
@@ -1163,19 +1122,17 @@ class _SgaPickingState extends State<SgaPicking> {
                             FilteringTextInputFormatter.digitsOnly
                           ],
                           style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600),
+                              fontSize: 14, fontWeight: FontWeight.w600),
                           decoration: const InputDecoration(
                             border: InputBorder.none,
-                            contentPadding:
-                                EdgeInsets.symmetric(vertical: 8),
+                            contentPadding: EdgeInsets.symmetric(vertical: 8),
                             isDense: true,
                           ),
                           onChanged: (v) {
                             final n = int.tryParse(v) ?? 0;
                             if (n > maxQty.toInt()) {
-                              setState(() => ctrl.text =
-                                  maxQty.toInt().toString());
+                              setState(
+                                  () => ctrl.text = maxQty.toInt().toString());
                             } else {
                               setState(() {});
                             }
@@ -1185,13 +1142,12 @@ class _SgaPickingState extends State<SgaPicking> {
                       _QtyBtn(
                         label: '+',
                         primary: primary,
-                        enabled: (int.tryParse(ctrl.text) ?? 0) <
-                            maxQty.toInt(),
+                        enabled:
+                            (int.tryParse(ctrl.text) ?? 0) < maxQty.toInt(),
                         onTap: () {
                           final n = int.tryParse(ctrl.text) ?? 0;
                           if (n < maxQty.toInt()) {
-                            setState(
-                                () => ctrl.text = (n + 1).toString());
+                            setState(() => ctrl.text = (n + 1).toString());
                           }
                         },
                       ),
@@ -1206,8 +1162,7 @@ class _SgaPickingState extends State<SgaPicking> {
               child: ElevatedButton.icon(
                 onPressed: canConfirm
                     ? () {
-                        final qty =
-                            double.tryParse(ctrl.text) ?? 0;
+                        final qty = double.tryParse(ctrl.text) ?? 0;
                         _confirmLine(orderId, lineId, qty);
                       }
                     : null,
@@ -1291,10 +1246,8 @@ class _PickingSlotPickerSheetState extends State<_PickingSlotPickerSheet> {
         _filtered = q.isEmpty
             ? _slots
             : _slots.where((s) {
-                final code =
-                    (s as Map)['code']?.toString().toLowerCase() ?? '';
-                final den =
-                    s['denominacion']?.toString().toLowerCase() ?? '';
+                final code = (s as Map)['code']?.toString().toLowerCase() ?? '';
+                final den = s['denominacion']?.toString().toLowerCase() ?? '';
                 return code.contains(lower) || den.contains(lower);
               }).toList();
       });
@@ -1306,181 +1259,165 @@ class _PickingSlotPickerSheetState extends State<_PickingSlotPickerSheet> {
     final primary = Theme.of(context).colorScheme.primary;
     return SafeArea(
       child: Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-        left: 16,
-        right: 16,
-        top: 20,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(2),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+          left: 16,
+          right: 16,
+          top: 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
-          ),
-          const Text('Seleccionar ubicación destino',
-              style:
-                  TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _searchCtrl,
-            decoration: InputDecoration(
-              hintText: 'Buscar por código o denominación',
-              prefixIcon: const Icon(Icons.search, size: 20),
-              suffixIcon: _searchCtrl.text.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () {
-                        _searchCtrl.clear();
-                        _onSearch('');
-                      },
-                    )
-                  : null,
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8)),
-              contentPadding: const EdgeInsets.symmetric(
-                  vertical: 10, horizontal: 14),
-              isDense: true,
+            const Text('Seleccionar ubicación destino',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _searchCtrl,
+              decoration: InputDecoration(
+                hintText: 'Buscar por código o denominación',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _searchCtrl.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          _onSearch('');
+                        },
+                      )
+                    : null,
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                contentPadding:
+                    const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                isDense: true,
+              ),
+              onChanged: _onSearch,
             ),
-            onChanged: _onSearch,
-          ),
-          const SizedBox(height: 12),
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (_filtered.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(
-                  child: Text('Sin resultados',
-                      style: TextStyle(color: Colors.grey))),
-            )
-          else
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                  maxHeight:
-                      MediaQuery.of(context).size.height * 0.4),
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: _filtered.length,
-                itemBuilder: (ctx, i) {
-                  final slot = _filtered[i] as Map;
-                  final code = slot['code']?.toString() ?? '';
-                  final den =
-                      slot['denominacion']?.toString() ?? '';
-                  final nave = slot['nave']?.toString() ?? '';
-                  final pasillo = slot['pasillo']?.toString() ?? '';
-                  final altura = slot['altura']?.toString() ?? '';
-                  final profundidad =
-                      slot['profundidad']?.toString() ?? '';
-                  return GestureDetector(
-                    onTap: () => Navigator.of(context).pop(slot),
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        border:
-                            Border.all(color: Colors.grey.shade200),
-                        borderRadius: BorderRadius.circular(10),
-                        boxShadow: [
-                          BoxShadow(
-                              color:
-                                  Colors.black.withOpacity(0.04),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2)),
-                        ],
-                      ),
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (code.isNotEmpty)
-                            Container(
-                              margin:
-                                  const EdgeInsets.only(bottom: 4),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.grey.shade100,
-                                borderRadius:
-                                    BorderRadius.circular(4),
+            const SizedBox(height: 12),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_filtered.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(
+                    child: Text('Sin resultados',
+                        style: TextStyle(color: Colors.grey))),
+              )
+            else
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.4),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: _filtered.length,
+                  itemBuilder: (ctx, i) {
+                    final slot = _filtered[i] as Map;
+                    final code = slot['code']?.toString() ?? '';
+                    final den = slot['denominacion']?.toString() ?? '';
+                    final nave = slot['nave']?.toString() ?? '';
+                    final pasillo = slot['pasillo']?.toString() ?? '';
+                    final altura = slot['altura']?.toString() ?? '';
+                    final profundidad = slot['profundidad']?.toString() ?? '';
+                    return GestureDetector(
+                      onTap: () => Navigator.of(context).pop(slot),
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          border: Border.all(color: Colors.grey.shade200),
+                          borderRadius: BorderRadius.circular(10),
+                          boxShadow: [
+                            BoxShadow(
+                                color: Colors.black.withOpacity(0.04),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2)),
+                          ],
+                        ),
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (code.isNotEmpty)
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 4),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.shade100,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(code,
+                                    style: const TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.grey,
+                                      letterSpacing: 0.5,
+                                    )),
                               ),
-                              child: Text(code,
+                            if (den.isNotEmpty)
+                              Text(den,
                                   style: const TextStyle(
-                                    fontFamily: 'monospace',
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.grey,
-                                    letterSpacing: 0.5,
-                                  )),
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600)),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 12,
+                              runSpacing: 4,
+                              children: [
+                                if (nave.isNotEmpty)
+                                  _InfoChip(label: 'Nave', value: nave),
+                                if (pasillo.isNotEmpty)
+                                  _InfoChip(label: 'Pasillo', value: pasillo),
+                                if (altura.isNotEmpty)
+                                  _InfoChip(label: 'Altura', value: altura),
+                                if (profundidad.isNotEmpty)
+                                  _InfoChip(
+                                      label: 'Profundidad', value: profundidad),
+                              ],
                             ),
-                          if (den.isNotEmpty)
-                            Text(den,
-                                style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 4,
-                            children: [
-                              if (nave.isNotEmpty)
-                                _InfoChip(
-                                    label: 'Nave', value: nave),
-                              if (pasillo.isNotEmpty)
-                                _InfoChip(
-                                    label: 'Pasillo',
-                                    value: pasillo),
-                              if (altura.isNotEmpty)
-                                _InfoChip(
-                                    label: 'Altura',
-                                    value: altura),
-                              if (profundidad.isNotEmpty)
-                                _InfoChip(
-                                    label: 'Profundidad',
-                                    value: profundidad),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: primary.withOpacity(0.08),
-                                borderRadius:
-                                    BorderRadius.circular(6),
+                            const SizedBox(height: 4),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: primary.withOpacity(0.08),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text('Seleccionar',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: primary,
+                                        fontWeight: FontWeight.w600)),
                               ),
-                              child: Text('Seleccionar',
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      color: primary,
-                                      fontWeight:
-                                          FontWeight.w600)),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
-            ),
-          const SizedBox(height: 16),
-        ],
-      ),
+            const SizedBox(height: 16),
+          ],
+        ),
       ),
     );
   }
@@ -1540,9 +1477,7 @@ class _TypeCard extends StatelessWidget {
               ),
               child: Icon(icon,
                   size: 16,
-                  color: selected
-                      ? Colors.white
-                      : Colors.grey.shade600),
+                  color: selected ? Colors.white : Colors.grey.shade600),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -1562,8 +1497,8 @@ class _TypeCard extends StatelessWidget {
                   ),
                   Text(
                     subtitle,
-                    style: TextStyle(
-                        fontSize: 10.5, color: Colors.grey.shade500),
+                    style:
+                        TextStyle(fontSize: 10.5, color: Colors.grey.shade500),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
@@ -1600,8 +1535,7 @@ class _QtyBtn extends StatelessWidget {
           color: Colors.grey.shade50,
           borderRadius: label == '−'
               ? const BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                  bottomLeft: Radius.circular(8))
+                  topLeft: Radius.circular(8), bottomLeft: Radius.circular(8))
               : const BorderRadius.only(
                   topRight: Radius.circular(8),
                   bottomRight: Radius.circular(8)),
@@ -1686,8 +1620,7 @@ class _StatusBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style:
-            TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
       ),
     );
   }
