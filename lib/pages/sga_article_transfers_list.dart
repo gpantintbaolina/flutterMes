@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_application_1/config/routes.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
+import 'package:flutter_application_1/pages/sga_article_transfers_list_logic.dart';
 
 class SgaArticleTransfersList extends StatefulWidget {
   const SgaArticleTransfersList({super.key});
@@ -49,7 +50,7 @@ class _SgaArticleTransfersListState extends State<SgaArticleTransfersList> {
       ],
       listHeadersWidgets: [],
       onClick: (element) async {
-        final text = element?['ID transferencia'] ?? '';
+        final text = SgaArticleTransfersListLogic.getTransferId(element);
         if (text.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Sin texto para copiar')),
@@ -62,17 +63,7 @@ class _SgaArticleTransfersListState extends State<SgaArticleTransfersList> {
               content: Text('Copiado al portapapeles ID transferencia: $text')),
         );
       },
-      format: (element) {
-        return {
-          'gp_id': element?['id'] ?? '',
-          'ID transferencia': element?['group_uuid'] ?? '',
-          'Artículo': element?['article']?['short_desc'] ?? '',
-          'Usuario que envió': element?['responsible']?['fullName'] ?? '',
-          'Cantidad enviada': element?['quantity'] ?? '',
-          'Fecha de envío': element?['transfer_date'] ?? '',
-          'Estado': 'En proceso',
-        };
-      },
+      format: (element) => SgaArticleTransfersListLogic.formatElement(element),
     );
   }
 }

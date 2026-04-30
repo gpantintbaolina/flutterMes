@@ -9,6 +9,7 @@ import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/download_file.dart';
 import 'package:flutter_application_1/hooks/pickup_image.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/pages/sga_albaran_form_logic.dart';
 
 class SgaAlbaranForm extends StatefulWidget {
   final String idAlbaran;
@@ -39,11 +40,9 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
   final Map<String, int> _validatedCountsById = {};
 
   bool get _allAlbaranChecked =>
-      _selectedProductos.isNotEmpty &&
-      _selectedProductos.every((p) => p['albaranCheck'] == true);
+      SgaAlbaranFormLogic.allAlbaranChecked(_selectedProductos);
   bool get _allPriceChecked =>
-      _selectedProductos.isNotEmpty &&
-      _selectedProductos.every((p) => p['priceCheck'] == true);
+      SgaAlbaranFormLogic.allPriceChecked(_selectedProductos);
 
   bool _loadingOptions = false;
   List<dynamic> _apiOptions = [];
@@ -88,7 +87,7 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
   }
 
   bool _canContinue() {
-    if (_currentStep == 0) return _packagingDamaged != null;
+    if (_currentStep == 0) return SgaAlbaranFormLogic.canContinueStep0(_packagingDamaged);
     return false;
   }
 
@@ -620,7 +619,7 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
-  String _fmt(double v) => '${v.toStringAsFixed(2).replaceAll('.', ',')} €';
+  String _fmt(double v) => SgaAlbaranFormLogic.formatPrice(v);
 
   List<DropdownMenuItem> _buildItems(List opts) {
     return opts.map((o) {
@@ -639,11 +638,8 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
     return opts.map((o) {
       if (o is Map) {
         final val = o['id'] ?? o['code'] ?? o;
-        final code = o['code']?.toString() ?? '';
-        final denomination = o['denominacion']?.toString() ?? '';
-        final label =
-            [code, denomination].where((s) => s.isNotEmpty).join(' - ');
-        return DropdownMenuItem(value: val, child: Text(label));
+        return DropdownMenuItem(
+            value: val, child: Text(SgaAlbaranFormLogic.slotLabel(o)));
       }
       return DropdownMenuItem(value: o, child: Text(o.toString()));
     }).toList();
@@ -656,33 +652,10 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
     super.initState();
 
     if (_selectedProductos.isEmpty && widget.products.isNotEmpty) {
-      final mapped = widget.products.map<Map<String, dynamic>>((p) {
-        final name = p['short_desc']?.toString() ?? p['name']?.toString() ?? '';
-        final qty =
-            double.tryParse('${p['quantity_validated'] ?? p['quantity'] ?? 0}')
-                    ?.toInt() ??
-                0;
-        final price = double.tryParse(
-                '${p['unit_price'] ?? p['price'] ?? p['precio_unitario'] ?? p['precio'] ?? 0}') ??
-            0.0;
-        final code = p['sku_code']?.toString() ??
-            p['code_sku']?.toString() ??
-            p['code']?.toString() ??
-            '';
-        return {
-          'productoId': p['id'],
-          'descripcion': name,
-          'nameProduct': name,
-          'codigoArticulo': code,
-          'cantidad': qty,
-          'quantityValidated': qty,
-          'unidadMedida': p['unit_measure']?.toString() ?? 'unidad',
-          'precioUnitario': price,
-          'albaranCheck': false,
-          'priceCheck': false,
-          'article_id': p['article_id'] ?? p['id'],
-        };
-      }).toList();
+      final mapped = widget.products
+          .map<Map<String, dynamic>>(
+              (p) => SgaAlbaranFormLogic.mapProduct(Map<String, dynamic>.from(p as Map)))
+          .toList();
       _selectedProductos.addAll(mapped);
       _validatedCountsById.clear();
       for (final p in _selectedProductos) {

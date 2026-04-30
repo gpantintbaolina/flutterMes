@@ -1,3 +1,32 @@
+/// Página de recepción de pedidos SAP para el módulo SGA de Lipasam.
+///
+/// Implementa un asistente de 3 pasos:
+///
+/// - **Paso 0 – Datos del pedido**: el usuario elige almacén, rango de fechas
+///   y número de pedido/proveedor para consultar SAP.
+/// - **Paso 1 – Líneas del pedido**: muestra las posiciones devueltas por SAP
+///   y permite validar la cantidad recibida por línea mediante un diálogo.
+/// - **Paso 2 – Confirmar recepción**: resume los artículos seleccionados,
+///   permite añadir fechas de documento / contabilización y referencia del
+///   proveedor, y genera el albarán en SAP + registra la recepción en el
+///   backend propio.
+///
+/// ### Flujo de datos
+/// ```
+/// SapLipasamService.login()
+///   → SapLipasamService.consultarPedidos()   (paso 0→1)
+///   → SapLipasamService.generarAlbaran()     (paso 2, submit)
+///   → GetHttpClientCustom.postDio(albaran/receptions/create)
+/// ```
+///
+/// Si alguna cantidad supera la cantidad pendiente del pedido, el ítem queda
+/// marcado como exceso. Antes de enviar debe reportarse la incidencia a través
+/// de [handleSubmit] (valida artículo → crea stock → crea incidencia).
+///
+/// La lógica pura (comparaciones, formateo, parsing de respuestas SAP) vive en
+/// [SgaOrderLipasamLogic] para poder testearse de forma unitaria.
+library;
+
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -9,7 +38,9 @@ import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:flutter_application_1/services/sap_lipasam.dart';
 import 'package:flutter_application_1/hooks/format_date.dart';
+import 'package:flutter_application_1/pages/sga_order_lipasam_logic.dart';
 
+/// Pantalla principal del flujo de recepción de pedidos SAP (Lipasam).
 class SgaOrderLipasamSap extends StatefulWidget {
   const SgaOrderLipasamSap({super.key});
 
@@ -42,17 +73,11 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
   bool _loadingSubmit = false;
   List<Map<String, dynamic>> _itemsSeleccionados = [];
 
-  bool _exceedsPending(Map<String, dynamic> sel) {
-    final qty = num.tryParse((sel['quantity'] ?? '0').toString()) ?? 0;
-    final pending =
-        num.tryParse((sel['cantidad_pendiente'] ?? '0').toString()) ?? 0;
-    return qty > pending;
-  }
+  bool _exceedsPending(Map<String, dynamic> sel) =>
+      SgaOrderLipasamLogic.exceedsPending(sel);
 
-  bool _hasUnreportedExcesses() {
-    return _itemsSeleccionados
-        .any((sel) => _exceedsPending(sel) && sel['reported_excess'] != true);
-  }
+  bool _hasUnreportedExcesses() =>
+      SgaOrderLipasamLogic.hasUnreportedExcesses(_itemsSeleccionados);
 
   void _showRecibirDialog(Map<String, dynamic> item) {
     final maxQty =
@@ -313,20 +338,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
           DateTime.tryParse(_fechaContabilizacionController.text) ??
               DateTime.now());
 
-      final pos = _itemsSeleccionados.map((e) {
-        final num? parsed = num.tryParse(e['quantity'].toString());
-        final int cantidadInt = parsed == null
-            ? 0
-            : (parsed is double ? parsed.round() : parsed.toInt());
-        return {
-          "posicion": e['n_position_order'],
-          "cantidad": cantidadInt,
-          'unidadMedida': e['unit_measure'],
-          'codigoArticulo': e['codeSku'],
-          'short_desc': e['short_desc'],
-          'preis': e['preis'],
-        };
-      }).toList();
+      final pos = SgaOrderLipasamLogic.buildSapPositions(_itemsSeleccionados);
 
       final filterPosCantidad = pos.map((e) {
         return {
@@ -357,15 +369,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
         }
         return;
       }
-      final products = pos.map((e) {
-        return {
-          "code_sku": e['codigoArticulo'],
-          "quantityValidated": e['cantidad'],
-          "unit_measure": e['unidadMedida'],
-          "short_desc": e['short_desc'],
-          "unit_price": double.tryParse(e['preis']?.toString() ?? '0') ?? 0.0,
-        };
-      }).toList();
+      final products = SgaOrderLipasamLogic.buildProductsPayload(pos);
       await handleSubmitForProduct(products,
           {'id_albaran': codeAlbaran, 'n_pedido': _orderNumberController.text});
       if (mounted) {
@@ -535,8 +539,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
         .toList();
   }
 
-  String _formatDate(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  String _formatDate(DateTime d) => SgaOrderLipasamLogic.formatDate(d);
 
   @override
   void initState() {
@@ -633,14 +636,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                     numeroProveedor: _providerNumberController.text,
                   );
                   final raw = consultar['posiciones']?['item'];
-                  List<Map<String, dynamic>> pedidosMap = [];
-                  if (raw is List) {
-                    pedidosMap = raw
-                        .map((e) => Map<String, dynamic>.from(e as Map))
-                        .toList();
-                  } else if (raw is Map) {
-                    pedidosMap = [Map<String, dynamic>.from(raw)];
-                  }
+                  final pedidosMap = SgaOrderLipasamLogic.parsePedidosRaw(raw);
                   setState(() {
                     _itemsSeleccionados = [];
                     _pedidosMap = pedidosMap;

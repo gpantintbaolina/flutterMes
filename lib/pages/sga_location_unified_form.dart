@@ -13,6 +13,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:flutter_application_1/pages/sga_location_unified_logic.dart';
 
 class SgaLocationUnifiedForm extends StatefulWidget {
   const SgaLocationUnifiedForm({super.key});
@@ -179,9 +180,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
     if (time == null || !mounted) return;
     final dt =
         DateTime(date.year, date.month, date.day, time.hour, time.minute);
-    String two(int n) => n.toString().padLeft(2, '0');
-    _dateTimeController.text =
-        '${dt.year}-${two(dt.month)}-${two(dt.day)} ${two(dt.hour)}:${two(dt.minute)}';
+    _dateTimeController.text = SgaLocationUnifiedLogic.formatDateTime(dt);
     setState(() {});
   }
 
@@ -272,22 +271,20 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
 
   List<dynamic> get _filteredStocks => _stocks;
 
-  bool get _canSubmitCross =>
-      _selectedDestWarehouse != null &&
-      _selectedWarehouse != null &&
-      _selectedQuantities.isNotEmpty &&
-      _selectedDestWarehouse != _selectedWarehouse &&
-      _qrConfirmed;
+  bool get _canSubmitCross => SgaLocationUnifiedLogic.canSubmitCross(
+        selectedWarehouse: _selectedWarehouse,
+        selectedDestWarehouse: _selectedDestWarehouse,
+        selectedQuantities: _selectedQuantities,
+        qrConfirmed: _qrConfirmed,
+      );
 
-  bool _canStepContinue() {
-    if (_currentStep == 0) return _selectedWarehouse != null;
-    if (_currentStep == 1) return _selectedQuantities.isNotEmpty;
-    if (_currentStep == 2) {
-      if (_tipo == 'cross') return _canSubmitCross;
-      return false;
-    }
-    return false;
-  }
+  bool _canStepContinue() => SgaLocationUnifiedLogic.canStepContinue(
+        currentStep: _currentStep,
+        selectedWarehouse: _selectedWarehouse,
+        selectedQuantities: _selectedQuantities,
+        tipo: _tipo,
+        canSubmitCrossValue: _canSubmitCross,
+      );
 
   Future<void> _onStepContinue() async {
     if (_currentStep == 0) {
@@ -296,13 +293,11 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
     } else if (_currentStep == 1) {
       if (_tipo == 'cross') {
         final now = DateTime.now();
-        String two(int n) => n.toString().padLeft(2, '0');
         setState(() {
           _qrData = now.toIso8601String();
           _qrConfirmed = false;
           _currentStep = 2;
-          _dateTimeController.text =
-              '${now.year}-${two(now.month)}-${two(now.day)} ${two(now.hour)}:${two(now.minute)}';
+          _dateTimeController.text = SgaLocationUnifiedLogic.formatDateTime(now);
         });
       } else {
         setState(() => _currentStep = 2);
@@ -607,7 +602,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
     final stockQty = (stock['quantity'] as num?)?.toInt() ?? 0;
     final qty = _selectedQuantities[stockId] ?? 0;
     final isSelected = qty > 0;
-    final exceeds = qty > stockQty;
+    final exceeds = SgaLocationUnifiedLogic.exceedsStock(qty, stockQty);
 
     final slotCode = slot?['code']?.toString() ?? '';
     final slotDenominacion = slot?['denominacion']?.toString() ?? '';
@@ -757,7 +752,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
                             if (n == null || n == 0) {
                               _selectedQuantities.remove(stockId);
                             } else {
-                              final clamped = n > stockQty ? stockQty : n;
+                              final clamped = SgaLocationUnifiedLogic.clampQuantity(n, stockQty);
                               _selectedQuantities[stockId] = clamped;
                               if (clamped != n) {
                                 ctrl.text = clamped.toString();
@@ -1027,16 +1022,8 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
     final dateStr =
         '${two(now.day)}/${two(now.month)}/${now.year}  ${two(now.hour)}:${two(now.minute)}';
 
-    final selectedArticles = _stocks
-        .where((s) => _selectedQuantities.containsKey(s['id'] as int))
-        .map((s) {
-      final article = s['article'] as Map?;
-      return {
-        'code': article?['sku_code']?.toString() ?? '',
-        'desc': article?['short_desc']?.toString() ?? '',
-        'qty': _selectedQuantities[s['id'] as int] ?? 0,
-      };
-    }).toList();
+    final selectedArticles = SgaLocationUnifiedLogic.buildPrintArticles(
+        _stocks, _selectedQuantities);
 
     final labelStyle = pw.TextStyle(
         fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700);
@@ -1512,15 +1499,8 @@ class _CrossDockingSlotPickerSheetState
   }
 
   void _onSearch(String q) {
-    final lower = q.toLowerCase();
     setState(() {
-      _filtered = q.isEmpty
-          ? _slots
-          : _slots.where((s) {
-              final code = (s as Map)['code']?.toString().toLowerCase() ?? '';
-              final den = s['denominacion']?.toString().toLowerCase() ?? '';
-              return code.contains(lower) || den.contains(lower);
-            }).toList();
+      _filtered = SgaLocationUnifiedLogic.filterSlots(_slots, q);
     });
   }
 

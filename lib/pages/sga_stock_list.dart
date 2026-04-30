@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
+import 'package:flutter_application_1/pages/sga_stock_list_logic.dart';
 
 class SgaStockList extends StatefulWidget {
   const SgaStockList({super.key});
@@ -19,18 +20,7 @@ class _SgaStockListState extends State<SgaStockList> {
       reload: reloder,
       longstring: 50,
       onClick: (element) async {},
-      format: (element) {
-        return {
-          'gp_id': element?['id'] ?? '',
-          'Almacén': element?['slot']?['warehouse']?['name'] ?? '—',
-          'SKU': element?['article']?['sku_code'] ?? '—',
-          'Artículo': element?['article']?['short_desc'] ?? '—',
-          'Cantidad': element?['quantity'] ?? '',
-          'Slot': element?['slot']?['code'] ?? '—',
-          'Denominación': element?['slot']?['denominacion'] ?? '—',
-          'Dependencia': element?['slot']?['dependency']?['name'] ?? '—',
-        };
-      },
+      format: (element) => SgaStockListLogic.formatElement(element),
     );
   }
 }
