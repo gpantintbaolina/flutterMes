@@ -116,15 +116,6 @@ class _DashboardPageState extends State<DashboardPage> {
     if (!Platform.isAndroid) return;
   }
 
-  downloadApk() {
-    // Abrir navegador para descargar el APK
-    final domain = 'https://api.admin.${domainDefine}api/v1/download/apk';
-
-    final intent = AndroidIntent(
-        action: 'action_view', package: 'com.android.chrome', data: domain);
-    intent.launch();
-  }
-
   List<Module> menuConfigDashboard(List<Module> modules) {
     // GET CURRENT TENANT
     /**
@@ -676,171 +667,176 @@ class _DashboardPageState extends State<DashboardPage> {
           ],
           widgetList: [
             SafeArea(
-            child: Center(
-              child: Container(
-                // height: MediaQuery.of(context).size.height - 48,
-                width: MediaQuery.of(context).size.width,
-                constraints: box,
-                padding: const EdgeInsets.all(40),
-                decoration: BoxDecoration(color: background),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  children: [
-                    user.justTenant == ''
-                        ? const SizedBox.shrink()
-                        : Center(
-                            child: Image.network(
-                              'https://api.admin.app.getassets-e.com/api/v1/company/${user.justTenant}/logo.png',
-                              cacheWidth: 300,
-                              cacheHeight: 120,
-                              filterQuality: FilterQuality.medium,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  const SizedBox.shrink(),
-                            ),
-                          ),
-                    Center(
-                        child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16.0),
-                      child: TitleComponent(
-                        textContent: reduceString(user.user.username,
-                            longitudMaxima: 16),
-                        size: 20,
-                      ),
-                    )),
-                    const Padding(
-                      padding: EdgeInsets.only(top: 16.0),
-                      child: TextSingleComponent(
-                        textContent: 'Menu:',
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    if (sections.isEmpty)
-                      ReorderableListView(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        onReorder: _onReorder,
-                        children: [
-                          for (final module in currentModules)
-                            ReorderableDragStartListener(
-                              key: ValueKey(module.key),
-                              index: currentModules.indexOf(module),
-                              child: ButtonElevatorComponent(
-                                child: changerNameModule(
-                                    key: module.key, originalName: module.name),
-                                colorString:
-                                    Theme.of(context).colorScheme.surface,
-                                onPressed: () {
-                                  final Function tpye =
-                                      modulesActives[module.key]!;
-                                  tpye(context);
-                                },
+              child: Center(
+                child: Container(
+                  // height: MediaQuery.of(context).size.height - 48,
+                  width: MediaQuery.of(context).size.width,
+                  constraints: box,
+                  padding: const EdgeInsets.all(40),
+                  decoration: BoxDecoration(color: background),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.start,
+                    children: [
+                      user.justTenant == ''
+                          ? const SizedBox.shrink()
+                          : Center(
+                              child: Image.network(
+                                'https://api.admin.app.getassets-e.com/api/v1/company/${user.justTenant}/logo.png',
+                                cacheWidth: 300,
+                                cacheHeight: 120,
+                                filterQuality: FilterQuality.medium,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const SizedBox.shrink(),
                               ),
                             ),
+                      Center(
+                          child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16.0),
+                        child: TitleComponent(
+                          textContent: reduceString(user.user.username,
+                              longitudMaxima: 16),
+                          size: 20,
+                        ),
+                      )),
+                      const Padding(
+                        padding: EdgeInsets.only(top: 16.0),
+                        child: TextSingleComponent(
+                          textContent: 'Menu:',
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      if (sections.isEmpty)
+                        ReorderableListView(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          onReorder: _onReorder,
+                          children: [
+                            for (final module in currentModules)
+                              ReorderableDragStartListener(
+                                key: ValueKey(module.key),
+                                index: currentModules.indexOf(module),
+                                child: ButtonElevatorComponent(
+                                  child: changerNameModule(
+                                      key: module.key,
+                                      originalName: module.name),
+                                  colorString:
+                                      Theme.of(context).colorScheme.surface,
+                                  onPressed: () {
+                                    final Function tpye =
+                                        modulesActives[module.key]!;
+                                    tpye(context);
+                                  },
+                                ),
+                              ),
+                          ],
+                        ),
+                      if (sections.isNotEmpty) ...[
+                        for (int si = 0; si < sections.length; si++) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(top: 16, bottom: 8),
+                            child: Row(
+                              children: [
+                                Icon(Icons.folder_outlined,
+                                    size: 18,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
+                                const SizedBox(width: 8),
+                                Text(
+                                  sections[si].name,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16),
+                                ),
+                              ],
+                            ),
+                          ),
+                          ReorderableListView(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            onReorder: (oldIdx, newIdx) =>
+                                _onReorderInSection(si, oldIdx, newIdx),
+                            children: [
+                              for (final module
+                                  in _modulesForSection(sections[si]))
+                                ReorderableDragStartListener(
+                                  key: ValueKey(
+                                      '${sections[si].name}_${module.key}'),
+                                  index: _modulesForSection(sections[si])
+                                      .indexOf(module),
+                                  child: ButtonElevatorComponent(
+                                    child: changerNameModule(
+                                        key: module.key,
+                                        originalName: module.name),
+                                    colorString:
+                                        Theme.of(context).colorScheme.surface,
+                                    onPressed: () {
+                                      final Function tpye =
+                                          modulesActives[module.key]!;
+                                      tpye(context);
+                                    },
+                                  ),
+                                ),
+                            ],
+                          ),
                         ],
+                        if (_ungroupedModules().isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(top: 16, bottom: 8),
+                            child: Row(
+                              children: [
+                                Icon(Icons.apps,
+                                    size: 18,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
+                                const SizedBox(width: 8),
+                                const Text(
+                                  'Otros',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16),
+                                ),
+                              ],
+                            ),
+                          ),
+                          ReorderableListView(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            onReorder: _onReorderUngrouped,
+                            children: [
+                              for (final module in _ungroupedModules())
+                                ReorderableDragStartListener(
+                                  key: ValueKey('ungrouped_${module.key}'),
+                                  index: _ungroupedModules().indexOf(module),
+                                  child: ButtonElevatorComponent(
+                                    child: changerNameModule(
+                                        key: module.key,
+                                        originalName: module.name),
+                                    colorString:
+                                        Theme.of(context).colorScheme.surface,
+                                    onPressed: () {
+                                      final Function tpye =
+                                          modulesActives[module.key]!;
+                                      tpye(context);
+                                    },
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                      ButtonElevatorComponent(
+                        colorBg: Theme.of(context).colorScheme.onSurface,
+                        colorString: Theme.of(context).colorScheme.surface,
+                        onPressed: () {
+                          handleLogOut(user);
+                        },
+                        child: 'Cerrar sesión',
                       ),
-                    if (sections.isNotEmpty) ...[
-                      for (int si = 0; si < sections.length; si++) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(top: 16, bottom: 8),
-                          child: Row(
-                            children: [
-                              Icon(Icons.folder_outlined,
-                                  size: 18,
-                                  color: Theme.of(context).colorScheme.primary),
-                              const SizedBox(width: 8),
-                              Text(
-                                sections[si].name,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold, fontSize: 16),
-                              ),
-                            ],
-                          ),
-                        ),
-                        ReorderableListView(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          onReorder: (oldIdx, newIdx) =>
-                              _onReorderInSection(si, oldIdx, newIdx),
-                          children: [
-                            for (final module
-                                in _modulesForSection(sections[si]))
-                              ReorderableDragStartListener(
-                                key: ValueKey(
-                                    '${sections[si].name}_${module.key}'),
-                                index: _modulesForSection(sections[si])
-                                    .indexOf(module),
-                                child: ButtonElevatorComponent(
-                                  child: changerNameModule(
-                                      key: module.key,
-                                      originalName: module.name),
-                                  colorString:
-                                      Theme.of(context).colorScheme.surface,
-                                  onPressed: () {
-                                    final Function tpye =
-                                        modulesActives[module.key]!;
-                                    tpye(context);
-                                  },
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                      if (_ungroupedModules().isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(top: 16, bottom: 8),
-                          child: Row(
-                            children: [
-                              Icon(Icons.apps,
-                                  size: 18,
-                                  color: Theme.of(context).colorScheme.primary),
-                              const SizedBox(width: 8),
-                              const Text(
-                                'Otros',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.bold, fontSize: 16),
-                              ),
-                            ],
-                          ),
-                        ),
-                        ReorderableListView(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          onReorder: _onReorderUngrouped,
-                          children: [
-                            for (final module in _ungroupedModules())
-                              ReorderableDragStartListener(
-                                key: ValueKey('ungrouped_${module.key}'),
-                                index: _ungroupedModules().indexOf(module),
-                                child: ButtonElevatorComponent(
-                                  child: changerNameModule(
-                                      key: module.key,
-                                      originalName: module.name),
-                                  colorString:
-                                      Theme.of(context).colorScheme.surface,
-                                  onPressed: () {
-                                    final Function tpye =
-                                        modulesActives[module.key]!;
-                                    tpye(context);
-                                  },
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
                     ],
-                    ButtonElevatorComponent(
-                      colorBg: Theme.of(context).colorScheme.onSurface,
-                      colorString: Theme.of(context).colorScheme.surface,
-                      onPressed: () {
-                        handleLogOut(user);
-                      },
-                      child: 'Cerrar sesión',
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
             ),
           ]);
     });
