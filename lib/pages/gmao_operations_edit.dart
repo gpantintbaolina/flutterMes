@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:android_intent_plus/android_intent.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
@@ -160,7 +159,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
 
   Map<String, dynamic>? normalizeGeolocation(dynamic response) {
     final payload = getPayload(response);
-    final geolocation = payload is Map ? payload['geolocation'] ?? payload : null;
+    final geolocation =
+        payload is Map ? payload['geolocation'] ?? payload : null;
     if (geolocation is! Map) {
       return null;
     }
@@ -185,7 +185,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           )
           .timeout(
             NetworkConstants.requestTimeout,
-            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+            onTimeout: () =>
+                throw TimeoutException(NetworkConstants.timeoutMessage),
           );
       final listRaw = getPayload(response);
       if (listRaw is List && mounted) {
@@ -214,7 +215,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           )
           .timeout(
             NetworkConstants.requestTimeout,
-            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+            onTimeout: () =>
+                throw TimeoutException(NetworkConstants.timeoutMessage),
           );
       return normalizeGeolocation(response);
     } catch (_) {
@@ -266,7 +268,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           )
           .timeout(
             NetworkConstants.requestTimeout,
-            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+            onTimeout: () =>
+                throw TimeoutException(NetworkConstants.timeoutMessage),
           );
       final info = getPayload(infoResponse);
       if (info is! Map) {
@@ -280,8 +283,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
 
       Map<String, dynamic>? geolocation;
       if (geoAsset2Enabled && asset2Id != null) {
-        geolocation =
-            await getGeolocationByPath('api/v1/gmao/asset2/$asset2Id/geolocation');
+        geolocation = await getGeolocationByPath(
+            'api/v1/gmao/asset2/$asset2Id/geolocation');
       }
       if (geolocation == null && geoBuildingEnabled && buildingId != null) {
         geolocation = await getGeolocationByPath(
@@ -314,51 +317,51 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     return latitudeAsset != null && longitudeAsset != null;
   }
 
-  Future<void> openGoogleMaps() async {
-    final lat = latitudeAsset;
-    final lng = longitudeAsset;
-    if (lat == null || lng == null) {
-      snackBarFinalErrorFull(
-          context: context, e: 'No hay geolocalización válida para esta orden');
-      return;
-    }
-    try {
-      final intent = AndroidIntent(
-        action: 'action_view',
-        package: 'com.google.android.apps.maps',
-        data: 'google.navigation:q=$lat,$lng',
-      );
-      await intent.launch();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.toString()));
-      }
-    }
-  }
+  // Future<void> openGoogleMaps() async {
+  //   final lat = latitudeAsset;
+  //   final lng = longitudeAsset;
+  //   if (lat == null || lng == null) {
+  //     snackBarFinalErrorFull(
+  //         context: context, e: 'No hay geolocalización válida para esta orden');
+  //     return;
+  //   }
+  //   try {
+  //     final intent = AndroidIntent(
+  //       action: 'action_view',
+  //       package: 'com.google.android.apps.maps',
+  //       data: 'google.navigation:q=$lat,$lng',
+  //     );
+  //     await intent.launch();
+  //   } catch (e) {
+  //     if (mounted) {
+  //       ScaffoldMessenger.of(context)
+  //           .showSnackBar(snackBarFinalError(e.toString()));
+  //     }
+  //   }
+  // }
 
-  Future<void> openWaze() async {
-    final lat = latitudeAsset;
-    final lng = longitudeAsset;
-    if (lat == null || lng == null) {
-      snackBarFinalErrorFull(
-          context: context, e: 'No hay geolocalización válida para esta orden');
-      return;
-    }
-    try {
-      final intent = AndroidIntent(
-        action: 'action_view',
-        package: 'com.waze',
-        data: 'waze://?ll=$lat,$lng&navigate=yes',
-      );
-      await intent.launch();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(e.toString()));
-      }
-    }
-  }
+  // Future<void> openWaze() async {
+  //   final lat = latitudeAsset;
+  //   final lng = longitudeAsset;
+  //   if (lat == null || lng == null) {
+  //     snackBarFinalErrorFull(
+  //         context: context, e: 'No hay geolocalización válida para esta orden');
+  //     return;
+  //   }
+  //   try {
+  //     final intent = AndroidIntent(
+  //       action: 'action_view',
+  //       package: 'com.waze',
+  //       data: 'waze://?ll=$lat,$lng&navigate=yes',
+  //     );
+  //     await intent.launch();
+  //   } catch (e) {
+  //     if (mounted) {
+  //       ScaffoldMessenger.of(context)
+  //           .showSnackBar(snackBarFinalError(e.toString()));
+  //     }
+  //   }
+  // }
 
   Future<void> openMapPicker() async {
     if (!mounted) {
@@ -372,23 +375,23 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ButtonElevatorComponent(
-                colorString: Theme.of(context).colorScheme.surface,
-                onPressed: () async {
-                  Navigator.pop(dialogContext);
-                  await openGoogleMaps();
-                },
-                child: 'Google Maps',
-              ),
-              ButtonElevatorComponent(
-                colorBg: Theme.of(context).colorScheme.onSurface,
-                colorString: Theme.of(context).colorScheme.surface,
-                onPressed: () async {
-                  Navigator.pop(dialogContext);
-                  await openWaze();
-                },
-                child: 'Waze',
-              ),
+              // ButtonElevatorComponent(
+              //   colorString: Theme.of(context).colorScheme.surface,
+              //   onPressed: () async {
+              //     Navigator.pop(dialogContext);
+              //     await openGoogleMaps();
+              //   },
+              //   child: 'Google Maps',
+              // ),
+              // ButtonElevatorComponent(
+              //   colorBg: Theme.of(context).colorScheme.onSurface,
+              //   colorString: Theme.of(context).colorScheme.surface,
+              //   onPressed: () async {
+              //     Navigator.pop(dialogContext);
+              //     await openWaze();
+              //   },
+              //   child: 'Waze',
+              // ),
             ],
           ),
         );
@@ -488,7 +491,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           )
           .timeout(
             NetworkConstants.requestTimeout,
-            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+            onTimeout: () =>
+                throw TimeoutException(NetworkConstants.timeoutMessage),
           );
       final register = response['data'];
       final List<Map> listRaw = [];
@@ -536,9 +540,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         body: formMap,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            snackBarFinalSuccessful(
-                'Guardado localmente. Se enviará al reconectar.'));
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalSuccessful(
+            'Guardado localmente. Se enviará al reconectar.'));
       }
       detenerTimer();
       onSuccess?.call();
@@ -555,7 +558,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
             )
             .timeout(
               NetworkConstants.requestTimeout,
-              onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+              onTimeout: () =>
+                  throw TimeoutException(NetworkConstants.timeoutMessage),
             );
         detenerTimer();
         await handleRegister();
@@ -582,7 +586,9 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         : [];
     final List<Map> newFiles = filesRaw is List<Map>
         ? List<Map>.from(filesRaw)
-        : filesRaw.map<Map>((e) => Map<String, dynamic>.from(e as Map)).toList();
+        : filesRaw
+            .map<Map>((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
     if (mounted) {
       setState(() {
         files = newFiles;
@@ -612,14 +618,12 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           .map((e) => dynamicToInt(e?["spare_part"]?['id']))
           .whereType<int>()
           .toSet();
-      final List<Map> updatedReplacement = replacement
-          .map<Map>((r) {
-            final id = dynamicToInt(r['id']);
-            return id != null && orderSparePartIds.contains(id)
-                ? {...r, 'status': true}
-                : Map<String, dynamic>.from(r);
-          })
-          .toList();
+      final List<Map> updatedReplacement = replacement.map<Map>((r) {
+        final id = dynamicToInt(r['id']);
+        return id != null && orderSparePartIds.contains(id)
+            ? {...r, 'status': true}
+            : Map<String, dynamic>.from(r);
+      }).toList();
 
       if (register['monitor'] is Map) {
         monitoreoInterface =
@@ -643,24 +647,22 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
       }
 
       final asset01 = register['individual']?['asset'];
-      final List<GeneralDocInterface> docs =
-          asset01?['documents'] is String &&
-                  asset01!['documents'].toString().contains('url')
-              ? (jsonDecode(asset01['documents']) as List)
-                  .map((e) => GeneralDocInterface(
-                      name: e['name']?.toString() ?? '',
-                      url: e['url']?.toString() ?? ''))
-                  .toList()
-              : [];
-      final List<GeneralDocInterface> manuals =
-          asset01?['manual'] is String &&
-                  asset01!['manual'].toString().contains('url')
-              ? (jsonDecode(asset01['manual']) as List)
-                  .map((e) => GeneralDocInterface(
-                      name: e['name']?.toString() ?? '',
-                      url: e['url']?.toString() ?? ''))
-                  .toList()
-              : [];
+      final List<GeneralDocInterface> docs = asset01?['documents'] is String &&
+              asset01!['documents'].toString().contains('url')
+          ? (jsonDecode(asset01['documents']) as List)
+              .map((e) => GeneralDocInterface(
+                  name: e['name']?.toString() ?? '',
+                  url: e['url']?.toString() ?? ''))
+              .toList()
+          : [];
+      final List<GeneralDocInterface> manuals = asset01?['manual'] is String &&
+              asset01!['manual'].toString().contains('url')
+          ? (jsonDecode(asset01['manual']) as List)
+              .map((e) => GeneralDocInterface(
+                  name: e['name']?.toString() ?? '',
+                  url: e['url']?.toString() ?? ''))
+              .toList()
+          : [];
 
       // Un solo setState con todo el formulario principal para pintar la pantalla rápido
       if (mounted) {
@@ -725,7 +727,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           )
           .timeout(
             NetworkConstants.requestTimeout,
-            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+            onTimeout: () =>
+                throw TimeoutException(NetworkConstants.timeoutMessage),
           );
       final register = response['data'];
       if (mounted) {
@@ -755,9 +758,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         body: {'order_id': widget.id, 'message': message},
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            snackBarFinalSuccessful(
-                'Comentario guardado localmente. Se enviará al reconectar.'));
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalSuccessful(
+            'Comentario guardado localmente. Se enviará al reconectar.'));
       }
     }
 
@@ -775,7 +777,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           )
           .timeout(
             NetworkConstants.requestTimeout,
-            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+            onTimeout: () =>
+                throw TimeoutException(NetworkConstants.timeoutMessage),
           );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -805,7 +808,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           )
           .timeout(
             NetworkConstants.requestTimeout,
-            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+            onTimeout: () =>
+                throw TimeoutException(NetworkConstants.timeoutMessage),
           );
       final register = response['data'];
       if (mounted) {
@@ -827,8 +831,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     final repo = Provider.of<GmaoOfflineRepository>(context, listen: false);
     if (!repo.isOnline) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            snackBarFinalError('Sin conexión. No se puede subir el documento.'));
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(
+            'Sin conexión. No se puede subir el documento.'));
       }
       return;
     }
@@ -846,7 +850,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
             )
             .timeout(
               NetworkConstants.requestTimeout,
-              onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+              onTimeout: () =>
+                  throw TimeoutException(NetworkConstants.timeoutMessage),
             );
       }
       handleRegister();
@@ -1046,9 +1051,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         body: formMap,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            snackBarFinalSuccessful(
-                'Guardado localmente. Se enviará al reconectar.'));
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalSuccessful(
+            'Guardado localmente. Se enviará al reconectar.'));
       }
     }
 
@@ -1065,7 +1069,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           )
           .timeout(
             NetworkConstants.requestTimeout,
-            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+            onTimeout: () =>
+                throw TimeoutException(NetworkConstants.timeoutMessage),
           );
     } on TimeoutException {
       await saveOffline();
@@ -1196,7 +1201,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         )
         .timeout(
           NetworkConstants.requestTimeout,
-          onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+          onTimeout: () =>
+              throw TimeoutException(NetworkConstants.timeoutMessage),
         );
   }
 
@@ -1204,11 +1210,12 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     return ButtonElevatorComponent(
         onPressed: () async {
           if (hideDialogEpisRequiredIniciar()) {
-            final repo = Provider.of<GmaoOfflineRepository>(context, listen: false);
+            final repo =
+                Provider.of<GmaoOfflineRepository>(context, listen: false);
             if (!repo.isOnline) {
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                    snackBarFinalError('Sin conexión. No se puede iniciar la orden ahora.'));
+                ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(
+                    'Sin conexión. No se puede iniciar la orden ahora.'));
               }
               return;
             }
@@ -1224,8 +1231,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
               }
             } on DioException catch (e) {
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                    snackBarFinalError(errorMessage(e)));
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(snackBarFinalError(errorMessage(e)));
               }
             }
             return;
@@ -1286,27 +1293,35 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                           )
                                           .timeout(
                                             NetworkConstants.requestTimeout,
-                                            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+                                            onTimeout: () =>
+                                                throw TimeoutException(
+                                                    NetworkConstants
+                                                        .timeoutMessage),
                                           );
                                       if (mounted) {
-                                        Navigator.pop(dialogCtx, {'episCancel': true});
+                                        Navigator.pop(
+                                            dialogCtx, {'episCancel': true});
                                       }
                                     } on TimeoutException {
                                       if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                            snackBarFinalError(NetworkConstants.timeoutUserMessage));
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(snackBarFinalError(
+                                                NetworkConstants
+                                                    .timeoutUserMessage));
                                         Navigator.pop(dialogCtx);
                                       }
                                     } on DioException catch (e) {
                                       if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                            snackBarFinalError(errorMessage(e)));
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(snackBarFinalError(
+                                                errorMessage(e)));
                                         Navigator.pop(dialogCtx);
                                       }
                                     } catch (e) {
                                       if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                            snackBarFinalError(e.toString()));
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(snackBarFinalError(
+                                                e.toString()));
                                         Navigator.pop(dialogCtx);
                                       }
                                     }
@@ -1317,11 +1332,15 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                       Theme.of(context).colorScheme.surface,
                                   onPressed: () async {
                                     final dialogContext = context;
-                                    final repo = Provider.of<GmaoOfflineRepository>(context, listen: false);
+                                    final repo =
+                                        Provider.of<GmaoOfflineRepository>(
+                                            context,
+                                            listen: false);
                                     if (!repo.isOnline) {
                                       if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                            snackBarFinalError('Sin conexión. No se puede iniciar la orden ahora.'));
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(snackBarFinalError(
+                                                'Sin conexión. No se puede iniciar la orden ahora.'));
                                         Navigator.pop(dialogContext);
                                       }
                                       return;
@@ -1339,11 +1358,15 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                           )
                                           .timeout(
                                             NetworkConstants.requestTimeout,
-                                            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+                                            onTimeout: () =>
+                                                throw TimeoutException(
+                                                    NetworkConstants
+                                                        .timeoutMessage),
                                           );
                                       await initTimerOrder().timeout(
                                         NetworkConstants.requestTimeout,
-                                        onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+                                        onTimeout: () => throw TimeoutException(
+                                            NetworkConstants.timeoutMessage),
                                       );
                                       if (mounted) {
                                         Navigator.pop(dialogContext);
@@ -1351,20 +1374,24 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                       }
                                     } on TimeoutException {
                                       if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                            snackBarFinalError(NetworkConstants.timeoutUserMessage));
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(snackBarFinalError(
+                                                NetworkConstants
+                                                    .timeoutUserMessage));
                                         Navigator.pop(dialogContext);
                                       }
                                     } on DioException catch (e) {
                                       if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                            snackBarFinalError(errorMessage(e)));
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(snackBarFinalError(
+                                                errorMessage(e)));
                                         Navigator.pop(dialogContext);
                                       }
                                     } catch (e) {
                                       if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                            snackBarFinalError(e.toString()));
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(snackBarFinalError(
+                                                e.toString()));
                                         Navigator.pop(dialogContext);
                                       }
                                     }
@@ -1427,7 +1454,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           )
           .timeout(
             NetworkConstants.requestTimeout,
-            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+            onTimeout: () =>
+                throw TimeoutException(NetworkConstants.timeoutMessage),
           );
       final register = response['data'];
       final List<Map> listRaw = [];
@@ -1646,7 +1674,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                     height: 4,
                     margin: const EdgeInsets.only(bottom: 16),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.4),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .outline
+                          .withValues(alpha: 0.4),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -1981,7 +2012,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                   )
                                   .timeout(
                                     NetworkConstants.requestTimeout,
-                                    onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+                                    onTimeout: () => throw TimeoutException(
+                                        NetworkConstants.timeoutMessage),
                                   );
                               final register = response['data'];
                               if (register.isEmpty) {
@@ -2000,7 +2032,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                             } on TimeoutException {
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                    snackBarFinalError(NetworkConstants.timeoutUserMessage));
+                                    snackBarFinalError(
+                                        NetworkConstants.timeoutUserMessage));
                               }
                             } on DioException catch (e) {
                               if (mounted) {
@@ -2022,7 +2055,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         floatingActionButton: valueState == 4 || valueState == null
             ? const SizedBox.shrink()
             : Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 width: MediaQuery.of(context).size.width,
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.onSecondary,

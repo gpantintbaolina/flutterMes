@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:android_intent_plus/android_intent.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -25,7 +24,6 @@ import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_application_1/provider/tenant_client.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
-import 'package:in_app_update/in_app_update.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 
@@ -93,24 +91,7 @@ class _DashboardPageState extends State<DashboardPage> {
     // }
   }
 
-  update() async {
-    await InAppUpdate.startFlexibleUpdate();
-    InAppUpdate.completeFlexibleUpdate().then((value) {}).catchError((a) {
-      print(a.toString());
-    });
-  }
-
-  Future<void> checkForUpdate() async {
-    InAppUpdate.checkForUpdate().then((info) {
-      setState(() {
-        if (info.updateAvailability == UpdateAvailability.updateAvailable) {
-          update();
-        }
-      });
-    }).catchError((e) {
-      snackBarFinalErrorFull(context: context, e: e.toString());
-    });
-  }
+  update() async {}
 
   Future<void> checkDirectUpdate2() async {
     if (!Platform.isAndroid) return;
