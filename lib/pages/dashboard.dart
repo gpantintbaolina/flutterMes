@@ -26,6 +26,7 @@ import 'package:flutter_application_1/provider/tenant_client.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_application_1/final/error_message.dart';
+import 'package:in_app_update/in_app_update.dart';
 
 Future<void> handleBackgroundMessage(RemoteMessage message) async {
   //
@@ -95,6 +96,12 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> checkDirectUpdate2() async {
     if (!Platform.isAndroid) return;
+    try {
+      final updateInfo = await InAppUpdate.checkForUpdate();
+      if (updateInfo.updateAvailability == UpdateAvailability.updateAvailable) {
+        await InAppUpdate.performImmediateUpdate();
+      }
+    } catch (_) {}
   }
 
   List<Module> menuConfigDashboard(List<Module> modules) {
