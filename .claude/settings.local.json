@@ -9,7 +9,9 @@
       "WebFetch(domain:api.anthropic.com)",
       "PowerShell(Test-Path *)",
       "Bash(flutter test *)",
-      "Bash(flutter pub *)"
+      "Bash(flutter pub *)",
+      "Bash(Get-Content \"C:\\\\Users\\\\gggpa\\\\OneDrive\\\\Desktop\\\\work\\\\tobalina\\\\flutterapp\\\\lib\\\\pages\\\\sga_location_unified_form.dart\")",
+      "Bash(node *)"
     ]
   }
 }

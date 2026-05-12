@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "500176088751",
-    "project_id": "getassetsmes",
-    "storage_bucket": "getassetsmes.appspot.com"
+    "project_number": "721249346481",
+    "project_id": "mes-tobalina",
+    "storage_bucket": "mes-tobalina.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:500176088751:android:9853e83f7d97455b522e5a",
+        "mobilesdk_app_id": "1:721249346481:android:cfdc556e9a5123a66e1390",
         "android_client_info": {
           "package_name": "com.get.assets"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyA1lzQNOqr1IgTTSWxllnLrvgE5Lr7Hjks"
+          "current_key": "AIzaSyBkY7XtW56LI_InS9mhBrfSZPrccXWyaAA"
         }
       ],
       "services": {

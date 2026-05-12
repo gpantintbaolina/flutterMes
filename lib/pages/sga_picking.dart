@@ -11,6 +11,7 @@ import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:flutter_application_1/components/min_stock_inventory_sheet.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 class SgaPicking extends StatefulWidget {
@@ -227,8 +228,68 @@ class _SgaPickingState extends State<SgaPicking> {
     }
   }
 
+  List<Map<String, dynamic>> _getBelowMinStockItemsFromLines() {
+    if (_orderDetail == null) return [];
+    final lines = (_orderDetail!['lines'] as List?) ?? [];
+    final active = lines.where((l) => l['status'] != 'cancelled').toList();
+
+    final Map<dynamic, Map<String, dynamic>> byArticle = {};
+    for (final line in active) {
+      final lineId = line['id'] as int;
+      final article = line['article'] as Map?;
+      final slot = line['slot'] as Map?;
+      final articleId =
+          line['article_id'] ?? article?['id'] ?? lineId.toString();
+      final stockQty = (line['available_stock'] as num?)?.toDouble() ?? 0.0;
+      final pickedQty =
+          double.tryParse(_lineControllers[lineId]?.text ?? '0') ?? 0.0;
+      final minStock = slot?['article']?['min_stock'] ?? article?['min_stock'];
+
+      if (!byArticle.containsKey(articleId)) {
+        byArticle[articleId] = {
+          'articleId': articleId,
+          'name':
+              article?['short_desc']?.toString() ?? articleId.toString(),
+          'code': article?['sku_code']?.toString() ?? '',
+          'systemQty': 0.0,
+          'remainingQty': 0.0,
+          'minStock': minStock,
+          'slots': <Map<String, dynamic>>[],
+        };
+      }
+      byArticle[articleId]!['systemQty'] =
+          (byArticle[articleId]!['systemQty'] as double) + stockQty;
+      byArticle[articleId]!['remainingQty'] =
+          (byArticle[articleId]!['remainingQty'] as double) +
+              (stockQty - pickedQty);
+      (byArticle[articleId]!['slots'] as List<Map<String, dynamic>>).add({
+        'slotCode': slot?['code']?.toString() ?? '',
+        'stockQty': stockQty,
+        'selectedQty': pickedQty,
+      });
+    }
+
+    return byArticle.values.where((e) {
+      final min = e['minStock'];
+      if (min == null) return false;
+      return (e['remainingQty'] as double) <= (min as num).toDouble();
+    }).toList();
+  }
+
   Future<void> _completeOrder() async {
     if (_orderDetail == null) return;
+
+    final belowMin = _getBelowMinStockItemsFromLines();
+    if (belowMin.isNotEmpty && mounted) {
+      await showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (ctx) => MinStockInventorySheet(items: belowMin),
+      );
+      if (!mounted) return;
+    }
+
     setState(() => _loadingComplete = true);
     try {
       final orderId = _orderDetail!['id'];

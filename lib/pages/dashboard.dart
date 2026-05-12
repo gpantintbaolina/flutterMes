@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/button_elevator_component.dart';
 import 'package:flutter_application_1/components/button_icon_component.dart';
@@ -10,7 +9,6 @@ import 'package:flutter_application_1/components/dialog_component.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/text_single_component.dart';
 import 'package:flutter_application_1/components/title_single_component.dart';
-import 'package:flutter_application_1/config/domain.dart';
 import 'package:flutter_application_1/config/modules_actives.dart';
 import 'package:flutter_application_1/interfaces_frontend/dashboard_section.dart';
 import 'package:flutter_application_1/config/network_constants.dart';
@@ -26,11 +24,11 @@ import 'package:flutter_application_1/provider/tenant_client.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_application_1/final/error_message.dart';
+import 'package:flutter_application_1/components/notification_bell_component.dart';
+import 'package:flutter_application_1/config/domain.dart';
+import 'package:flutter_application_1/provider/notification_provider.dart';
+import 'package:flutter_application_1/services/firebase_notifications.dart';
 import 'package:in_app_update/in_app_update.dart';
-
-Future<void> handleBackgroundMessage(RemoteMessage message) async {
-  //
-}
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -49,6 +47,39 @@ class _DashboardPageState extends State<DashboardPage> {
   Set<int> aa = {};
   bool reloadMenu = true;
 
+  void _onNotifEvent() {
+    if (!mounted) return;
+    final provider =
+        Provider.of<NotificationProvider>(context, listen: false);
+    final event = provider.pendingSystemEvent;
+    if (event == null) return;
+    provider.clearSystemEvent();
+    final color = switch (event.type) {
+      'error' => Colors.red,
+      'warning' => Colors.orange,
+      'info' => Colors.blue,
+      _ => Colors.green,
+    };
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: color,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (event.title.isNotEmpty)
+              Text(event.title,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, color: Colors.white)),
+            if (event.body.isNotEmpty)
+              Text(event.body,
+                  style: const TextStyle(color: Colors.white)),
+          ],
+        ),
+      ),
+    );
+  }
+
   logOut() async {
     final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
     if (mounted) {
@@ -61,35 +92,40 @@ class _DashboardPageState extends State<DashboardPage> {
   void initState() {
     super.initState();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       handleModules();
-      final tenant =
-          Provider.of<SharedPreferencesProvider>(context, listen: false)
-              .justTenant;
+
+      // Esperar a que prefs esté cargado para tener user.id y tenant correctos
+      final prefs =
+          Provider.of<SharedPreferencesProvider>(context, listen: false);
+      await prefs.init();
+      if (!mounted) return;
+
       Provider.of<TenantClientProvider>(context, listen: false)
-          .updateTenantClient(tenant);
-      // No bloquear la UI: comprobar actualización en segundo plano
+          .updateTenantClient(prefs.justTenant);
+      // ignore: use_build_context_synchronously
       checkDirectUpdate2();
+      // ignore: use_build_context_synchronously
+      NotificationService.initialize(context);
+
+      // ignore: use_build_context_synchronously
+      final notifProvider =
+          Provider.of<NotificationProvider>(context, listen: false);
+      notifProvider.connect(
+        userId: prefs.user.id,
+        room: prefs.justTenant,
+        socketBaseUrl:
+            'https://socket.${domainDefine.replaceAll('/', '')}',
+      );
+      notifProvider.addListener(_onNotifEvent);
     });
   }
 
-  handleNotification() {
-    // if (Platform.isAndroid) {
-    //   final pushProvider = NotificationFirebase();
-    //   pushProvider.initNotifications().then((value) async {
-    //     try {
-    //       await GetHttpClientCustom().patchUrlDio(
-    //           context: context,
-    //           urlPath: 'api/v1/auths2/users/token',
-    //           jsonData: {'token': value});
-    //       FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage);
-    //       FirebaseMessaging.onMessage;
-    //       FirebaseMessaging.onMessageOpenedApp;
-    //     } on DioException catch (e) {
-    //       print(e);
-    //     }
-    //   });
-    // }
+  @override
+  void dispose() {
+    Provider.of<NotificationProvider>(context, listen: false)
+        .removeListener(_onNotifEvent);
+    super.dispose();
   }
 
   update() async {}
@@ -213,7 +249,6 @@ class _DashboardPageState extends State<DashboardPage> {
         currentModules = sorted;
         sections = loadedSections;
       });
-      handleNotification();
     } on TimeoutException {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -612,6 +647,9 @@ class _DashboardPageState extends State<DashboardPage> {
                 colorString: Theme.of(context).colorScheme.onSecondary,
               ),
             ),
+            NotificationBellComponent(
+              color: Theme.of(context).colorScheme.onSecondary,
+            ),
             ButtonIconComponent(
                 color: Theme.of(context).colorScheme.onSecondary,
                 icon: Icons.settings,
@@ -649,6 +687,14 @@ class _DashboardPageState extends State<DashboardPage> {
                               colorString:
                                   Theme.of(context).colorScheme.onSecondary,
                               child: 'Gestionar secciones'),
+                          ButtonElevatorComponent(
+                              onPressed: () async {
+                                Navigator.pop(context);
+                                await NotificationService.initialize(context);
+                              },
+                              colorString:
+                                  Theme.of(context).colorScheme.onSecondary,
+                              child: 'Activar notificaciones'),
                         ],
                       ));
                 }),

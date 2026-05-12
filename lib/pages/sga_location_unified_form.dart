@@ -13,6 +13,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:flutter_application_1/components/min_stock_inventory_sheet.dart';
 import 'package:flutter_application_1/pages/sga_location_unified_logic.dart';
 
 class SgaLocationUnifiedForm extends StatefulWidget {
@@ -286,18 +287,70 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
         canSubmitCrossValue: _canSubmitCross,
       );
 
+  List<Map<String, dynamic>> _getBelowMinStockItems() {
+    final Map<dynamic, Map<String, dynamic>> byArticle = {};
+    for (final stock in _stocks) {
+      final articleId = stock['article_id'];
+      final article = stock['article'] as Map?;
+      final slot = stock['slot'] as Map?;
+      final stockId = stock['id'] as int;
+      final stockQty = (stock['quantity'] as num?)?.toDouble() ?? 0.0;
+      final selectedQty = (_selectedQuantities[stockId] ?? 0).toDouble();
+      final minStock = slot?['article']?['min_stock'] ?? article?['min_stock'];
+
+      if (!byArticle.containsKey(articleId)) {
+        byArticle[articleId] = {
+          'articleId': articleId,
+          'name': article?['short_desc']?.toString() ?? articleId.toString(),
+          'code': article?['sku_code']?.toString() ?? '',
+          'systemQty': 0.0,
+          'remainingQty': 0.0,
+          'minStock': minStock,
+          'slots': <Map<String, dynamic>>[],
+        };
+      }
+      byArticle[articleId]!['systemQty'] =
+          (byArticle[articleId]!['systemQty'] as double) + stockQty;
+      byArticle[articleId]!['remainingQty'] =
+          (byArticle[articleId]!['remainingQty'] as double) +
+              (stockQty - selectedQty);
+      (byArticle[articleId]!['slots'] as List<Map<String, dynamic>>).add({
+        'slotCode': slot?['code']?.toString() ?? '',
+        'stockQty': stockQty,
+        'selectedQty': selectedQty,
+      });
+    }
+
+    return byArticle.values.where((e) {
+      final min = e['minStock'];
+      if (min == null) return false;
+      return (e['remainingQty'] as double) <= (min as num).toDouble();
+    }).toList();
+  }
+
   Future<void> _onStepContinue() async {
     if (_currentStep == 0) {
       await _fetchStocks();
       setState(() => _currentStep = 1);
     } else if (_currentStep == 1) {
       if (_tipo == 'cross') {
+        final belowMin = _getBelowMinStockItems();
+        if (belowMin.isNotEmpty && mounted) {
+          await showModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: Colors.transparent,
+            builder: (ctx) => MinStockInventorySheet(items: belowMin),
+          );
+          if (!mounted) return;
+        }
         final now = DateTime.now();
         setState(() {
           _qrData = now.toIso8601String();
           _qrConfirmed = false;
           _currentStep = 2;
-          _dateTimeController.text = SgaLocationUnifiedLogic.formatDateTime(now);
+          _dateTimeController.text =
+              SgaLocationUnifiedLogic.formatDateTime(now);
         });
       } else {
         setState(() => _currentStep = 2);
@@ -752,7 +805,9 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
                             if (n == null || n == 0) {
                               _selectedQuantities.remove(stockId);
                             } else {
-                              final clamped = SgaLocationUnifiedLogic.clampQuantity(n, stockQty);
+                              final clamped =
+                                  SgaLocationUnifiedLogic.clampQuantity(
+                                      n, stockQty);
                               _selectedQuantities[stockId] = clamped;
                               if (clamped != n) {
                                 ctrl.text = clamped.toString();

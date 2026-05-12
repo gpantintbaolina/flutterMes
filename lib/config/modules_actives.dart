@@ -52,24 +52,29 @@ final Map<String, Function(BuildContext context)> modulesActives = {
   },
   // SGA
   'sgav2_locations': (BuildContext context) {
+    // Ubicaciones
     RoutesV2().sgaLocationsUnifiedForm(context: context);
   },
   // 'sgav2_etiquet': (BuildContext context) {
   //   RoutesV2().sgaEtiquetList(context: context);
   // },
   'sgav2_receptions': (BuildContext context) {
+    // Recepciones
     RoutesV2().sgaReceptionsList(context: context);
   },
   'sgav2_delivery_notes': (BuildContext context) {
     RoutesV2().sgaAlbaranesList(context: context);
   },
   'sgav2_article_transfers': (BuildContext context) {
+    // Transferencias de artículos
     RoutesV2().sgaArticleTransfersList(context: context);
   },
   'sgav2_orders_lipasam': (BuildContext context) {
+    // Pedidos de Lipasam
     RoutesV2().sgaOrderCreateLipasamSapRoute(context: context);
   },
   'sgav2_picking_lipasam': (BuildContext context) {
+    // Picking de Lipasam
     RoutesV2().sgaPicking(context: context);
   },
   // // Articulos a validar guardado
@@ -83,9 +88,11 @@ final Map<String, Function(BuildContext context)> modulesActives = {
     RoutesV2().sgaNfcExchangeActives(context: context);
   },
   'warehouse_stocks': (BuildContext context) {
+    // Stocks Actual
     RoutesV2().sgaStock(context: context);
   },
   'sga_entry_out_articles': (BuildContext context) {
+    // Entrada/Salida de artículos
     RoutesV2().sgaEntryOut(context: context);
   },
 };
