@@ -42,6 +42,8 @@ class _SgaPickingState extends State<SgaPicking> {
 
   String? _qrData;
   bool _qrConfirmed = false;
+  Set<dynamic> _dueArticleIds = {};
+  bool _loadingDueArticles = false;
 
   List<dynamic> get _filteredOrders =>
       _orders.where((o) => o['type'] == _filterType).toList();
@@ -87,6 +89,29 @@ class _SgaPickingState extends State<SgaPicking> {
   }
 
   // ── API ──────────────────────────────────────────────────────────────────
+
+  Future<void> _fetchDueArticles() async {
+    if (_selectedWarehouse == null) {
+      setState(() => _dueArticleIds = {});
+      return;
+    }
+    setState(() => _loadingDueArticles = true);
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: 'api/v1/sga/inventory/due?warehouse_id=$_selectedWarehouse',
+        loader: false,
+      );
+      final List data = (res is Map && res['data'] is List) ? res['data'] : [];
+      if (mounted) {
+        setState(
+            () => _dueArticleIds = data.map((e) => (e as Map)['id']).toSet());
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingDueArticles = false);
+    }
+  }
 
   Future<void> _fetchWarehouses() async {
     setState(() => _loadingWarehouses = true);
@@ -229,12 +254,10 @@ class _SgaPickingState extends State<SgaPicking> {
   }
 
   List<Map<String, dynamic>> _getBelowMinStockItemsFromLines() {
-    if (_orderDetail == null) return [];
+    if (_orderDetail == null || _dueArticleIds.isEmpty) return [];
     final lines = (_orderDetail!['lines'] as List?) ?? [];
     final active = lines.where((l) => l['status'] != 'cancelled').toList();
 
-    final now = DateTime.now();
-    final skippedArticles = <dynamic>{};
     final Map<dynamic, Map<String, dynamic>> byArticle = {};
     for (final line in active) {
       final lineId = line['id'] as int;
@@ -243,22 +266,7 @@ class _SgaPickingState extends State<SgaPicking> {
       final articleId =
           line['article_id'] ?? article?['id'] ?? lineId.toString();
 
-      if (skippedArticles.contains(articleId)) continue;
-
-      final inventoryDays = article?['inventory_days'];
-      if (inventoryDays == null) {
-        skippedArticles.add(articleId);
-        continue;
-      }
-      final checkedAtRaw = article?['checked_at'];
-      if (checkedAtRaw != null) {
-        final checkedAt = DateTime.tryParse(checkedAtRaw.toString());
-        if (checkedAt != null &&
-            now.difference(checkedAt).inDays < (inventoryDays as num).toInt()) {
-          skippedArticles.add(articleId);
-          continue;
-        }
-      }
+      if (!_dueArticleIds.contains(articleId)) continue;
 
       final stockQty = (line['available_stock'] as num?)?.toDouble() ?? 0.0;
       final pickedQty =
@@ -326,6 +334,8 @@ class _SgaPickingState extends State<SgaPicking> {
       );
       if (!mounted) return;
       if (saved == true) await _refreshOrderDetail();
+      if (!mounted) return;
+      await _fetchDueArticles();
       if (!mounted) return;
     }
 
@@ -586,7 +596,8 @@ class _SgaPickingState extends State<SgaPicking> {
         if (_loadingWarehouses ||
             _loadingOrders ||
             _loadingDetail ||
-            _loadingComplete)
+            _loadingComplete ||
+            _loadingDueArticles)
           const LinearProgressIndicator(),
 
         // ── Type filter ──────────────────────────────────────
@@ -654,7 +665,9 @@ class _SgaPickingState extends State<SgaPicking> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ElevatedButton(
-                    onPressed: (_canComplete && !_loadingComplete)
+                    onPressed: (_canComplete &&
+                            !_loadingComplete &&
+                            !_loadingDueArticles)
                         ? _completeOrder
                         : null,
                     style: ElevatedButton.styleFrom(
@@ -674,8 +687,11 @@ class _SgaPickingState extends State<SgaPicking> {
                   ),
                   const SizedBox(height: 6),
                   OutlinedButton(
-                    onPressed:
-                        _loadingComplete || _loadingDetail ? null : _reset,
+                    onPressed: _loadingComplete ||
+                            _loadingDetail ||
+                            _loadingDueArticles
+                        ? null
+                        : _reset,
                     style: OutlinedButton.styleFrom(
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8)),
@@ -726,7 +742,10 @@ class _SgaPickingState extends State<SgaPicking> {
                   _selectedWarehouse = v;
                   _orders = [];
                 });
-                if (v != null) _fetchOrders();
+                if (v != null) {
+                  _fetchOrders();
+                  _fetchDueArticles();
+                }
               },
               validator: (v) => v == null ? 'Requerido' : null,
             ),

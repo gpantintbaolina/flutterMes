@@ -49,6 +49,8 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
   Timer? _searchTimer;
   String? _qrData;
   bool _qrConfirmed = false;
+  Set<dynamic> _dueArticleIds = {};
+  bool _loadingDueArticles = false;
 
   @override
   void initState() {
@@ -87,6 +89,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       _hasMore = false;
       _qrData = null;
       _qrConfirmed = false;
+      _dueArticleIds = {};
       _plateController.clear();
       _dateTimeController.clear();
       _observationsController.clear();
@@ -107,6 +110,29 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loadingOptions = false);
+    }
+  }
+
+  Future<void> _fetchDueArticles() async {
+    if (_selectedWarehouse == null) {
+      setState(() => _dueArticleIds = {});
+      return;
+    }
+    setState(() => _loadingDueArticles = true);
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: 'api/v1/sga/inventory/due?warehouse_id=$_selectedWarehouse',
+        loader: false,
+      );
+      final List data = (res is Map && res['data'] is List) ? res['data'] : [];
+      if (mounted) {
+        setState(
+            () => _dueArticleIds = data.map((e) => (e as Map)['id']).toSet());
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingDueArticles = false);
     }
   }
 
@@ -299,32 +325,14 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
   }
 
   List<Map<String, dynamic>> _getBelowMinStockItems() {
-    final now = DateTime.now();
-    final skippedArticles = <dynamic>{};
+    if (_dueArticleIds.isEmpty) return [];
     final Map<dynamic, Map<String, dynamic>> byArticle = {};
     for (final stock in _stocks) {
       final articleId = stock['article_id'];
-
-      if (skippedArticles.contains(articleId)) continue;
+      if (!_dueArticleIds.contains(articleId)) continue;
 
       final article = stock['article'] as Map?;
       final slot = stock['slot'] as Map?;
-
-      final inventoryDays = article?['inventory_days'];
-      if (inventoryDays == null) {
-        skippedArticles.add(articleId);
-        continue;
-      }
-      final checkedAtRaw = article?['checked_at'];
-      if (checkedAtRaw != null) {
-        final checkedAt = DateTime.tryParse(checkedAtRaw.toString());
-        if (checkedAt != null &&
-            now.difference(checkedAt).inDays < (inventoryDays as num).toInt()) {
-          skippedArticles.add(articleId);
-          continue;
-        }
-      }
-
       final stockId = stock['id'] as int;
       final stockQty = (stock['quantity'] as num?)?.toDouble() ?? 0.0;
       final selectedQty = (_selectedQuantities[stockId] ?? 0).toDouble();
@@ -354,7 +362,6 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
         'selectedQty': selectedQty,
       });
     }
-
     return byArticle.values.where((e) {
       final min = e['minStock'];
       if (min == null) return false;
@@ -378,6 +385,8 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
           );
           if (!mounted) return;
           if (saved == true) await _fetchStocks();
+          if (!mounted) return;
+          await _fetchDueArticles();
           if (!mounted) return;
         } else {
           final now = DateTime.now();
@@ -417,7 +426,10 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       codeTitle: _tipo == 'interno' ? 'Ubicaciones SGA' : 'Crossdocking SGA',
       goBack: true,
       widgetList: [
-        if (_loadingOptions || _loadingStocks || _loadingSubmit)
+        if (_loadingOptions ||
+            _loadingStocks ||
+            _loadingSubmit ||
+            _loadingDueArticles)
           const LinearProgressIndicator(),
 
         // ── Type switcher ──────────────────────────────────
@@ -472,10 +484,12 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
               child: Row(
                 children: [
                   ElevatedButton(
-                    onPressed:
-                        (canContinue && !_loadingSubmit && !_loadingStocks)
-                            ? details.onStepContinue
-                            : null,
+                    onPressed: (canContinue &&
+                            !_loadingSubmit &&
+                            !_loadingStocks &&
+                            !_loadingDueArticles)
+                        ? details.onStepContinue
+                        : null,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primary,
                       foregroundColor: Colors.white,
@@ -560,11 +574,14 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
                 : 'Almacén de origen',
             items: _buildWarehouseItems(),
             value: _selectedWarehouse,
-            onChanged: (v) => setState(() {
-              _selectedWarehouse = v;
-              _stocks = [];
-              _selectedQuantities = {};
-            }),
+            onChanged: (v) {
+              setState(() {
+                _selectedWarehouse = v;
+                _stocks = [];
+                _selectedQuantities = {};
+              });
+              if (v != null) _fetchDueArticles();
+            },
             validator: (v) => v == null ? 'Requerido' : null,
           ),
         ],

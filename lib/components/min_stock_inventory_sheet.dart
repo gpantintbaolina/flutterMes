@@ -101,13 +101,13 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
 
       if (checkedArticleIds.isNotEmpty) {
         try {
-          final form =
-              FormData.fromMap({'article_ids': jsonEncode(checkedArticleIds)});
-          print(form.fields);
           await GetHttpClientCustom().postJsonDio(
             context: context,
             urlPath: 'api/v1/sga/inventory/mark-checked',
-            jsonData: form,
+            jsonData: FormData.fromMap({
+              'warehouse_id': warehouseId,
+              'article_ids': jsonEncode(checkedArticleIds),
+            }),
             loader: false,
           );
         } catch (_) {}
