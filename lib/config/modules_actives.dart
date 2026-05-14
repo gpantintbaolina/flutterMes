@@ -62,6 +62,10 @@ final Map<String, Function(BuildContext context)> modulesActives = {
     // Recepciones
     RoutesV2().sgaReceptionsList(context: context);
   },
+  'sgav2_albaran_receptions': (BuildContext context) {
+    // Recepciones de Albarán (consulta/seguimiento)
+    RoutesV2().sgaAlbaranReceptionList(context: context);
+  },
   'sgav2_delivery_notes': (BuildContext context) {
     RoutesV2().sgaAlbaranesList(context: context);
   },

@@ -29,6 +29,7 @@ import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/pages/intro_app.dart';
 import 'package:flutter_application_1/pages/sga_albaran_form.dart';
 import 'package:flutter_application_1/pages/sga_albaran_list.dart';
+import 'package:flutter_application_1/pages/sga_albaran_reception_list.dart';
 import 'package:flutter_application_1/pages/sga_article_transfers_list.dart';
 import 'package:flutter_application_1/pages/sga_cross_docking_all.dart';
 import 'package:flutter_application_1/pages/sga_entry_out_list.dart';
@@ -327,6 +328,13 @@ class RoutesV2 {
   sgaAlbaranesList({required BuildContext context}) {
     Navigator.push(context,
         CupertinoPageRoute(builder: (context) => const SgaAlbaranList()));
+  }
+
+  sgaAlbaranReceptionList({required BuildContext context}) {
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => const SgaAlbaranReceptionList()));
   }
 
   sgaAlbaranesForm(

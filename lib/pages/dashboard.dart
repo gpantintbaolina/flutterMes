@@ -49,8 +49,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   void _onNotifEvent() {
     if (!mounted) return;
-    final provider =
-        Provider.of<NotificationProvider>(context, listen: false);
+    final provider = Provider.of<NotificationProvider>(context, listen: false);
     final event = provider.pendingSystemEvent;
     if (event == null) return;
     provider.clearSystemEvent();
@@ -72,8 +71,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   style: const TextStyle(
                       fontWeight: FontWeight.bold, color: Colors.white)),
             if (event.body.isNotEmpty)
-              Text(event.body,
-                  style: const TextStyle(color: Colors.white)),
+              Text(event.body, style: const TextStyle(color: Colors.white)),
           ],
         ),
       ),
@@ -114,8 +112,7 @@ class _DashboardPageState extends State<DashboardPage> {
       notifProvider.connect(
         userId: prefs.user.id,
         room: prefs.justTenant,
-        socketBaseUrl:
-            'https://socket.${domainDefine.replaceAll('/', '')}',
+        socketBaseUrl: 'https://socket.${domainDefine.replaceAll('/', '')}',
       );
       notifProvider.addListener(_onNotifEvent);
     });
@@ -254,6 +251,16 @@ class _DashboardPageState extends State<DashboardPage> {
         ScaffoldMessenger.of(context).showSnackBar(
             snackBarFinalError(NetworkConstants.timeoutUserMessage));
       }
+    } on SocketException {
+      // if (mounted) {
+      //   final pref =
+      //       Provider.of<SharedPreferencesProvider>(context, listen: false);
+      //   await pref.close();
+      //   Navigator.pushReplacement(
+      //     context,
+      //     MaterialPageRoute(builder: (context) => const LoginPage()),
+      //   );
+      // }
     } on String catch (e) {
       if (reloadMenu) {
         setState(() {

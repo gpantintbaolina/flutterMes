@@ -11,7 +11,19 @@
       "Bash(flutter test *)",
       "Bash(flutter pub *)",
       "Bash(Get-Content \"C:\\\\Users\\\\gggpa\\\\OneDrive\\\\Desktop\\\\work\\\\tobalina\\\\flutterapp\\\\lib\\\\pages\\\\sga_location_unified_form.dart\")",
-      "Bash(node *)"
+      "Bash(node *)",
+      "mcp__playwright__browser_navigate",
+      "mcp__playwright__browser_snapshot",
+      "mcp__playwright__browser_fill_form",
+      "mcp__playwright__browser_click",
+      "mcp__playwright__browser_take_screenshot",
+      "mcp__playwright__browser_network_requests",
+      "Bash(npm show *)",
+      "Bash(where adb *)",
+      "Skill(update-config)",
+      "Bash(claude mcp *)",
+      "mcp__android-emulator__screenshot",
+      "mcp__android-emulator__tap"
     ]
   }
 }

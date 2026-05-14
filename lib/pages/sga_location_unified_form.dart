@@ -279,20 +279,52 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
         qrConfirmed: _qrConfirmed,
       );
 
-  bool _canStepContinue() => SgaLocationUnifiedLogic.canStepContinue(
-        currentStep: _currentStep,
-        selectedWarehouse: _selectedWarehouse,
-        selectedQuantities: _selectedQuantities,
-        tipo: _tipo,
-        canSubmitCrossValue: _canSubmitCross,
-      );
+  bool get _anySelectedExceedsStock => _stocks.any((stock) {
+        final stockId = stock['id'] as int;
+        final qty = _selectedQuantities[stockId] ?? 0;
+        if (qty == 0) return false;
+        final stockQty = (stock['quantity'] as num?)?.toInt() ?? 0;
+        return SgaLocationUnifiedLogic.exceedsStock(qty, stockQty);
+      });
+
+  bool _canStepContinue() {
+    if (_currentStep == 1 && _anySelectedExceedsStock) return false;
+    return SgaLocationUnifiedLogic.canStepContinue(
+      currentStep: _currentStep,
+      selectedWarehouse: _selectedWarehouse,
+      selectedQuantities: _selectedQuantities,
+      tipo: _tipo,
+      canSubmitCrossValue: _canSubmitCross,
+    );
+  }
 
   List<Map<String, dynamic>> _getBelowMinStockItems() {
+    final now = DateTime.now();
+    final skippedArticles = <dynamic>{};
     final Map<dynamic, Map<String, dynamic>> byArticle = {};
     for (final stock in _stocks) {
       final articleId = stock['article_id'];
+
+      if (skippedArticles.contains(articleId)) continue;
+
       final article = stock['article'] as Map?;
       final slot = stock['slot'] as Map?;
+
+      final inventoryDays = article?['inventory_days'];
+      if (inventoryDays == null) {
+        skippedArticles.add(articleId);
+        continue;
+      }
+      final checkedAtRaw = article?['checked_at'];
+      if (checkedAtRaw != null) {
+        final checkedAt = DateTime.tryParse(checkedAtRaw.toString());
+        if (checkedAt != null &&
+            now.difference(checkedAt).inDays < (inventoryDays as num).toInt()) {
+          skippedArticles.add(articleId);
+          continue;
+        }
+      }
+
       final stockId = stock['id'] as int;
       final stockQty = (stock['quantity'] as num?)?.toDouble() ?? 0.0;
       final selectedQty = (_selectedQuantities[stockId] ?? 0).toDouble();
@@ -306,6 +338,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
           'systemQty': 0.0,
           'remainingQty': 0.0,
           'minStock': minStock,
+          'warehouseId': _selectedWarehouse,
           'slots': <Map<String, dynamic>>[],
         };
       }
@@ -316,6 +349,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
               (stockQty - selectedQty);
       (byArticle[articleId]!['slots'] as List<Map<String, dynamic>>).add({
         'slotCode': slot?['code']?.toString() ?? '',
+        'slotId': slot?['id'],
         'stockQty': stockQty,
         'selectedQty': selectedQty,
       });
@@ -336,22 +370,25 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       if (_tipo == 'cross') {
         final belowMin = _getBelowMinStockItems();
         if (belowMin.isNotEmpty && mounted) {
-          await showModalBottomSheet(
+          final saved = await showModalBottomSheet<bool>(
             context: context,
             isScrollControlled: true,
             backgroundColor: Colors.transparent,
             builder: (ctx) => MinStockInventorySheet(items: belowMin),
           );
           if (!mounted) return;
+          if (saved == true) await _fetchStocks();
+          if (!mounted) return;
+        } else {
+          final now = DateTime.now();
+          setState(() {
+            _qrData = now.toIso8601String();
+            _qrConfirmed = false;
+            _currentStep = 2;
+            _dateTimeController.text =
+                SgaLocationUnifiedLogic.formatDateTime(now);
+          });
         }
-        final now = DateTime.now();
-        setState(() {
-          _qrData = now.toIso8601String();
-          _qrConfirmed = false;
-          _currentStep = 2;
-          _dateTimeController.text =
-              SgaLocationUnifiedLogic.formatDateTime(now);
-        });
       } else {
         setState(() => _currentStep = 2);
       }

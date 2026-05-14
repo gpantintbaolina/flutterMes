@@ -65,8 +65,8 @@ class SharedPreferencesProvider extends ChangeNotifier {
 
   Future<void> saveSections(List<DashboardSection> sections) async {
     final pref = await SharedPreferences.getInstance();
-    await pref.setString(
-        'dashboardSections', jsonEncode(sections.map((s) => s.toJson()).toList()));
+    await pref.setString('dashboardSections',
+        jsonEncode(sections.map((s) => s.toJson()).toList()));
   }
 
   Future<void> syncMenuConfigToBackend(BuildContext context) async {
@@ -77,8 +77,7 @@ class SharedPreferencesProvider extends ChangeNotifier {
         context: context,
         urlPath: 'api/v1/auths2/users/menu-config',
         jsonData: FormData.fromMap({
-          'sections':
-              jsonEncode(sections.map((s) => s.toJson()).toList()),
+          'sections': jsonEncode(sections.map((s) => s.toJson()).toList()),
           'module_order': jsonEncode(moduleOrder),
         }),
         loader: false,
@@ -100,8 +99,7 @@ class SharedPreferencesProvider extends ChangeNotifier {
 
       if (data['sections'] is List) {
         final secs = (data['sections'] as List)
-            .map((e) =>
-                DashboardSection.fromJson(Map<String, dynamic>.from(e)))
+            .map((e) => DashboardSection.fromJson(Map<String, dynamic>.from(e)))
             .toList();
         await saveSections(secs);
       }

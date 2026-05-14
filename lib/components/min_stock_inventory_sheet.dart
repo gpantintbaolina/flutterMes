@@ -1,5 +1,10 @@
+import 'dart:convert';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_application_1/final/error_message.dart';
+import 'package:flutter_application_1/final/snack_bar.dart';
+import 'package:flutter_application_1/services/httpClient.dart';
 
 /// Data shape expected per article in [MinStockInventorySheet.items]:
 /// {
@@ -26,6 +31,7 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
   late final List<bool?> _validations;
   // One list per article; one controller per slot inside each article
   late final List<List<TextEditingController>> _correctedControllers;
+  bool _loadingSubmit = false;
 
   @override
   void initState() {
@@ -51,20 +57,77 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
 
   bool get _allValidated => _validations.every((v) => v != null);
 
-  void _guardarInventarioMinStock() {
-    // Nombre de función: guardarInventarioMinStock
-    // Payload a enviar al endpoint (pendiente de definir):
-    // items.mapIndexed((i, item) => {
-    //   articleId: item['articleId'],
-    //   tieneStock: _validations[i],
-    //   slots: _validations[i] == false
-    //     ? item['slots'].mapIndexed((j, slot) => {
-    //         slotCode: slot['slotCode'],
-    //         cantidadReal: _correctedControllers[i][j].text,
-    //       })
-    //     : null,
-    // })
-    Navigator.of(context).pop();
+  Future<void> _guardarInventarioMinStock() async {
+    setState(() => _loadingSubmit = true);
+    try {
+      dynamic warehouseId;
+      final articlesData = <Map<String, dynamic>>[];
+      final checkedArticleIds = <String>[];
+
+      for (int i = 0; i < widget.items.length; i++) {
+        final item = widget.items[i];
+        warehouseId ??= item['warehouseId'];
+
+        if (_validations[i] == true) {
+          checkedArticleIds.add(item['articleId'].toString());
+        } else if (_validations[i] == false) {
+          final slots = item['slots'] as List<Map<String, dynamic>>;
+          final slotsData = <Map<String, dynamic>>[];
+          for (int j = 0; j < slots.length; j++) {
+            final qty =
+                double.tryParse(_correctedControllers[i][j].text.trim());
+            if (qty == null) continue;
+            final slotId = slots[j]['slotId'];
+            if (slotId == null) continue;
+            slotsData.add({'id_slot': slotId, 'quantity': qty});
+          }
+          if (slotsData.isEmpty) continue;
+          articlesData
+              .add({'article_id': item['articleId'], 'slots': slotsData});
+        }
+      }
+
+      if (articlesData.isNotEmpty) {
+        await GetHttpClientCustom().postDio(
+          context: context,
+          urlPath: 'api/v1/sga/inventory/update-stock',
+          jsonData: FormData.fromMap({
+            'warehouse_id': warehouseId,
+            'articles_data': jsonEncode(articlesData),
+          }),
+          loader: false,
+        );
+      }
+
+      if (checkedArticleIds.isNotEmpty) {
+        try {
+          final form =
+              FormData.fromMap({'article_ids': jsonEncode(checkedArticleIds)});
+          print(form.fields);
+          await GetHttpClientCustom().postJsonDio(
+            context: context,
+            urlPath: 'api/v1/sga/inventory/mark-checked',
+            jsonData: form,
+            loader: false,
+          );
+        } catch (_) {}
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalSuccessful('Inventario actualizado'),
+        );
+        Navigator.of(context).pop(true);
+      }
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalError(errorMessage(e)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingSubmit = false);
+    }
   }
 
   @override
@@ -96,8 +159,7 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
 
             // Header
             Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               child: Row(
                 children: [
                   Icon(Icons.inventory_2_outlined, color: primary, size: 20),
@@ -163,17 +225,29 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
               child: SizedBox(
                 width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: _allValidated ? _guardarInventarioMinStock : null,
-                  icon: const Icon(Icons.save_outlined, size: 18),
-                  label: const Text('Guardar inventario'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primary,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: Colors.grey.shade200,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 32.0),
+                  child: ElevatedButton.icon(
+                    onPressed: (_allValidated && !_loadingSubmit)
+                        ? _guardarInventarioMinStock
+                        : null,
+                    icon: _loadingSubmit
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Icon(Icons.save_outlined, size: 18),
+                    label: const Text('Guardar inventario'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primary,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: Colors.grey.shade200,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
                   ),
                 ),
               ),
@@ -203,8 +277,7 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
             if (code.isNotEmpty)
               Container(
                 margin: const EdgeInsets.only(bottom: 4),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
                   color: Colors.grey.shade100,
                   borderRadius: BorderRadius.circular(4),
@@ -221,15 +294,14 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
               ),
             Text(
               name,
-              style: const TextStyle(
-                  fontSize: 14.5, fontWeight: FontWeight.w700),
+              style:
+                  const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 10),
 
             // Stock info row
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: Colors.orange.shade50,
                 border: Border.all(color: Colors.orange.shade200),
@@ -270,13 +342,11 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
                       if (slotCode.isNotEmpty)
                         Text(slotCode,
                             style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600)),
+                                fontSize: 11.5, fontWeight: FontWeight.w600)),
                       const SizedBox(width: 6),
                       Text('$sqty uds  →  extrae $sel',
                           style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey.shade600)),
+                              fontSize: 11, color: Colors.grey.shade600)),
                     ],
                   ),
                 );
@@ -291,8 +361,7 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
               slots.length == 1
                   ? '¿La posición ${slots[0]['slotCode']} tiene ${(slots[0]['stockQty'] as double).toInt()} unidades?'
                   : '¿Las ${slots.length} posiciones tienen las cantidades indicadas?',
-              style: const TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
 
@@ -323,9 +392,8 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
                       children: [
                         Icon(Icons.check_circle_outline,
                             size: 16,
-                            color: validated == true
-                                ? Colors.green
-                                : Colors.grey),
+                            color:
+                                validated == true ? Colors.green : Colors.grey),
                         const SizedBox(width: 6),
                         Text('Sí',
                             style: TextStyle(
@@ -339,8 +407,7 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () =>
-                        setState(() => _validations[i] = false),
+                    onPressed: () => setState(() => _validations[i] = false),
                     style: OutlinedButton.styleFrom(
                       backgroundColor:
                           validated == false ? Colors.red.shade50 : null,
@@ -358,9 +425,8 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
                       children: [
                         Icon(Icons.cancel_outlined,
                             size: 16,
-                            color: validated == false
-                                ? Colors.red
-                                : Colors.grey),
+                            color:
+                                validated == false ? Colors.red : Colors.grey),
                         const SizedBox(width: 6),
                         Text('No',
                             style: TextStyle(
@@ -385,17 +451,14 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
                   child: TextField(
                     controller: _correctedControllers[i][j],
                     keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly
-                    ],
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: InputDecoration(
                       labelText: slotCode.isNotEmpty
                           ? 'Cant. real en $slotCode (sistema: $sqty)'
                           : 'Cantidad real (sistema: $sqty)',
                       hintText: '0',
-                      prefixIcon: const Icon(
-                          Icons.location_on_outlined,
-                          size: 18),
+                      prefixIcon:
+                          const Icon(Icons.location_on_outlined, size: 18),
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8)),
                       contentPadding: const EdgeInsets.symmetric(

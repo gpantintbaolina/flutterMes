@@ -233,6 +233,8 @@ class _SgaPickingState extends State<SgaPicking> {
     final lines = (_orderDetail!['lines'] as List?) ?? [];
     final active = lines.where((l) => l['status'] != 'cancelled').toList();
 
+    final now = DateTime.now();
+    final skippedArticles = <dynamic>{};
     final Map<dynamic, Map<String, dynamic>> byArticle = {};
     for (final line in active) {
       final lineId = line['id'] as int;
@@ -240,6 +242,24 @@ class _SgaPickingState extends State<SgaPicking> {
       final slot = line['slot'] as Map?;
       final articleId =
           line['article_id'] ?? article?['id'] ?? lineId.toString();
+
+      if (skippedArticles.contains(articleId)) continue;
+
+      final inventoryDays = article?['inventory_days'];
+      if (inventoryDays == null) {
+        skippedArticles.add(articleId);
+        continue;
+      }
+      final checkedAtRaw = article?['checked_at'];
+      if (checkedAtRaw != null) {
+        final checkedAt = DateTime.tryParse(checkedAtRaw.toString());
+        if (checkedAt != null &&
+            now.difference(checkedAt).inDays < (inventoryDays as num).toInt()) {
+          skippedArticles.add(articleId);
+          continue;
+        }
+      }
+
       final stockQty = (line['available_stock'] as num?)?.toDouble() ?? 0.0;
       final pickedQty =
           double.tryParse(_lineControllers[lineId]?.text ?? '0') ?? 0.0;
@@ -248,12 +268,12 @@ class _SgaPickingState extends State<SgaPicking> {
       if (!byArticle.containsKey(articleId)) {
         byArticle[articleId] = {
           'articleId': articleId,
-          'name':
-              article?['short_desc']?.toString() ?? articleId.toString(),
+          'name': article?['short_desc']?.toString() ?? articleId.toString(),
           'code': article?['sku_code']?.toString() ?? '',
           'systemQty': 0.0,
           'remainingQty': 0.0,
           'minStock': minStock,
+          'warehouseId': _selectedWarehouse,
           'slots': <Map<String, dynamic>>[],
         };
       }
@@ -264,6 +284,7 @@ class _SgaPickingState extends State<SgaPicking> {
               (stockQty - pickedQty);
       (byArticle[articleId]!['slots'] as List<Map<String, dynamic>>).add({
         'slotCode': slot?['code']?.toString() ?? '',
+        'slotId': slot?['id'],
         'stockQty': stockQty,
         'selectedQty': pickedQty,
       });
@@ -276,17 +297,35 @@ class _SgaPickingState extends State<SgaPicking> {
     }).toList();
   }
 
+  Future<void> _refreshOrderDetail() async {
+    if (_orderDetail == null) return;
+    try {
+      final orderId = _orderDetail!['id'];
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: 'api/v1/sga/internal/orders/$orderId',
+        loader: false,
+      );
+      final detail = (res is Map && res['data'] is Map)
+          ? Map<String, dynamic>.from(res['data'])
+          : null;
+      if (detail != null && mounted) setState(() => _orderDetail = detail);
+    } catch (_) {}
+  }
+
   Future<void> _completeOrder() async {
     if (_orderDetail == null) return;
 
     final belowMin = _getBelowMinStockItemsFromLines();
     if (belowMin.isNotEmpty && mounted) {
-      await showModalBottomSheet(
+      final saved = await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         builder: (ctx) => MinStockInventorySheet(items: belowMin),
       );
+      if (!mounted) return;
+      if (saved == true) await _refreshOrderDetail();
       if (!mounted) return;
     }
 
@@ -1009,8 +1048,11 @@ class _SgaPickingState extends State<SgaPicking> {
     final destSlot = _lineDestSlots[lineId];
     final destSlotCode = destSlot?['code']?.toString() ?? '';
     final hasDestSlot = destSlot != null;
-    final canConfirm = _filterType == 'consumption' ||
-        (_filterType == 'transfer' && hasDestSlot);
+    final ctrlQty = int.tryParse(ctrl?.text ?? '0') ?? 0;
+    final canConfirm = ctrlQty > 0 &&
+        ctrlQty <= maxQty.toInt() &&
+        (_filterType == 'consumption' ||
+            (_filterType == 'transfer' && hasDestSlot));
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),

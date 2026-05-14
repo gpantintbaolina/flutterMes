@@ -54,16 +54,17 @@ class SapLipasamService {
     required List posiciones,
     required String referenciaProveedor,
   }) async {
+    final form = {
+      "token": token,
+      "fecha_documento": fechaDeDocumento,
+      "fecha_contabilizacion": fechaDeContabilizacion,
+      "pedido": numeroPedido,
+      "posiciones": posiciones,
+      "referencia_proveedor": referenciaProveedor,
+    };
     final Response res = await _dio.post(
       '/generar_albaran',
-      data: {
-        "token": token,
-        "fecha_documento": fechaDeDocumento,
-        "fecha_contabilizacion": fechaDeContabilizacion,
-        "pedido": numeroPedido,
-        "posiciones": posiciones,
-        "referencia_proveedor": referenciaProveedor,
-      },
+      data: form,
     );
     return _normalizeResponse(res);
   }

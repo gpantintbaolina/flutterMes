@@ -365,7 +365,8 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
               : [];
           final first = logList.isNotEmpty ? logList[0] : errorNoKnown;
           final message = first['MESSAGE'] ?? 'Error desconocido desde SAP';
-          snackBarFinalErrorFull(context: context, e: message.toString());
+          snackBarFinalErrorFull(
+              context: context, e: 'ERROR SAP: ${message.toString()}');
         }
         return;
       }
