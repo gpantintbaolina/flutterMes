@@ -24,6 +24,7 @@ import 'package:flutter_application_1/provider/tenant_client.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_application_1/final/error_message.dart';
+import 'package:flutter_application_1/components/article_code_search_sheet.dart';
 import 'package:flutter_application_1/components/notification_bell_component.dart';
 import 'package:flutter_application_1/config/domain.dart';
 import 'package:flutter_application_1/provider/notification_provider.dart';
@@ -654,6 +655,20 @@ class _DashboardPageState extends State<DashboardPage> {
                 colorString: Theme.of(context).colorScheme.onSecondary,
               ),
             ),
+            if (user.justTenant == 'lipasam' || user.justTenant == 'demosga')
+              ButtonIconComponent(
+                color: Theme.of(context).colorScheme.onSecondary,
+                icon: Icons.qr_code_scanner,
+                onPressed: () => showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(16)),
+                  ),
+                  builder: (_) => const ArticleCodeSearchSheet(),
+                ),
+              ),
             NotificationBellComponent(
               color: Theme.of(context).colorScheme.onSecondary,
             ),

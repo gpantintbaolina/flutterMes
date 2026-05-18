@@ -239,7 +239,7 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
                                 strokeWidth: 2, color: Colors.white),
                           )
                         : const Icon(Icons.save_outlined, size: 18),
-                    label: const Text('Guardar inventario'),
+                    label: const Text('Enviar resultados'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primary,
                       foregroundColor: Colors.white,
