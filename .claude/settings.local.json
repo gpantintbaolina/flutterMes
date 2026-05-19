@@ -23,7 +23,8 @@
       "Skill(update-config)",
       "Bash(claude mcp *)",
       "mcp__android-emulator__screenshot",
-      "mcp__android-emulator__tap"
+      "mcp__android-emulator__tap",
+      "Bash(Get-Date *)"
     ]
   }
 }

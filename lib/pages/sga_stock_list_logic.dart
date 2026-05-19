@@ -14,6 +14,7 @@ class SgaStockListLogic {
       'Slot': element?['slot']?['code'] ?? '—',
       'Denominación': element?['slot']?['denominacion'] ?? '—',
       'Dependencia': element?['slot']?['dependency']?['name'] ?? '—',
+      '#all': element,
     };
   }
 }
