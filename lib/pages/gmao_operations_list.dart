@@ -53,12 +53,11 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
     final synced = result['synced'] ?? 0;
     final failed = result['failed'] ?? 0;
     if (failed > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalError(
-              'Sincronizados $synced; $failed fallaron. Puedes pulsar "Sincronizar" para reintentar.'));
+      ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(
+          'Sincronizados $synced; $failed fallaron. Puedes pulsar "Sincronizar" para reintentar.'));
     } else if (synced > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalSuccessful('Sincronización completada: $synced cambios.'));
+      ScaffoldMessenger.of(context).showSnackBar(snackBarFinalSuccessful(
+          'Sincronización completada: $synced cambios.'));
     }
   }
 
@@ -89,14 +88,12 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
     return {
       'gp_id': element['id'] ?? '',
       'Fecha de inicio': element['start_date'] ?? '',
-      'MSDRLS07':
-          element['individual']?['asset']?['name_asset'] ?? '',
+      'MSDRLS07': element['individual']?['asset']?['name_asset'] ?? '',
       'gp_hours_estimated': element['estimated_time'] ?? '',
       'Solicitante': element['staff']?['fullname'] ?? '',
       'gp_priority': element['priority']?['name_priority'] ?? '',
       'MSINPUT05': element['description_order'] ?? '',
-      'Tipo de mantenimiento':
-          element['type']?['name_maintenancetype'] ?? '',
+      'Tipo de mantenimiento': element['type']?['name_maintenancetype'] ?? '',
       'gp_state': element['status']?['name_status'] ?? ''
     };
   }
@@ -144,9 +141,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                     longstring: 500,
                     onListLoaded: (list) {
                       repo.saveOrdersListToCache(
-                        list
-                            .map((e) => Map<String, dynamic>.from(e))
-                            .toList(),
+                        list.map((e) => Map<String, dynamic>.from(e)).toList(),
                         filterMode: all == labels[0] ? 'app/list' : 'list',
                       );
                     },
@@ -178,7 +173,8 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                                     label: labels[0],
                                     onClick: (a) {
                                       setState(() {});
-                                      urlGetDynamic = 'api/v1/gmao/order2/app/list';
+                                      urlGetDynamic =
+                                          'api/v1/gmao/order2/app/list';
                                       all = labels[0];
                                     },
                                     enable: all == labels[0]),
@@ -186,7 +182,8 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                                     label: labels[1],
                                     onClick: (a) {
                                       setState(() {
-                                        urlGetDynamic = 'api/v1/gmao/order2/list';
+                                        urlGetDynamic =
+                                            'api/v1/gmao/order2/list';
                                         all = labels[1];
                                       });
                                     },
@@ -237,7 +234,8 @@ class _OfflineOperationsList extends StatelessWidget {
           }
           if (snapshot.hasError) {
             return Center(
-                child: Text('Error: ${snapshot.error}', textAlign: TextAlign.center));
+                child: Text('Error: ${snapshot.error}',
+                    textAlign: TextAlign.center));
           }
           final list = snapshot.data ?? [];
           if (list.isEmpty) {
@@ -255,19 +253,19 @@ class _OfflineOperationsList extends StatelessWidget {
               final raw = list[index];
               final formatted = format(raw);
               // ID: desde raw (caché) o desde formatted
-              final orderId = raw['id']?.toString() ??
-                  formatted['gp_id']?.toString() ??
-                  '';
+              final orderId =
+                  raw['id']?.toString() ?? formatted['gp_id']?.toString() ?? '';
               // Estado: puede venir como objeto {name_status: '...'} o como string
               final status = (raw['status'] is Map
                       ? (raw['status'] as Map)['name_status']?.toString()
                       : raw['status']?.toString()) ??
                   formatted['gp_state']?.toString() ??
                   '';
-              final location =
-                  formatted['MSDRLS07']?.toString() ?? raw['individual']?['asset']?['name_asset']?.toString() ?? '';
-              final cardColor = statusColors[status] ??
-                  Theme.of(context).colorScheme.surface;
+              final location = formatted['MSDRLS07']?.toString() ??
+                  raw['individual']?['asset']?['name_asset']?.toString() ??
+                  '';
+              final cardColor =
+                  statusColors[status] ?? Theme.of(context).colorScheme.surface;
               return Card(
                 margin: const EdgeInsets.only(bottom: 12),
                 elevation: 0,

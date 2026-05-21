@@ -698,7 +698,9 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         });
       }
 
-      closeDialog(context);
+      if (preFetchedRegister != null) {
+        closeDialog(context);
+      }
       handleHs();
 
       // Cargar geolocalización, ubicación y tipo en segundo plano (no bloquear la UI)

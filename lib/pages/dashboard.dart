@@ -734,24 +734,24 @@ class _DashboardPageState extends State<DashboardPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.start,
                     children: [
-                      user.justTenant == ''
-                          ? const SizedBox.shrink()
-                          : Center(
-                              child: Image.network(
-                                'https://api.admin.app.getassets-e.com/api/v1/company/${user.justTenant}/logo.png',
-                                cacheWidth: 300,
-                                cacheHeight: 120,
-                                filterQuality: FilterQuality.medium,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    const SizedBox.shrink(),
-                              ),
-                            ),
+                      // user.justTenant == ''
+                      //     ? const SizedBox.shrink()
+                      //     : Center(
+                      //         child: Image.network(
+                      //           'https://api.admin.app.getassets-e.com/api/v1/company/${user.justTenant}/logo.png',
+                      //           cacheWidth: 300,
+                      //           cacheHeight: 120,
+                      //           filterQuality: FilterQuality.medium,
+                      //           errorBuilder: (context, error, stackTrace) =>
+                      //               const SizedBox.shrink(),
+                      //         ),
+                      //       ),
                       Center(
                           child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 16.0),
                         child: TitleComponent(
                           textContent: reduceString(user.user.username,
-                              longitudMaxima: 16),
+                              longitudMaxima: 22),
                           size: 20,
                         ),
                       )),
