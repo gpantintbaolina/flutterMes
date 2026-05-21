@@ -24,7 +24,8 @@
       "Bash(claude mcp *)",
       "mcp__android-emulator__screenshot",
       "mcp__android-emulator__tap",
-      "Bash(Get-Date *)"
+      "Bash(Get-Date *)",
+      "Bash(grep -n \"class.*Data\\\\|class \\\\$.*Table\" lib/database/app_database.g.dart)"
     ]
   }
 }

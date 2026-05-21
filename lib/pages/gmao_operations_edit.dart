@@ -1096,6 +1096,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         );
         // print(.isEmpty);
         if (mandatoryTaskDone.isNotEmpty) {
+          Navigator.pop(context);
           snackBarFinalErrorFull(
               context: context,
               e: 'Todas las tareas Obligatorias deben realizarse y ser marcadas');
