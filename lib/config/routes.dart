@@ -35,6 +35,9 @@ import 'package:flutter_application_1/pages/sga_cross_docking_all.dart';
 import 'package:flutter_application_1/pages/sga_entry_out_list.dart';
 import 'package:flutter_application_1/pages/sga_etiquet_list.dart';
 import 'package:flutter_application_1/pages/sga_expedition_providers.dart';
+import 'package:flutter_application_1/pages/sga_inventory_submit_result.dart';
+import 'package:flutter_application_1/pages/sga_inventory_tasks.dart';
+import 'package:flutter_application_1/pages/sga_inventory_work_order.dart';
 import 'package:flutter_application_1/pages/sga_list_actives.dart';
 import 'package:flutter_application_1/pages/sga_list_qr_report.dart';
 import 'package:flutter_application_1/pages/sga_location_crossdoking_form.dart';
@@ -165,6 +168,30 @@ class RoutesV2 {
   gmaoRequestList({required BuildContext context}) {
     Navigator.push(context,
         CupertinoPageRoute(builder: (context) => const GmaoRequestList()));
+  }
+
+  sgaInventoryTasks({required BuildContext context}) {
+    Navigator.push(context,
+        CupertinoPageRoute(builder: (context) => const SgaInventoryTasks()));
+  }
+
+  sgaInventoryWorkOrder(
+      {required int taskId, required BuildContext context}) async {
+    await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => SgaInventoryWorkOrder(taskId: taskId)));
+  }
+
+  sgaInventorySubmitResult(
+      {required int taskId,
+      required Map<String, dynamic> submitResponse,
+      required BuildContext context}) async {
+    await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => SgaInventorySubmitResult(
+                taskId: taskId, submitResponse: submitResponse)));
   }
 
   gmaoRequestAdminList({required BuildContext context}) {
