@@ -100,7 +100,7 @@ final Map<String, Function(BuildContext context)> modulesActives = {
     RoutesV2().sgaEntryOut(context: context);
   },
   // Planificacion de inventario
-  'sgav2_inventory_tasks': (BuildContext context) {
+  'sgav2_inventory_tasks_app': (BuildContext context) {
     RoutesV2().sgaInventoryTasks(context: context);
   },
 };
