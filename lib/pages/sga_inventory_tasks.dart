@@ -26,8 +26,20 @@ class _SgaInventoryTasksState extends State<SgaInventoryTasks> {
     'completed': 'Completada',
   };
 
+  String _formatMySubmittedAt(dynamic raw) {
+    if (raw == null) return 'Sin Iniciar';
+    final str = raw.toString();
+    if (str.isEmpty) return 'Sin Iniciar';
+    final parsed = DateTime.tryParse(str);
+    if (parsed == null) return str;
+    final local = parsed.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(local.day)}/${two(local.month)}/${local.year} ${two(local.hour)}:${two(local.minute)}';
+  }
+
   Map formatElement(dynamic element) {
     final rawStatus = element['status']?.toString() ?? '';
+    final rawMySubmittedAt = element['my_submitted_at'];
     return {
       'gp_id': element['id'] ?? '',
       'Estado': _statusLabels[rawStatus] ?? rawStatus,
@@ -36,8 +48,8 @@ class _SgaInventoryTasksState extends State<SgaInventoryTasks> {
       'Fecha programada': element['scheduled_at'] ?? '',
       'Slots': element['slots_count']?.toString() ?? '0',
       'Artículos': element['articles_count']?.toString() ?? '0',
-      'Enviado': element['my_submitted_at'] != null ? 'Sí' : 'No',
-      '_my_submitted_at': element['my_submitted_at'],
+      'Mi envío': _formatMySubmittedAt(rawMySubmittedAt),
+      '_my_submitted_at': rawMySubmittedAt,
     };
   }
 

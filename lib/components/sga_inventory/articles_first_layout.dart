@@ -3,6 +3,8 @@ import 'package:flutter_application_1/components/sga_inventory/add_unexpected_it
 import 'package:flutter_application_1/components/sga_inventory/article_search_picker.dart';
 import 'package:flutter_application_1/components/sga_inventory/entry_row.dart';
 import 'package:flutter_application_1/components/sga_inventory/inventory_ui_helpers.dart';
+import 'package:flutter_application_1/components/sga_inventory/mark_not_found_sheet.dart';
+import 'package:flutter_application_1/components/sga_inventory/not_found_card.dart';
 import 'package:flutter_application_1/interfaces_backend/sga_inventory_task.dart';
 import 'package:flutter_application_1/services/sga_inventory_entries_controller.dart';
 
@@ -112,10 +114,24 @@ class _ArticleCardState extends State<_ArticleCard> {
     final task = widget.response.task;
     final cs = Theme.of(context).colorScheme;
 
+    // SPEC-018 short-circuit: if the operator has flagged the article as
+    // not-found-in-warehouse, render the dedicated card instead of the
+    // expansion.
+    final notFoundEntry = widget.controller.entryForNotFound(art.id);
+    if (notFoundEntry != null) {
+      return NotFoundCard(
+        entry: notFoundEntry,
+        controller: widget.controller,
+        readOnly: widget.readOnly,
+      );
+    }
+
     final preloadedSlotIds = art.preloadedSlots.map((p) => p.slotId).toSet();
     final unexpectedEntries = widget.controller.entriesList
         .where((e) =>
-            e.articleId == art.id && !preloadedSlotIds.contains(e.slotId))
+            !e.notFound &&
+            e.articleId == art.id &&
+            !preloadedSlotIds.contains(e.slotId))
         .toList();
 
     final preloadedEntries = <CountEntry>[];
@@ -269,6 +285,28 @@ class _ArticleCardState extends State<_ArticleCard> {
                         ),
                       ),
                     ),
+                  if (!widget.readOnly)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+                      child: TextButton.icon(
+                        icon: Icon(Icons.search_off_rounded,
+                            size: 16, color: Colors.red.shade700),
+                        label: Text(
+                          'Marcar como no encontrado en el almacén',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: Colors.red.shade700,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        onPressed: () => _openMarkNotFound(context),
+                        style: TextButton.styleFrom(
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 6),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -279,6 +317,17 @@ class _ArticleCardState extends State<_ArticleCard> {
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _openMarkNotFound(BuildContext context) async {
+    final art = widget.article;
+    await MarkNotFoundSheet.show(
+      context,
+      controller: widget.controller,
+      articleId: art.id,
+      skuCode: art.skuCode,
+      shortDesc: art.shortDesc,
     );
   }
 

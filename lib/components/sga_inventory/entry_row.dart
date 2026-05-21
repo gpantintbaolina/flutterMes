@@ -168,7 +168,7 @@ class _EntryRowState extends State<EntryRow> {
         children: [
           Row(
             children: [
-              SlotBadge(code: entry.slotCode),
+              SlotBadge(code: entry.slotCode ?? '#${entry.slotId ?? '?'}'),
               if (entry.isUnexpected) ...[
                 const SizedBox(width: 6),
                 const UnexpectedChip(),

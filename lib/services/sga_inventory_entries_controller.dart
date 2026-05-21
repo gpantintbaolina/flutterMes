@@ -43,7 +43,12 @@ class InventoryEntriesController extends ChangeNotifier {
   List<CountEntry> get entriesList => _entries.values.toList(growable: false);
 
   CountEntry? entryFor(int slotId, int articleId) =>
-      _entries['$slotId:$articleId'];
+      _entries[CountEntry.pairKeyFor(slotId, articleId)];
+
+  /// Returns the article-level "not found" entry if the operator has marked
+  /// this article as not present in the warehouse.
+  CountEntry? entryForNotFound(int articleId) =>
+      _entries[CountEntry.notFoundKey(articleId)];
 
   /// Allows replacing the captured context when the parent widget rebuilds.
   void updateContext(BuildContext context) {
@@ -71,8 +76,21 @@ class InventoryEntriesController extends ChangeNotifier {
     _pendingChains.clear();
 
     final task = response.task;
+
+    // Pull not_found entries aside — they don't belong to any (slot, article)
+    // pair and need a separate key in the entries map.
+    final notFoundResults = <MyResult>[];
+    final regularResults = <MyResult>[];
+    for (final r in response.myResults) {
+      if (r.notFound) {
+        notFoundResults.add(r);
+      } else {
+        regularResults.add(r);
+      }
+    }
     final myByPair = <String, MyResult>{
-      for (final r in response.myResults) '${r.slotId}:${r.articleId}': r,
+      for (final r in regularResults)
+        CountEntry.pairKeyFor(r.slotId ?? -1, r.articleId): r,
     };
 
     String fmtQty(double q) =>
@@ -81,7 +99,7 @@ class InventoryEntriesController extends ChangeNotifier {
     if (response.layout == WorkOrderLayout.slotsFirst) {
       for (final slot in response.slots) {
         for (final art in slot.preloadedArticles) {
-          final pair = '${slot.id}:${art.articleId}';
+          final pair = CountEntry.pairKeyFor(slot.id, art.articleId);
           final my = myByPair.remove(pair);
           _entries[pair] = CountEntry(
             slotId: slot.id,
@@ -94,8 +112,8 @@ class InventoryEntriesController extends ChangeNotifier {
             currentQuantity: art.currentQuantity,
             remoteId: my?.id,
             isUnexpected: my?.isUnexpected ?? false,
-            initialQuantityText: my != null
-                ? fmtQty(my.quantity)
+            initialQuantityText: my != null && my.quantity != null
+                ? fmtQty(my.quantity!)
                 : (task.isInformed && art.currentQuantity != null
                     ? fmtQty(art.currentQuantity!)
                     : ''),
@@ -106,7 +124,7 @@ class InventoryEntriesController extends ChangeNotifier {
     } else if (response.layout == WorkOrderLayout.articlesFirst) {
       for (final art in response.articles) {
         for (final slot in art.preloadedSlots) {
-          final pair = '${slot.slotId}:${art.id}';
+          final pair = CountEntry.pairKeyFor(slot.slotId, art.id);
           final my = myByPair.remove(pair);
           _entries[pair] = CountEntry(
             slotId: slot.slotId,
@@ -118,8 +136,8 @@ class InventoryEntriesController extends ChangeNotifier {
             currentQuantity: slot.currentQuantity,
             remoteId: my?.id,
             isUnexpected: my?.isUnexpected ?? false,
-            initialQuantityText: my != null
-                ? fmtQty(my.quantity)
+            initialQuantityText: my != null && my.quantity != null
+                ? fmtQty(my.quantity!)
                 : (task.isInformed && slot.currentQuantity != null
                     ? fmtQty(slot.currentQuantity!)
                     : ''),
@@ -136,12 +154,14 @@ class InventoryEntriesController extends ChangeNotifier {
     // recorded a finding in a previous session). Surface them as standalone
     // entries — the layout widgets render them separately.
     for (final my in myByPair.values) {
-      final pair = '${my.slotId}:${my.articleId}';
-      final slotInfo = _lookupSlot(response, my.slotId);
+      final slotId = my.slotId;
+      if (slotId == null) continue;
+      final pair = CountEntry.pairKeyFor(slotId, my.articleId);
+      final slotInfo = _lookupSlot(response, slotId);
       final articleInfo = _lookupArticle(response, my.articleId);
       _entries[pair] = CountEntry(
-        slotId: my.slotId,
-        slotCode: slotInfo?.code ?? '#${my.slotId}',
+        slotId: slotId,
+        slotCode: slotInfo?.code ?? '#$slotId',
         slotDenominacion: slotInfo?.denominacion,
         slotDependency: slotInfo?.dependency,
         articleId: my.articleId,
@@ -150,7 +170,23 @@ class InventoryEntriesController extends ChangeNotifier {
         currentQuantity: null,
         remoteId: my.id,
         isUnexpected: my.isUnexpected,
-        initialQuantityText: fmtQty(my.quantity),
+        initialQuantityText: my.quantity != null ? fmtQty(my.quantity!) : '',
+        initialNotesText: my.notes ?? '',
+      );
+    }
+
+    // Hydrate not_found entries: one per article-level "not found" marker.
+    for (final my in notFoundResults) {
+      final articleInfo = _lookupArticle(response, my.articleId);
+      final key = CountEntry.notFoundKey(my.articleId);
+      _entries[key] = CountEntry(
+        slotId: null,
+        slotCode: null,
+        articleId: my.articleId,
+        skuCode: articleInfo?.skuCode ?? '#${my.articleId}',
+        shortDesc: articleInfo?.shortDesc ?? '',
+        remoteId: my.id,
+        notFound: true,
         initialNotesText: my.notes ?? '',
       );
     }
@@ -237,7 +273,7 @@ class InventoryEntriesController extends ChangeNotifier {
     required double quantity,
     String? notes,
   }) async {
-    final pair = '$slotId:$articleId';
+    final pair = CountEntry.pairKeyFor(slotId, articleId);
     String fmtQty(double q) =>
         q == q.truncateToDouble() ? q.toInt().toString() : q.toString();
 
@@ -267,6 +303,64 @@ class InventoryEntriesController extends ChangeNotifier {
 
     await _enqueue(entry, _persist);
     return entry;
+  }
+
+  /// Marks an article as "not found anywhere in the warehouse" (SPEC-018).
+  ///
+  /// Posts `POST /results` with `{ article_id, not_found: true, notes? }` and
+  /// stores a synthetic [CountEntry] keyed by [CountEntry.notFoundKey] (no
+  /// slotId, no quantity). The backend rejects this branch when the task is
+  /// not `article_scope = specific`; callers should only expose the action in
+  /// the layouts that match.
+  Future<CountEntry> reportNotFound({
+    required int articleId,
+    required String skuCode,
+    required String shortDesc,
+    String? notes,
+  }) async {
+    final key = CountEntry.notFoundKey(articleId);
+    CountEntry? entry = _entries[key];
+    if (entry == null) {
+      entry = CountEntry(
+        articleId: articleId,
+        skuCode: skuCode,
+        shortDesc: shortDesc,
+        notFound: true,
+        initialNotesText: notes ?? '',
+      );
+      _entries[key] = entry;
+    } else {
+      entry.notFound = true;
+      entry.notesController.text = notes ?? '';
+    }
+    entry.saving = true;
+    entry.saveError = null;
+    notifyListeners();
+
+    await _enqueue(entry, _persistNotFound);
+    return entry;
+  }
+
+  /// Reverses a "not found" marker — DELETEs the result and drops the entry
+  /// from the in-memory map so the UI goes back to the regular state.
+  Future<void> unmarkNotFound(CountEntry entry) async {
+    if (!entry.notFound) return;
+    final key = entry.pairKey;
+    _debounceTimers.remove(key)?.cancel();
+    if (entry.remoteId != null) {
+      entry.saving = true;
+      entry.saveError = null;
+      notifyListeners();
+      await _enqueue(entry, _delete);
+    }
+    // Whether the DELETE succeeded (remoteId set to null) or there was nothing
+    // to delete, drop the synthetic entry. If the request failed mid-flight
+    // (saveError != null) keep the entry so the operator can retry.
+    if (entry.saveError == null) {
+      _entries.remove(key);
+      entry.disposeControllers();
+      _safeNotify();
+    }
   }
 
   /// Waits for all in-flight debounce timers + pending requests to settle.
@@ -320,6 +414,9 @@ class InventoryEntriesController extends ChangeNotifier {
 
   Future<void> _persist(CountEntry entry) async {
     if (!entry.included) return;
+    // SPEC-018 not_found entries take a different code path; they are never
+    // persisted by quantity/notes debounces.
+    if (entry.notFound || entry.slotId == null) return;
     final text = entry.quantityController.text.trim();
     final qty = double.tryParse(text);
     if (text.isEmpty || qty == null || qty < 0) {
@@ -358,6 +455,40 @@ class InventoryEntriesController extends ChangeNotifier {
     } on DioException catch (e) {
       entry.saving = false;
       entry.saveError = errorMessage(e)?.toString() ?? 'Error guardando';
+    } catch (e) {
+      entry.saving = false;
+      entry.saveError = e.toString();
+    }
+    _safeNotify();
+  }
+
+  Future<void> _persistNotFound(CountEntry entry) async {
+    if (!entry.notFound) return;
+    final body = <String, dynamic>{
+      'article_id': entry.articleId,
+      'not_found': true,
+    };
+    final notes = entry.notesController.text.trim();
+    if (notes.isNotEmpty) body['notes'] = notes;
+    try {
+      final response = await GetHttpClientCustom().postJsonDio(
+        context: _context,
+        urlPath: 'api/v1/sga/inventory-tasks/$taskId/results',
+        jsonData: body,
+        loader: false,
+      );
+      final raw = response?.data;
+      final parsed = raw is String ? jsonDecode(raw) : raw;
+      final data = (parsed is Map && parsed['data'] is Map)
+          ? Map<String, dynamic>.from(parsed['data'] as Map)
+          : <String, dynamic>{};
+      entry.remoteId = (data['id'] as num?)?.toInt() ?? entry.remoteId;
+      entry.saving = false;
+      entry.saveError = null;
+    } on DioException catch (e) {
+      entry.saving = false;
+      entry.saveError =
+          errorMessage(e)?.toString() ?? 'Error marcando no encontrado';
     } catch (e) {
       entry.saving = false;
       entry.saveError = e.toString();

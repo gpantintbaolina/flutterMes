@@ -256,32 +256,40 @@ class PreloadedSlot {
 
 class MyResult {
   final int id;
-  final int slotId;
+  /// Null when [notFound] is true — SPEC-018 branch where the operator
+  /// declared the article doesn't exist in any slot of the warehouse.
+  final int? slotId;
   final int articleId;
-  final double quantity;
+  /// Null when [notFound] is true.
+  final double? quantity;
   final String? notes;
   final bool isUnexpected;
+  final bool notFound;
   final DateTime? countedAt;
 
   MyResult({
     required this.id,
-    required this.slotId,
+    this.slotId,
     required this.articleId,
-    required this.quantity,
+    this.quantity,
     this.notes,
     required this.isUnexpected,
+    this.notFound = false,
     this.countedAt,
   });
 
   factory MyResult.fromJson(Map<String, dynamic> json) {
     final rawCountedAt = json['counted_at']?.toString();
+    final rawSlotId = json['slot_id'];
+    final rawQuantity = json['quantity'];
     return MyResult(
       id: (json['id'] as num).toInt(),
-      slotId: (json['slot_id'] as num).toInt(),
+      slotId: rawSlotId is num ? rawSlotId.toInt() : null,
       articleId: (json['article_id'] as num).toInt(),
-      quantity: (json['quantity'] as num).toDouble(),
+      quantity: rawQuantity is num ? rawQuantity.toDouble() : null,
       notes: json['notes']?.toString(),
       isUnexpected: json['is_unexpected'] == true,
+      notFound: json['not_found'] == true,
       countedAt: rawCountedAt != null && rawCountedAt.isNotEmpty
           ? DateTime.tryParse(rawCountedAt)
           : null,
@@ -361,8 +369,10 @@ class InventoryProgress {
 /// `POST /v1/sga/inventory-tasks/{id}/results` (debounced) and reflect saving
 /// state in the UI.
 class CountEntry {
-  final int slotId;
-  final String slotCode;
+  /// Null when [notFound] is true — the operator reported the article doesn't
+  /// exist anywhere in the warehouse, so there's no slot to attach to.
+  final int? slotId;
+  final String? slotCode;
   final String? slotDenominacion;
   final String? slotDependency;
   final int articleId;
@@ -381,6 +391,11 @@ class CountEntry {
   /// True if the backend flagged this entry as outside the task plan.
   bool isUnexpected;
 
+  /// True for SPEC-018 entries: the operator searched the warehouse and the
+  /// article wasn't physically anywhere. [slotId] is null and [currentQuantity]
+  /// doesn't apply.
+  bool notFound;
+
   /// True while a debounce timer is pending or a POST /results is in flight.
   bool saving;
 
@@ -396,8 +411,8 @@ class CountEntry {
   final TextEditingController notesController;
 
   CountEntry({
-    required this.slotId,
-    required this.slotCode,
+    this.slotId,
+    this.slotCode,
     this.slotDenominacion,
     this.slotDependency,
     required this.articleId,
@@ -407,6 +422,7 @@ class CountEntry {
     this.remoteId,
     this.included = true,
     this.isUnexpected = false,
+    this.notFound = false,
     this.saving = false,
     this.saveError,
     this.showNotes = false,
@@ -415,7 +431,16 @@ class CountEntry {
   })  : quantityController = TextEditingController(text: initialQuantityText),
         notesController = TextEditingController(text: initialNotesText);
 
-  String get pairKey => '$slotId:$articleId';
+  /// Composite key under which the entry is stored in the controller map.
+  ///
+  /// - Regular and unexpected entries: `'<slotId>:<articleId>'`.
+  /// - Not-found entries (SPEC-018): `'notfound:<articleId>'` — slotId is null.
+  String get pairKey => notFound
+      ? CountEntry.notFoundKey(articleId)
+      : '${slotId ?? '?'}:$articleId';
+
+  static String pairKeyFor(int slotId, int articleId) => '$slotId:$articleId';
+  static String notFoundKey(int articleId) => 'notfound:$articleId';
 
   void disposeControllers() {
     quantityController.dispose();
