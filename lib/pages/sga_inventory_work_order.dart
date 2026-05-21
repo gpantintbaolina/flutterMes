@@ -160,16 +160,26 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
 
   Widget _buildBody() {
     final response = _response!;
+    final Widget layoutBody;
     switch (response.layout) {
       case WorkOrderLayout.slotsFirst:
-        return SlotsFirstLayout(
-            response: response, controller: _controller!);
+        layoutBody =
+            SlotsFirstLayout(response: response, controller: _controller!);
+        break;
       case WorkOrderLayout.articlesFirst:
-        return ArticlesFirstLayout(
-            response: response, controller: _controller!);
+        layoutBody =
+            ArticlesFirstLayout(response: response, controller: _controller!);
+        break;
       case WorkOrderLayout.pairs:
-        return PairsLayout(response: response, controller: _controller!);
+        layoutBody = PairsLayout(response: response, controller: _controller!);
+        break;
     }
+    return Column(
+      children: [
+        _TaskSummaryBanner(task: response.task),
+        Expanded(child: layoutBody),
+      ],
+    );
   }
 
   @override
@@ -181,23 +191,10 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
     final isOnline = context.watch<ConnectivityProvider>().isOnline;
 
     return Scaffold(
-      appBar: BaseAppBar(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+      appBar: const BaseAppBar(
         titleCode: 'Orden de trabajo',
         goBackBool: true,
-        widgets: task != null
-            ? [
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Chip(
-                    label: Text(
-                      task.isBlind ? 'Ciego' : 'Informado',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                    padding: EdgeInsets.zero,
-                  ),
-                ),
-              ]
-            : null,
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -216,23 +213,22 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
                         builder: (context, _, __) => _buildBody(),
                       ),
                     ),
-      floatingActionButton: (_loading ||
-              _error != null ||
-              _response == null ||
-              isReadOnly)
-          ? null
-          : Tooltip(
-              message:
-                  isOnline ? '' : 'Sin conexión — restaura la red para añadir hallazgos',
-              child: FloatingActionButton.extended(
-                icon: const Icon(Icons.add_location_alt_outlined),
-                label: const Text('Añadir artículo encontrado'),
-                onPressed: isOnline ? _openUnexpectedDialog : null,
-                backgroundColor: isOnline
-                    ? Theme.of(context).colorScheme.primary
-                    : Theme.of(context).disabledColor,
-              ),
-            ),
+      floatingActionButton:
+          (_loading || _error != null || _response == null || isReadOnly)
+              ? null
+              : Tooltip(
+                  message: isOnline
+                      ? ''
+                      : 'Sin conexión — restaura la red para añadir hallazgos',
+                  child: FloatingActionButton.extended(
+                    icon: const Icon(Icons.add_location_alt_outlined),
+                    label: const Text('Añadir artículo encontrado'),
+                    onPressed: isOnline ? _openUnexpectedDialog : null,
+                    backgroundColor: isOnline
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).disabledColor,
+                  ),
+                ),
       bottomNavigationBar: (_loading || _error != null || _response == null)
           ? null
           : isReadOnly
@@ -249,8 +245,19 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
                   ),
                 )
               : SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      border: Border(
+                        top: BorderSide(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .outline
+                              .withValues(alpha: 0.18),
+                        ),
+                      ),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                     child: SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
@@ -259,21 +266,149 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.send),
-                        label: const Text('Enviar conteos'),
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: Colors.white))
+                            : const Icon(Icons.send_rounded),
+                        label: Text(
+                          _submitting ? 'Enviando…' : 'Enviar mis conteos',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 14),
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor:
                               Theme.of(context).colorScheme.primary,
                           foregroundColor:
                               Theme.of(context).colorScheme.onPrimary,
                           padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
                         ),
                       ),
                     ),
                   ),
                 ),
+    );
+  }
+}
+
+class _TaskSummaryBanner extends StatelessWidget {
+  final WorkOrderTask task;
+  const _TaskSummaryBanner({required this.task});
+
+  String _layoutLabel() {
+    if (task.slotScope == 'specific' &&
+        task.articleScope == 'specific' &&
+        task.mode == 'blind') {
+      return 'Slot + Artículo (libre)';
+    }
+    if (task.articleScope == 'specific') return 'Por artículo';
+    return 'Por slot';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final modeColor = task.isBlind ? Colors.deepOrange : cs.primary;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border(
+          bottom: BorderSide(color: cs.outline.withValues(alpha: 0.18)),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: modeColor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              task.isBlind
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
+              color: modeColor,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      task.isBlind ? 'CIEGO' : 'INFORMADO',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        letterSpacing: 0.8,
+                        fontWeight: FontWeight.w700,
+                        color: modeColor,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        _layoutLabel(),
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: cs.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  task.warehouseName.isEmpty
+                      ? 'Almacén #${task.warehouseId}'
+                      : task.warehouseName,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w600, fontSize: 13.5),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          if (task.isSubmitted)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.green.shade50,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.green.shade300),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.lock_outline,
+                      size: 12, color: Colors.green.shade700),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Enviado',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.green.shade700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

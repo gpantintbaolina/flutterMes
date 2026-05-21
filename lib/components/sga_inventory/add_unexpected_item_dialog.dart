@@ -4,14 +4,12 @@ import 'package:flutter_application_1/components/sga_inventory/slot_search_picke
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/sga_inventory_entries_controller.dart';
 
-/// Modal triggered by the floating "Añadir artículo encontrado" action.
+/// Bottom sheet triggered by the floating "Añadir artículo encontrado" action
+/// and by the per-slot / per-article contextual buttons.
 ///
-/// Lets the operator search a slot and an article, declare a quantity and
-/// optional notes, then persists the entry via [InventoryEntriesController.
-/// registerUnexpected].
-///
-/// Accepts optional pre-selections for the contextual buttons inside
-/// `slots_first` (slot fixed) and `articles_first` (article fixed) layouts.
+/// Bottom-sheet style chosen over a centered dialog because the trigger is a
+/// floating action button at the bottom of the screen — keeping the gesture
+/// distance short improves mobile usability.
 class AddUnexpectedItemDialog extends StatefulWidget {
   final int taskId;
   final InventoryEntriesController controller;
@@ -33,8 +31,14 @@ class AddUnexpectedItemDialog extends StatefulWidget {
     SlotSearchResult? preselectedSlot,
     ArticleSearchResult? preselectedArticle,
   }) {
-    return showDialog<bool>(
+    return showModalBottomSheet<bool>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (_) => AddUnexpectedItemDialog(
         taskId: taskId,
         controller: controller,
@@ -108,114 +112,282 @@ class _AddUnexpectedItemDialogState extends State<AddUnexpectedItemDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final lockedSlot = widget.preselectedSlot != null;
     final lockedArticle = widget.preselectedArticle != null;
+    final viewInsets = MediaQuery.viewInsetsOf(context);
 
-    return AlertDialog(
-      title: const Text('Añadir artículo encontrado'),
-      content: SizedBox(
-        width: 480,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (lockedSlot)
-                _LockedRow(
-                  label: 'Slot',
-                  value:
-                      '${widget.preselectedSlot!.code}${widget.preselectedSlot!.denominacion != null ? ' · ${widget.preselectedSlot!.denominacion}' : ''}',
-                )
-              else
-                SlotSearchPicker(
-                  taskId: widget.taskId,
-                  selected: _slot,
-                  onSelected: (s) => setState(() => _slot = s),
-                ),
-              const SizedBox(height: 12),
-              if (lockedArticle)
-                _LockedRow(
-                  label: 'Artículo',
-                  value:
-                      '${widget.preselectedArticle!.skuCode} · ${widget.preselectedArticle!.shortDesc}',
-                )
-              else
-                ArticleSearchPicker(
-                  taskId: widget.taskId,
-                  selected: _article,
-                  onSelected: (a) => setState(() => _article = a),
-                ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _qtyCtrl,
-                keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true, signed: false),
-                decoration: const InputDecoration(
-                  labelText: 'Cantidad',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _notesCtrl,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Notas (opcional)',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-              ),
-            ],
+    return SafeArea(
+      top: false,
+      child: AnimatedPadding(
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.only(bottom: viewInsets.bottom),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.92,
           ),
+          child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Drag handle
+            Container(
+              margin: const EdgeInsets.symmetric(vertical: 8),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: cs.outline.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            // Header
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 12, 8),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.shade100,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.add_location_alt_outlined,
+                        color: Colors.brown, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Añadir artículo encontrado',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Registra un par (slot, artículo) fuera de la planificación.',
+                          style: TextStyle(fontSize: 12, color: cs.outline),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: _submitting
+                        ? null
+                        : () => Navigator.of(context).pop(false),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: cs.outline.withValues(alpha: 0.15)),
+            // Scrollable body
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _SectionLabel(
+                        icon: Icons.location_on_outlined, label: 'Slot'),
+                    const SizedBox(height: 6),
+                    if (lockedSlot)
+                      _LockedField(
+                        text:
+                            '${widget.preselectedSlot!.code}${widget.preselectedSlot!.denominacion != null ? ' · ${widget.preselectedSlot!.denominacion}' : ''}',
+                      )
+                    else
+                      SlotSearchPicker(
+                        taskId: widget.taskId,
+                        selected: _slot,
+                        onSelected: (s) => setState(() => _slot = s),
+                      ),
+                    const SizedBox(height: 16),
+                    _SectionLabel(
+                        icon: Icons.inventory_2_outlined, label: 'Artículo'),
+                    const SizedBox(height: 6),
+                    if (lockedArticle)
+                      _LockedField(
+                        text:
+                            '${widget.preselectedArticle!.skuCode} · ${widget.preselectedArticle!.shortDesc}',
+                      )
+                    else
+                      ArticleSearchPicker(
+                        taskId: widget.taskId,
+                        selected: _article,
+                        onSelected: (a) => setState(() => _article = a),
+                      ),
+                    const SizedBox(height: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 4,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _SectionLabel(
+                                  icon: Icons.scale_outlined,
+                                  label: 'Cantidad'),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: _qtyCtrl,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                        decimal: true, signed: false),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    fontSize: 16, fontWeight: FontWeight.w700),
+                                decoration: _inputStyle(),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 7,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _SectionLabel(
+                                  icon: Icons.note_outlined,
+                                  label: 'Notas (opcional)'),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: _notesCtrl,
+                                maxLines: 1,
+                                decoration: _inputStyle(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            // Sticky action bar
+            Container(
+              decoration: BoxDecoration(
+                color: cs.surface,
+                border: Border(
+                  top: BorderSide(color: cs.outline.withValues(alpha: 0.18)),
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _submitting
+                          ? null
+                          : () => Navigator.of(context).pop(false),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                      ),
+                      child: const Text('Cancelar'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton.icon(
+                      onPressed: _submitting ? null : _confirm,
+                      icon: _submitting
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Icon(Icons.check_rounded),
+                      label: Text(
+                        _submitting ? 'Registrando…' : 'Registrar',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: cs.primary,
+                        foregroundColor: cs.onPrimary,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed:
-              _submitting ? null : () => Navigator.of(context).pop(false),
-          child: const Text('Cancelar'),
-        ),
-        ElevatedButton.icon(
-          onPressed: _submitting ? null : _confirm,
-          icon: _submitting
-              ? const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.check),
-          label: const Text('Confirmar'),
+    );
+  }
+
+  InputDecoration _inputStyle() {
+    return InputDecoration(
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  const _SectionLabel({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Icon(icon, size: 14, color: cs.primary),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: cs.onSurfaceVariant,
+            letterSpacing: 0.3,
+          ),
         ),
       ],
     );
   }
 }
 
-class _LockedRow extends StatelessWidget {
-  final String label;
-  final String value;
-  const _LockedRow({required this.label, required this.value});
+class _LockedField extends StatelessWidget {
+  final String text;
+  const _LockedField({required this.text});
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(4),
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: cs.outline.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
-          Icon(Icons.lock_outline,
-              size: 14, color: Theme.of(context).colorScheme.outline),
+          Icon(Icons.lock_outline, size: 14, color: cs.outline),
           const SizedBox(width: 6),
-          Text('$label: ',
-              style:
-                  const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
           Expanded(
-            child: Text(value,
-                style: const TextStyle(fontSize: 12),
+            child: Text(text,
+                style: const TextStyle(fontSize: 13),
                 overflow: TextOverflow.ellipsis),
           ),
         ],

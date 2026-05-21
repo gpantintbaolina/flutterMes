@@ -1,20 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/components/sga_inventory/inventory_ui_helpers.dart';
 import 'package:flutter_application_1/interfaces_backend/sga_inventory_task.dart';
 import 'package:flutter_application_1/services/sga_inventory_entries_controller.dart';
 
 /// Reusable editable row that renders a single [CountEntry].
 ///
-/// - Shows SKU + description (+ "Stock actual" in informed mode).
-/// - Quantity field with decimal keyboard, debounced save via the controller.
-/// - "Añadir nota" toggle that expands the notes field.
-/// - "No cuento este ítem" toggle that triggers a DELETE on persisted entries.
-/// - Saving indicator (spinner / green check) and error chip with retry.
-/// - "Encontrado" chip when [CountEntry.isUnexpected] is true.
-///
 /// Variant:
-/// - [showSlotInsteadOfArticle] = true renders the slot info instead of the
-///   article (used by `articles_first` layout, where the article is the group
-///   header and each row represents a slot).
+/// - [showSlotInsteadOfArticle] = true renders the slot as the primary identity
+///   (used by `articles_first` layout, where the parent card is the article
+///   header and each row represents the slot where it lives).
 class EntryRow extends StatefulWidget {
   final CountEntry entry;
   final InventoryEntriesController controller;
@@ -61,151 +55,291 @@ class _EntryRowState extends State<EntryRow> {
     super.dispose();
   }
 
-  String _formatQty(double q) =>
-      q == q.truncateToDouble() ? q.toInt().toString() : q.toString();
-
   @override
   Widget build(BuildContext context) {
     final entry = widget.entry;
+    final cs = Theme.of(context).colorScheme;
     final showSlot = widget.showSlotInsteadOfArticle;
 
-    final titleText = showSlot ? entry.slotCode : entry.skuCode;
-    final subtitleText =
-        showSlot ? (entry.slotDenominacion ?? '') : entry.shortDesc;
+    final Color borderColor = entry.isUnexpected
+        ? Colors.amber.shade300
+        : !entry.included
+            ? cs.outline.withValues(alpha: 0.25)
+            : cs.outline.withValues(alpha: 0.18);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    final Color backgroundColor = entry.isUnexpected
+        ? Colors.amber.shade50.withValues(alpha: 0.5)
+        : !entry.included
+            ? cs.surfaceContainerHighest.withValues(alpha: 0.4)
+            : cs.surface;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: borderColor),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 10, 8, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _buildIdentity(showSlot, entry)),
+                const SizedBox(width: 10),
+                if (entry.included)
+                  _QuantityField(
+                    entry: entry,
+                    readOnly: widget.readOnly,
+                    controller: widget.controller,
+                  )
+                else
+                  _ExcludedTag(),
+              ],
+            ),
+            if (entry.included && entry.showNotes)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: TextField(
+                  controller: entry.notesController,
+                  enabled: !widget.readOnly,
+                  maxLines: 2,
+                  style: const TextStyle(fontSize: 13),
+                  decoration: InputDecoration(
+                    labelText: 'Notas',
+                    labelStyle: const TextStyle(fontSize: 12),
+                    isDense: true,
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6)),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  ),
+                ),
+              ),
+            if (!widget.readOnly)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(titleText,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w600, fontSize: 13)),
-                        ),
-                        if (entry.isUnexpected) ...[
-                          const SizedBox(width: 6),
-                          _UnexpectedChip(),
-                        ],
-                      ],
+                    _TinyAction(
+                      icon: entry.included
+                          ? Icons.remove_circle_outline
+                          : Icons.add_circle_outline,
+                      label: entry.included
+                          ? 'No cuento este ítem'
+                          : 'Volver a contar',
+                      onTap: () async {
+                        await widget.controller
+                            .toggleIncluded(entry, !entry.included);
+                        if (mounted) setState(() {});
+                      },
                     ),
-                    if (subtitleText.isNotEmpty)
-                      Text(subtitleText,
-                          style: const TextStyle(fontSize: 12),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis),
-                    if (!widget.isBlind && entry.currentQuantity != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          'Stock actual: ${_formatQty(entry.currentQuantity!)}',
-                          style: TextStyle(
-                              fontSize: 11,
-                              color: Theme.of(context).colorScheme.outline),
-                        ),
+                    if (entry.included) ...[
+                      const SizedBox(width: 14),
+                      _TinyAction(
+                        icon: entry.showNotes
+                            ? Icons.expand_less
+                            : Icons.note_add_outlined,
+                        label: entry.showNotes ? 'Ocultar notas' : 'Notas',
+                        onTap: () =>
+                            setState(() => entry.showNotes = !entry.showNotes),
                       ),
+                    ],
+                    const Spacer(),
+                    _StatusIndicator(
+                        entry: entry, controller: widget.controller),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              if (entry.included)
-                SizedBox(
-                  width: 90,
-                  child: TextField(
-                    controller: entry.quantityController,
-                    enabled: !widget.readOnly,
-                    keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true, signed: false),
-                    decoration: const InputDecoration(
-                      labelText: 'Cantidad',
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                      contentPadding:
-                          EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                    ),
-                  ),
-                ),
-              const SizedBox(width: 4),
-              _StatusIndicator(entry: entry, controller: widget.controller),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildIdentity(bool showSlot, CountEntry entry) {
+    final cs = Theme.of(context).colorScheme;
+    if (showSlot) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SlotBadge(code: entry.slotCode),
+              if (entry.isUnexpected) ...[
+                const SizedBox(width: 6),
+                const UnexpectedChip(),
+              ],
             ],
           ),
-          if (!widget.readOnly) ...[
-            const SizedBox(height: 2),
-            Row(
-              children: [
-                TextButton.icon(
-                  icon: Icon(
-                    entry.included
-                        ? Icons.remove_circle_outline
-                        : Icons.add_circle_outline,
-                    size: 16,
-                  ),
-                  label: Text(
-                    entry.included ? 'No cuento este ítem' : 'Contar',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  onPressed: () async {
-                    await widget.controller
-                        .toggleIncluded(entry, !entry.included);
-                    if (mounted) setState(() {});
-                  },
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                ),
-                if (entry.included) ...[
-                  const SizedBox(width: 12),
-                  TextButton.icon(
-                    icon: Icon(
-                      entry.showNotes ? Icons.note : Icons.note_add_outlined,
-                      size: 16,
-                    ),
-                    label: Text(
-                      entry.showNotes ? 'Ocultar nota' : 'Añadir nota',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    onPressed: () {
-                      setState(() => entry.showNotes = !entry.showNotes);
-                    },
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                  ),
-                ],
-              ],
+          if ((entry.slotDenominacion ?? '').isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              entry.slotDenominacion!,
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
-          if (entry.included && entry.showNotes)
-            Padding(
-              padding: const EdgeInsets.only(top: 4, bottom: 4),
-              child: TextField(
-                controller: entry.notesController,
-                enabled: !widget.readOnly,
-                decoration: const InputDecoration(
-                  labelText: 'Notas (opcional)',
-                  isDense: true,
-                  border: OutlineInputBorder(),
-                  contentPadding:
-                      EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                ),
-                maxLines: 2,
+          if (!widget.isBlind && entry.currentQuantity != null) ...[
+            const SizedBox(height: 4),
+            StockBadge(quantity: entry.currentQuantity!),
+          ],
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Flexible(child: SkuBadge(sku: entry.skuCode)),
+            if (entry.isUnexpected) ...[
+              const SizedBox(width: 6),
+              const UnexpectedChip(),
+            ],
+          ],
+        ),
+        if (entry.shortDesc.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            entry.shortDesc,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+        if (!widget.isBlind && entry.currentQuantity != null) ...[
+          const SizedBox(height: 4),
+          StockBadge(quantity: entry.currentQuantity!),
+        ],
+      ],
+    );
+  }
+}
+
+class _QuantityField extends StatelessWidget {
+  final CountEntry entry;
+  final InventoryEntriesController controller;
+  final bool readOnly;
+  const _QuantityField({
+    required this.entry,
+    required this.controller,
+    required this.readOnly,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 96,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            'CANTIDAD',
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+              color: cs.outline,
+            ),
+          ),
+          const SizedBox(height: 2),
+          TextField(
+            controller: entry.quantityController,
+            enabled: !readOnly,
+            textAlign: TextAlign.center,
+            keyboardType: const TextInputType.numberWithOptions(
+                decimal: true, signed: false),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: cs.surface,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide:
+                    BorderSide(color: cs.outline.withValues(alpha: 0.4)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide(color: cs.primary, width: 1.6),
               ),
             ),
-          const Divider(height: 16),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _ExcludedTag extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: cs.outline.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.block, size: 14, color: cs.outline),
+          const SizedBox(width: 4),
+          Text(
+            'Excluido',
+            style: TextStyle(
+              fontSize: 11,
+              color: cs.outline,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TinyAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _TinyAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(4),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: cs.primary),
+            const SizedBox(width: 4),
+            Text(label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: cs.primary,
+                  fontWeight: FontWeight.w600,
+                )),
+          ],
+        ),
       ),
     );
   }
@@ -219,49 +353,57 @@ class _StatusIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (entry.saving) {
-      return const SizedBox(
-        width: 18,
-        height: 18,
-        child: CircularProgressIndicator(strokeWidth: 2),
+      return const Padding(
+        padding: EdgeInsets.only(right: 4),
+        child: SizedBox(
+          width: 16,
+          height: 16,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
       );
     }
     if (entry.saveError != null) {
       return Tooltip(
         message: entry.saveError!,
-        child: IconButton(
-          icon: const Icon(Icons.error_outline, color: Colors.red, size: 18),
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-          onPressed: () => controller.retryPersist(entry),
+        child: InkWell(
+          onTap: () => controller.retryPersist(entry),
+          borderRadius: BorderRadius.circular(4),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: const [
+                Icon(Icons.error_outline, color: Colors.red, size: 14),
+                SizedBox(width: 3),
+                Text('Reintentar',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.red,
+                      fontWeight: FontWeight.w600,
+                    )),
+              ],
+            ),
+          ),
         ),
       );
     }
     if (entry.remoteId != null) {
-      return const Icon(Icons.check_circle_outline,
-          size: 16, color: Colors.green);
-    }
-    return const SizedBox(width: 16);
-  }
-}
-
-class _UnexpectedChip extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: Colors.amber.shade100,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
+      return Row(
         mainAxisSize: MainAxisSize.min,
-        children: const [
-          Icon(Icons.add_circle_outline, size: 11, color: Colors.brown),
-          SizedBox(width: 3),
-          Text('Encontrado',
-              style: TextStyle(fontSize: 10, color: Colors.brown)),
+        children: [
+          Icon(Icons.check_circle, size: 13, color: Colors.green.shade600),
+          const SizedBox(width: 3),
+          Text(
+            'Guardado',
+            style: TextStyle(
+              fontSize: 10.5,
+              color: Colors.green.shade700,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
-      ),
-    );
+      );
+    }
+    return const SizedBox.shrink();
   }
 }
