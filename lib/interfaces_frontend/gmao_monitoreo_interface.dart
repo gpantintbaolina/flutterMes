@@ -27,6 +27,7 @@ class GmaoMonitoreoInterface {
   });
 
   factory GmaoMonitoreoInterface.fromJson(Map<String, dynamic> json) {
+    print('Parsing GmaoMonitoreoInterface from JSON: $json');
     return GmaoMonitoreoInterface(
       id: json['id'],
       others: json,
@@ -44,9 +45,15 @@ class GmaoMonitoreoInterface {
           : [],
       templatePoints: json['template_points'] is List
           ? json['template_points']
-              .map<GmaoTemplatePointsGrupedParamsInterface>(
-                  (e) => GmaoTemplatePointsGrupedParamsInterface.fromJson(e))
-              .toList()
+              .map<GmaoTemplatePointsGrupedParamsInterface>((e) {
+              final int? assetId = e['individual_asset_id'] as int?;
+              final String gKey = assetId != null
+                  ? 'id_$assetId'
+                  : 'name_${e['name_measurement']}';
+              return GmaoTemplatePointsGrupedParamsInterface.fromJson(
+                  e as Map<String, dynamic>,
+                  groupKey: gKey);
+            }).toList()
           : [],
     );
   }

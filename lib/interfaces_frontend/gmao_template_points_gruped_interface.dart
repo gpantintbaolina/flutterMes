@@ -3,7 +3,7 @@ import 'package:flutter_application_1/interfaces_frontend/gmao_template_points_g
 class GmaoTemplatePointsGrupedInterface {
   final int? id;
   final String? name;
-  final int individualAssetId;
+  final int? individualAssetId;
   final Map others;
   final List<GmaoTemplatePointsGrupedParamsInterface> templatePointsGroupeds;
 
@@ -15,15 +15,24 @@ class GmaoTemplatePointsGrupedInterface {
     this.name,
   });
 
+  String get groupKey =>
+      individualAssetId != null ? 'id_$individualAssetId' : 'name_$name';
+
   factory GmaoTemplatePointsGrupedInterface.fromJson(
       Map<String, dynamic> json) {
+    final int? assetId = json['individual_asset_id'] as int?;
+    final String? groupName = json['name'] as String?;
+    final String gKey =
+        assetId != null ? 'id_$assetId' : 'name_$groupName';
     return GmaoTemplatePointsGrupedInterface(
       id: json['id'],
       others: json,
-      name: json['name'],
-      individualAssetId: json['individual_asset_id'],
+      name: groupName,
+      individualAssetId: assetId,
       templatePointsGroupeds: (json['parameters'] as List)
-          .map((e) => GmaoTemplatePointsGrupedParamsInterface.fromJson(e))
+          .map((e) => GmaoTemplatePointsGrupedParamsInterface.fromJson(
+              e as Map<String, dynamic>,
+              groupKey: gKey))
           .toList(),
     );
   }

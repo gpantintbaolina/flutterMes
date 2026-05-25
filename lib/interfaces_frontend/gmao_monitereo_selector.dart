@@ -3,14 +3,14 @@ import 'package:flutter_application_1/interfaces_frontend/gmao_monitoreo_selecto
 class GmaoMonitereoSelector {
   final int id;
   final String name;
-  final String description;
+  final String? description;
   final Map others;
   final List<GmaoMonitoreoSelectorOption> gmaoMonitereoSelectorOption;
   dynamic choiced;
 
   GmaoMonitereoSelector(
       {required this.id,
-      required this.description,
+      this.description,
       required this.others,
       required this.name,
       this.choiced,

@@ -51,7 +51,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
   TextEditingController notes = TextEditingController();
   GlobalKey<FormState> keyForm = GlobalKey<FormState>();
   CarouselSliderController carouselController = CarouselSliderController();
-  int? individualAssetId;
+  String? selectedGroupKey;
   bool justRequired = false;
   handleInit() async {
     try {
@@ -60,14 +60,18 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
         context: context,
         urlPath: 'api/v1/gmao/monitoring/${widget.gmaoMonitoreoInterface.id}',
       );
+      print(response);
       setState(() {
         gmaoMonitoreoInterfaceFull =
             GmaoMonitoreoInterface.fromJson(response['data']);
       });
       // final register = response['data'];
       setState(() {
-        individualAssetId = gmaoMonitoreoInterfaceFull!
-            .gmaoTemplatePointsGruped.first.individualAssetId;
+        selectedGroupKey =
+            gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped.isNotEmpty
+                ? gmaoMonitoreoInterfaceFull!
+                    .gmaoTemplatePointsGruped.first.groupKey
+                : null;
         codeController.text = gmaoMonitoreoInterfaceFull!.code!;
         creatorName.text = gmaoMonitoreoInterfaceFull!.creatorName!;
         name.text = gmaoMonitoreoInterfaceFull!.name!;
@@ -148,7 +152,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
     if (gmaoMonitoreoInterfaceFull == null) return [];
     final justFormWithThisAsset =
         gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped.where((e) {
-      return e.individualAssetId == individualAssetId;
+      return e.groupKey == selectedGroupKey;
     });
 
     final List<List<Padding>> medicionesForm = justFormWithThisAsset.map(
@@ -302,14 +306,13 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
     );
     if (validator.isNotEmpty) {
       final List<GmaoTemplatePointsGrupedParamsInterface> listMeditions =
-          findFirstsMeditionWhere(
-              individualAssetIdVAR: validator.first.individualAssetId);
+          findFirstsMeditionWhere(groupKey: validator.first.groupKey);
       final int currentPage = listMeditions
           .indexWhere((element) => element.id == validator.first.id);
 
       // print(listMeditions);
       setState(() {
-        individualAssetId = validator.first.individualAssetId;
+        selectedGroupKey = validator.first.groupKey;
       });
       await carouselController.animateToPage(currentPage);
       // if (mounted) {
@@ -322,20 +325,20 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
   }
 
   List<GmaoTemplatePointsGrupedParamsInterface> findFirstsMeditionWhere(
-      {required int individualAssetIdVAR}) {
+      {required String groupKey}) {
     final gmaotemplate01 = gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
         .map(
           (e) => e.templatePointsGroupeds,
         )
         .toList();
     return gmaotemplate01
-        .where((e) => e.first.individualAssetId == individualAssetIdVAR)
+        .where((e) => e.first.groupKey == groupKey)
         .expand((element) => element)
         .toList();
   }
 
   List<GmaoTemplatePointsGrupedParamsInterface> listRequiredFormsByAsset(
-      {required int individualAssetIdVAR}) {
+      {required String groupKey}) {
     final gmaotemplate01 = gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
         .map(
           (e) => e.templatePointsGroupeds,
@@ -343,7 +346,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
         .toList();
     final List<GmaoTemplatePointsGrupedParamsInterface> filter01 =
         gmaotemplate01
-            .where((e) => e.first.individualAssetId == individualAssetIdVAR)
+            .where((e) => e.first.groupKey == groupKey)
             .expand((element) => element)
             .toList();
     final validator = filter01.where(
@@ -385,7 +388,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
   }
 
   List<GmaoTemplatePointsGrupedParamsInterface> listFormsAllByAsset(
-      {required int individualAssetIdVAR}) {
+      {required String groupKey}) {
     final gmaotemplate01 = gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
         .map(
           (e) => e.templatePointsGroupeds,
@@ -393,7 +396,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
         .toList();
     final List<GmaoTemplatePointsGrupedParamsInterface> filter01 =
         gmaotemplate01
-            .where((e) => e.first.individualAssetId == individualAssetIdVAR)
+            .where((e) => e.first.groupKey == groupKey)
             .expand((element) => element)
             .toList();
     final validator = filter01.where(
@@ -429,14 +432,14 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
   }
 
   List<GmaoTemplatePointsGrupedParamsInterface>
-      findFirstsMeditionJustRequiredWhere({required int individualAssetIdVAR}) {
+      findFirstsMeditionJustRequiredWhere({required String groupKey}) {
     final gmaotemplate01 = gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
         .map(
           (e) => e.templatePointsGroupeds,
         )
         .toList();
     return gmaotemplate01
-        .where((e) => e.first.individualAssetId == individualAssetIdVAR)
+        .where((e) => e.first.groupKey == groupKey)
         .expand((element) => element)
         .where((element) => element.isRequired())
         .toList();
@@ -650,10 +653,14 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
         ),
         // ...listMediciones()
         SelectComponent(
-            label: 'Activo',
+            label: gmaoMonitoreoInterfaceFull != null &&
+                    gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
+                        .every((e) => e.individualAssetId == null)
+                ? 'Grupo de medición'
+                : 'Activo',
             onChanged: (a) {
               setState(() {
-                individualAssetId = a;
+                selectedGroupKey = a;
               });
             },
             items: gmaoMonitoreoInterfaceFull == null
@@ -661,10 +668,10 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
                 : gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
                     .map((e) => selectChildComponent(
                         context: context,
-                        value: e.individualAssetId,
+                        value: e.groupKey,
                         textContent: e.name ?? ''))
                     .toList(),
-            value: individualAssetId),
+            value: selectedGroupKey),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -690,7 +697,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
         // Divider(),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16),
-          child: individualAssetId == null
+          child: selectedGroupKey == null
               ? TextSingleComponent(textContent: 'Cargando')
               : Column(
                   children: [
@@ -724,7 +731,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
                             textContent: 'Campos requeridos del activo:'),
                         TextSingleComponent(
                           textContent:
-                              '${listRequiredFormsByAsset(individualAssetIdVAR: individualAssetId ?? 0).length}/${findFirstsMeditionJustRequiredWhere(individualAssetIdVAR: individualAssetId ?? 0).length}',
+                              '${listRequiredFormsByAsset(groupKey: selectedGroupKey ?? '').length}/${findFirstsMeditionJustRequiredWhere(groupKey: selectedGroupKey ?? '').length}',
                           fontWeight: FontWeight.bold,
                         ),
                       ],
@@ -736,7 +743,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
                             textContent: 'Campos totales del activo:'),
                         TextSingleComponent(
                           textContent:
-                              '${listFormsAllByAsset(individualAssetIdVAR: individualAssetId ?? 0).length}/${findFirstsMeditionWhere(individualAssetIdVAR: individualAssetId ?? 0).length}',
+                              '${listFormsAllByAsset(groupKey: selectedGroupKey ?? '').length}/${findFirstsMeditionWhere(groupKey: selectedGroupKey ?? '').length}',
                           fontWeight: FontWeight.bold,
                         ),
                       ],

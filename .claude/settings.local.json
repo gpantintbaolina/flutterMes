@@ -25,7 +25,9 @@
       "mcp__android-emulator__screenshot",
       "mcp__android-emulator__tap",
       "Bash(Get-Date *)",
-      "Bash(grep -n \"class.*Data\\\\|class \\\\$.*Table\" lib/database/app_database.g.dart)"
+      "Bash(grep -n \"class.*Data\\\\|class \\\\$.*Table\" lib/database/app_database.g.dart)",
+      "Bash(curl --silent --location \"https://europastry.tenant.preprod-dynamic.getassets-e.com/api/v1/gmao/monitoring/26\" --header \"Accept: application/json\" --header \"Authorization: Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiIyIiwianRpIjoiYmQ0YmMxN2Y1MjIxNjFmNjJmZGQ2NDNmZDg2MDUwYmFmZDM3NmJmYTYxNDZhYmZkZDgwNmQyYjBjYmY3OGM1MDYyZWY0NjQyNDVjNmQyZDAiLCJpYXQiOjE3Nzk3MTkwODUuNjMyMzQzLCJuYmYiOjE3Nzk3MTkwODUuNjMyMzUzLCJleHAiOjE4MTEyNTUwODUuNjI1ODY3LCJzdWIiOiIxIiwic2NvcGVzIjpbXX0.NobuCbB0b8CW9dmwdZ3zyqNLJWRUxKlbDLnzAVQyClI38pA1debInILAUZsCM5FgY1hkpIjRzSbfIQYzkw6zf-IU_gkLni6XvxuPIrN4j-pcETCaigH4b1rXFKmh0mSezeT4DVYDz_wI5yDoCH-Ou0zzNpVEobaikBgP77ORHNv5IxakuPvGRoc7D2d7uiB9NYLJDUdI5cXWSD7TrJimldDxT54muuybamLc_quHHFfzsabIe5o_EZABXeWeOrjH1yWGkz0MorpVD37fHS4L5qipIyJS7MGTXm6I2yMSw3MSot98IXcaogGzQVZopKYVeOF2VgcUl2aJOoTMXldADhtMW-QqEjVVG-ZKZ9MJXbgE2OKs_9jEvlDx-tdvK-7KwNJ_pXr25RNkX9vN1XsguTJXr9Fb6PhC-PA7yufRviqpXB0YmwjqQy95_m1DyVS3vzh3mG9DjHMHfNDatm8eSu6MxOCUbzmQ4Iv8hyrlKENoyT9cDq5DktJIsfb55lg7VVpVoaqFpCT8v3KaS4uEGeTXiCxeWA1QiVwmbNJevdJEbvu7LprWJWye0SLrHIsFnNtJDkdvzpB2dJ3brAyCte4Px71KNU4476KGboV8HC2A8WKw5qYaG1lsiStU_YIefmWhloFWsejRDHypwE0q4AOruClfP32BfaQPmrBtSZY\" --header \"X-Requested-With: XMLHttpRequest\")",
+      "Bash(python -m json.tool)"
     ]
   }
 }
