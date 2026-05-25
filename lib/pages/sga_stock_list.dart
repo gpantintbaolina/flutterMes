@@ -18,7 +18,8 @@ class _SgaStockListState extends State<SgaStockList> {
     return MesDataTablePage(
       codeTitle: 'Stock',
       urlGet: 'api/v1/sga/location/slots/stock/list',
-      moreFilters: '&include_quarantine=true&include_returns=true',
+      moreFilters:
+          '&include_quarantine=true&include_returns=true&slotlocked=true',
       reload: reloder,
       longstring: 50,
       onClick: (element) async {},
@@ -34,6 +35,16 @@ class _SgaStockListState extends State<SgaStockList> {
 
         final formatted = SgaStockListLogic.formatElement(
             raw is Map<String, dynamic> ? raw : Map<String, dynamic>.from(raw));
+
+        if (formatted['#all']['slot']['is_locked'] == true) {
+          // Indicar que la ubicación está bloqueada
+          // return formatted['Estado'] = Builder(
+          //   builder: (ctx) =>
+          //       Text('Bloqueada', style: const TextStyle(color: Colors.red)),
+          // );
+          return formatted; // Oculta el botón para ubicaciones bloqueadas
+        }
+
         if (formatted['#all']['slot']['dependency_id'] == 6) {
           return formatted; // Oculta el botón para dependencias de tipo 6 (cuarentena)
         }

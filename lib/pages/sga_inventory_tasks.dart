@@ -49,7 +49,6 @@ class _SgaInventoryTasksState extends State<SgaInventoryTasks> {
       'Slots': element['slots_count']?.toString() ?? '0',
       'Artículos': element['articles_count']?.toString() ?? '0',
       'Mi envío': _formatMySubmittedAt(rawMySubmittedAt),
-      '_my_submitted_at': rawMySubmittedAt,
     };
   }
 
