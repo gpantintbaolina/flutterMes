@@ -71,12 +71,13 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
                 ? gmaoMonitoreoInterfaceFull!
                     .gmaoTemplatePointsGruped.first.groupKey
                 : null;
-        codeController.text = gmaoMonitoreoInterfaceFull!.code!;
-        creatorName.text = gmaoMonitoreoInterfaceFull!.creatorName!;
-        name.text = gmaoMonitoreoInterfaceFull!.name!;
-        nameOfApprover.text = gmaoMonitoreoInterfaceFull!.nameOfApprover!;
-        registrationDate.text = gmaoMonitoreoInterfaceFull!.registrationDate!;
-        version.text = gmaoMonitoreoInterfaceFull!.version!;
+        codeController.text = gmaoMonitoreoInterfaceFull!.code ?? '';
+        creatorName.text = gmaoMonitoreoInterfaceFull!.creatorName ?? '';
+        name.text = gmaoMonitoreoInterfaceFull!.name ?? '';
+        nameOfApprover.text = gmaoMonitoreoInterfaceFull!.nameOfApprover ?? '';
+        registrationDate.text =
+            gmaoMonitoreoInterfaceFull!.registrationDate ?? '';
+        version.text = gmaoMonitoreoInterfaceFull!.version ?? '';
       });
     } on DioException catch (e) {
       if (mounted) {
