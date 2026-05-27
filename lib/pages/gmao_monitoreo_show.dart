@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import 'package:carousel_slider/carousel_slider.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -50,7 +49,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
   TextEditingController version = TextEditingController();
   TextEditingController notes = TextEditingController();
   GlobalKey<FormState> keyForm = GlobalKey<FormState>();
-  CarouselSliderController carouselController = CarouselSliderController();
+  PageController carouselController = PageController();
   String? selectedGroupKey;
   bool justRequired = false;
   handleInit() async {
@@ -314,7 +313,8 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
       setState(() {
         selectedGroupKey = validator.first.groupKey;
       });
-      await carouselController.animateToPage(currentPage);
+      await carouselController.animateToPage(currentPage,
+          duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
       // if (mounted) {
       //   FocusScope.of(context).requestFocus(validator.first.focusNode);
       // }
@@ -757,10 +757,9 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
         // ),
         CarouselSliderComponent(
           items: listMediciones(),
-          height: 400.0,
           pageSnapping: true,
           viewportFraction: 1,
-          controller: carouselController,
+          pageController: carouselController,
         ),
         ButtonFilledIconTextComponent(
             iconAlignment: IconAlignment.start,
