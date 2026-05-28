@@ -1225,6 +1225,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
             try {
               await initTimerOrder();
               await handleRegister();
+              print('Orden iniciada, redirigiendo a monitoreo');
+              Navigator.pop(context);
               redirectMonitoreo();
               if (mounted) onAfterPressed?.call();
             } on TimeoutException {
@@ -1582,9 +1584,6 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           return null;
         case 10:
         case 8:
-        case 1:
-          return SizedBox(
-              width: MediaQuery.of(context).size.width, child: btnIniciar());
         default:
           return Column(
             children: [
@@ -1621,7 +1620,6 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     }
     void closeSheet() => Navigator.pop(sheetContext);
     final List<Widget> children = [];
-
     if (valueState != 14 && monitoreoInterface is! GmaoMonitoreoInterface) {
       children.add(btnFaltaRecambio(onAfterPressed: closeSheet));
     }

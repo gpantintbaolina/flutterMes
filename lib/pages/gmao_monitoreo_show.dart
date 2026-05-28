@@ -24,6 +24,7 @@ import 'package:flutter_application_1/interfaces_frontend/gmao_monitoreo_interfa
 import 'package:flutter_application_1/interfaces_frontend/gmao_template_points_gruped_params_interface.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:flutter_application_1/hooks/validators.dart';
+import 'package:flutter_application_1/hooks/date_picker.dart';
 
 class GmaoMonitoreoShow extends StatefulWidget {
   final GmaoMonitoreoInterface gmaoMonitoreoInterface;
@@ -160,6 +161,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
         final List<String> keys = [
           'Punto de medición',
           'Parámetro de medición',
+          'Tipo de parámetro',
           'Valor esperado',
           'Valor mínimo',
           'Valor máximo',
@@ -167,13 +169,83 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
         ];
 
         List<TextInputFormatter>? formatingMediciones(int? parameterTypeId) {
-          if (parameterTypeId == null) return null;
           switch (parameterTypeId) {
             case 2:
+              return [FilteringTextInputFormatter.digitsOnly];
             case 3:
               return [NumericTextInputFormatter()];
             default:
               return null;
+          }
+        }
+
+        Widget buildRespuestaField(GmaoTemplatePointsGrupedParamsInterface ex) {
+          switch (ex.parameterTypeId) {
+            case 6:
+              return SizedBox(
+                width: 150,
+                child: SelectComponent(
+                  label: '',
+                  focusNode: ex.focusNode,
+                  items: ex.gmaoMonitoreoSelector!.gmaoMonitereoSelectorOption
+                      .map((exx) => DropdownMenuItem(
+                            value: exx.optionName,
+                            child: TextSingleComponent(
+                                textContent: exx.optionName),
+                          ))
+                      .toList(),
+                  onChanged: (a) {
+                    setState(() {
+                      ex.gmaoMonitoreoSelector!.updateChoiced(a);
+                    });
+                    searchNext();
+                  },
+                  value: ex.gmaoMonitoreoSelector!.choiced,
+                  validator: ex.isRequired() ? Validators().noNullField : null,
+                ),
+              );
+            case 5:
+              return SizedBox(
+                width: 150,
+                child: TextFieldComponent(
+                  label: '',
+                  controller: ex.controller,
+                  focusNode: ex.focusNode,
+                  readOnly: true,
+                  onTap: () async {
+                    final date = await datePickerCustom(context);
+                    if (date != null) {
+                      setState(() {
+                        ex.controller.text =
+                            '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+                      });
+                      searchNext();
+                    }
+                  },
+                  validator: ex.isRequired() ? Validators().noNullField : null,
+                ),
+              );
+            default:
+              return SizedBox(
+                width: 150,
+                child: TextFieldComponent(
+                  label: '',
+                  controller: ex.controller,
+                  focusNode: ex.focusNode,
+                  formattings: formatingMediciones(ex.parameterTypeId),
+                  keyboardType:
+                      ex.parameterTypeId == 2 || ex.parameterTypeId == 3
+                          ? TextInputType.number
+                          : TextInputType.text,
+                  onChanged: (a) {
+                    setState(() {});
+                  },
+                  onFieldSubmitted: (p0) {
+                    searchNext();
+                  },
+                  validator: ex.isRequired() ? Validators().noNullField : null,
+                ),
+              );
           }
         }
 
@@ -190,56 +262,11 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
             return [
               ex.parameterName,
               ex.unitOfMeasurement ?? '',
+              ex.parameterType != null ? ex.parameterType!.description : '',
               ex.valueExpect ?? '',
               ex.valueMin ?? '',
               ex.valueMax ?? '',
-              ex.gmaoMonitoreoSelector == null
-                  ? SizedBox(
-                      width: 150,
-                      child: TextFieldComponent(
-                        label: '',
-                        controller: ex.controller,
-                        focusNode: ex.focusNode,
-                        formattings: formatingMediciones(ex.parameterTypeId),
-                        keyboardType: ex.parameterTypeId != null &&
-                                (ex.parameterTypeId == 2 ||
-                                    ex.parameterTypeId == 3)
-                            ? TextInputType.number
-                            : TextInputType.text,
-                        onChanged: (a) {
-                          setState(() {});
-                        },
-                        onFieldSubmitted: (p0) {
-                          searchNext();
-                        },
-                        validator:
-                            ex.isRequired() ? Validators().noNullField : null,
-                      ),
-                    )
-                  : SizedBox(
-                      width: 150,
-                      child: SelectComponent(
-                        label: '',
-                        focusNode: ex.focusNode,
-                        items: ex
-                            .gmaoMonitoreoSelector!.gmaoMonitereoSelectorOption
-                            .map((exx) => DropdownMenuItem(
-                                  value: exx.optionName,
-                                  child: TextSingleComponent(
-                                      textContent: exx.optionName),
-                                ))
-                            .toList(),
-                        onChanged: (a) {
-                          setState(() {
-                            ex.gmaoMonitoreoSelector!.updateChoiced(a);
-                          });
-                          searchNext();
-                        },
-                        value: ex.gmaoMonitoreoSelector!.choiced,
-                        validator:
-                            ex.isRequired() ? Validators().noNullField : null,
-                      ),
-                    )
+              buildRespuestaField(ex)
             ];
           },
         ).toList();

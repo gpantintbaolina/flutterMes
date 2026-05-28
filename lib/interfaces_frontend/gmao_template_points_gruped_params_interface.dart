@@ -59,7 +59,7 @@ class GmaoTemplatePointsGrupedParamsInterface {
       valueMax: json['max_value'],
       valueMin: json['min_value'],
       requested: json['requested'],
-      valueExpect: json['value_expect'],
+      valueExpect: json['expected_value'],
       nameMeasurement: json['name_measurement'],
       parameterType: json['parameter_type'] is Map
           ? GmaoParameterType.fromJson(json['parameter_type'])
@@ -73,7 +73,7 @@ class GmaoTemplatePointsGrupedParamsInterface {
   }
 
   bool isRequired() {
-    return requested != null;
+    return requested == 1;
   }
 
   Map<String, dynamic> toJson() {

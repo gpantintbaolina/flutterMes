@@ -36,7 +36,9 @@
       "Bash(git -C \"C:/Users/gggpa/OneDrive/Desktop/work/tobalina/base\" diff HEAD~2 HEAD -- backoffice/components/sga2/kits/KitAssembleDialog.vue)",
       "Bash(git -C \"C:/Users/gggpa/OneDrive/Desktop/work/tobalina/base\" log --oneline -5 -- backoffice/components/sga2/kits/KitAssembleDialog.vue)",
       "Bash(git -C \"C:/Users/gggpa/OneDrive/Desktop/work/tobalina/base\" show HEAD:backoffice/components/sga2/kits/KitAssembleDialog.vue)",
-      "Bash(git *)"
+      "Bash(git *)",
+      "Bash(Select-String -Path \"C:\\\\Users\\\\gggpa\\\\OneDrive\\\\Desktop\\\\work\\\\tobalina\\\\flutterapp\\\\lib\\\\pages\\\\gmao_monitoreo_show.dart\" -Pattern \"buildRespuestaField|date_picker|FilteringTextInputFormatter|case 5:|case 6:\")",
+      "Bash(Select-Object LineNumber, Line)"
     ]
   }
 }
