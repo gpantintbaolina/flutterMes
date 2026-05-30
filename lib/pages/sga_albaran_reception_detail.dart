@@ -386,6 +386,9 @@ class _SgaAlbaranReceptionDetailState extends State<SgaAlbaranReceptionDetail> {
         : slotRaw?.toString() ?? '–';
     final lineStatus = line['status']?.toString();
     final obs = line['observations']?.toString() ?? '–';
+    final longDesc = line['long_desc']?.toString() ?? '';
+    final receptionDate = _detail!['reception_date']?.toString() ?? '–';
+    final idAlbaran = _detail!['id_albaran']?.toString() ?? '–';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -424,8 +427,11 @@ class _SgaAlbaranReceptionDetailState extends State<SgaAlbaranReceptionDetail> {
                             size: 18,
                             color: Theme.of(context).colorScheme.primary),
                         tooltip: 'Imprimir etiqueta QR',
-                        onPressed: () =>
-                            _showPrintQrDialog(line, nPedido, desc),
+                        onPressed: () => _showPrintQrDialog(line, nPedido, desc,
+                            longDesc: longDesc,
+                            receptionDate: receptionDate,
+                            idAlbaran: idAlbaran,
+                            slot: slot),
                       ),
                     ),
                   ],
@@ -452,18 +458,37 @@ class _SgaAlbaranReceptionDetailState extends State<SgaAlbaranReceptionDetail> {
   }
 
   Future<void> _showPrintQrDialog(
-      dynamic line, String nPedido, String desc) async {
+    dynamic line,
+    String nPedido,
+    String desc, {
+    String longDesc = '',
+    String receptionDate = '–',
+    String idAlbaran = '–',
+    String slot = '–',
+  }) async {
     final copies = await showDialog<int>(
       context: context,
       builder: (ctx) => _PrintCopiesDialog(desc: desc),
     );
     if (copies != null && copies > 0) {
-      _printLineQr(line, nPedido, desc, copies);
+      _printLineQr(line, nPedido, desc, copies,
+          longDesc: longDesc,
+          receptionDate: receptionDate,
+          idAlbaran: idAlbaran,
+          slot: slot);
     }
   }
 
   Future<void> _printLineQr(
-      dynamic line, String nPedido, String desc, int copies) async {
+    dynamic line,
+    String nPedido,
+    String desc,
+    int copies, {
+    String longDesc = '',
+    String receptionDate = '–',
+    String idAlbaran = '–',
+    String slot = '–',
+  }) async {
     final articleId = line['article_id']?.toString() ??
         line['product_code']?.toString() ??
         line['sku']?.toString() ??
@@ -554,7 +579,83 @@ class _SgaAlbaranReceptionDetailState extends State<SgaAlbaranReceptionDetail> {
                     ],
                   ),
                 ),
-                pw.SizedBox(height: 12),
+                pw.SizedBox(height: 10),
+                pw.Container(
+                  width: double.infinity,
+                  padding: const pw.EdgeInsets.all(8),
+                  decoration: pw.BoxDecoration(
+                    color: PdfColors.grey50,
+                    borderRadius: pw.BorderRadius.circular(4),
+                    border: pw.Border.all(color: PdfColors.grey200, width: 0.5),
+                  ),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      if (longDesc.isNotEmpty) ...[
+                        pw.Text('Descripción larga',
+                            style: pw.TextStyle(
+                                fontSize: 6.5,
+                                color: PdfColors.grey600,
+                                fontWeight: pw.FontWeight.bold)),
+                        pw.SizedBox(height: 2),
+                        pw.Text(longDesc, style: pw.TextStyle(fontSize: 8)),
+                        pw.SizedBox(height: 6),
+                      ],
+                      pw.Row(
+                        children: [
+                          pw.Expanded(
+                            child: pw.Column(
+                              crossAxisAlignment: pw.CrossAxisAlignment.start,
+                              children: [
+                                pw.Text('Albarán',
+                                    style: pw.TextStyle(
+                                        fontSize: 6.5,
+                                        color: PdfColors.grey600,
+                                        fontWeight: pw.FontWeight.bold)),
+                                pw.SizedBox(height: 1),
+                                pw.Text(idAlbaran,
+                                    style: pw.TextStyle(
+                                        fontSize: 8,
+                                        fontWeight: pw.FontWeight.bold)),
+                              ],
+                            ),
+                          ),
+                          pw.SizedBox(width: 8),
+                          pw.Expanded(
+                            child: pw.Column(
+                              crossAxisAlignment: pw.CrossAxisAlignment.start,
+                              children: [
+                                pw.Text('Fecha recepción',
+                                    style: pw.TextStyle(
+                                        fontSize: 6.5,
+                                        color: PdfColors.grey600,
+                                        fontWeight: pw.FontWeight.bold)),
+                                pw.SizedBox(height: 1),
+                                pw.Text(receptionDate,
+                                    style: pw.TextStyle(
+                                        fontSize: 8,
+                                        fontWeight: pw.FontWeight.bold)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (slot != '–') ...[
+                        pw.SizedBox(height: 6),
+                        pw.Text('Ubicación preferente',
+                            style: pw.TextStyle(
+                                fontSize: 6.5,
+                                color: PdfColors.grey600,
+                                fontWeight: pw.FontWeight.bold)),
+                        pw.SizedBox(height: 1),
+                        pw.Text(slot,
+                            style: pw.TextStyle(
+                                fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                      ],
+                    ],
+                  ),
+                ),
+                pw.SizedBox(height: 8),
                 pw.Container(
                   width: double.infinity,
                   padding: const pw.EdgeInsets.all(7),
@@ -612,13 +713,21 @@ class _SgaAlbaranReceptionDetailState extends State<SgaAlbaranReceptionDetail> {
                 children: [
                   pw.Expanded(
                     child: _buildCompactQrCell(
-                        img, articleId, desc, nPedido, qrContent),
+                        img, articleId, desc, nPedido, qrContent,
+                        longDesc: longDesc,
+                        receptionDate: receptionDate,
+                        idAlbaran: idAlbaran,
+                        slot: slot),
                   ),
                   pw.SizedBox(width: 8),
                   pw.Expanded(
                     child: hasRight
                         ? _buildCompactQrCell(
-                            img, articleId, desc, nPedido, qrContent)
+                            img, articleId, desc, nPedido, qrContent,
+                            longDesc: longDesc,
+                            receptionDate: receptionDate,
+                            idAlbaran: idAlbaran,
+                            slot: slot)
                         : pw.SizedBox(),
                   ),
                 ],
@@ -652,8 +761,17 @@ class _SgaAlbaranReceptionDetailState extends State<SgaAlbaranReceptionDetail> {
     );
   }
 
-  pw.Widget _buildCompactQrCell(pw.MemoryImage img, String articleId,
-      String desc, String nPedido, String qrContent) {
+  pw.Widget _buildCompactQrCell(
+    pw.MemoryImage img,
+    String articleId,
+    String desc,
+    String nPedido,
+    String qrContent, {
+    String longDesc = '',
+    String receptionDate = '–',
+    String idAlbaran = '–',
+    String slot = '–',
+  }) {
     return pw.Container(
       padding: const pw.EdgeInsets.all(8),
       decoration: pw.BoxDecoration(
@@ -701,6 +819,33 @@ class _SgaAlbaranReceptionDetailState extends State<SgaAlbaranReceptionDetail> {
             ),
           ),
           pw.SizedBox(height: 4),
+          if (idAlbaran != '–') ...[
+            pw.Text(
+              'Alb: $idAlbaran',
+              style: pw.TextStyle(
+                  fontSize: 6,
+                  color: PdfColors.grey700,
+                  fontWeight: pw.FontWeight.bold),
+              textAlign: pw.TextAlign.center,
+            ),
+            pw.SizedBox(height: 2),
+          ],
+          if (receptionDate != '–') ...[
+            pw.Text(
+              'Fecha: $receptionDate',
+              style: pw.TextStyle(fontSize: 6, color: PdfColors.grey600),
+              textAlign: pw.TextAlign.center,
+            ),
+            pw.SizedBox(height: 2),
+          ],
+          if (slot != '–') ...[
+            pw.Text(
+              'Ubic: $slot',
+              style: pw.TextStyle(fontSize: 6, color: PdfColors.grey600),
+              textAlign: pw.TextAlign.center,
+            ),
+            pw.SizedBox(height: 2),
+          ],
           pw.Text(
             qrContent,
             style: pw.TextStyle(fontSize: 5.5, color: PdfColors.grey500),

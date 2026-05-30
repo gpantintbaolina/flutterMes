@@ -24,6 +24,11 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
   QRViewController? _qrController;
   Barcode? _qrResult;
 
+  // ── Estado de modo "faltaron artículos" por kit ──
+  final Set<dynamic> _kitMissingMode = {};
+  final Map<dynamic, Map<dynamic, TextEditingController>>
+      _kitMissingControllers = {};
+
   @override
   void initState() {
     super.initState();
@@ -41,6 +46,9 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
   void dispose() {
     _qrController?.dispose();
     _idController.dispose();
+    for (final ctrlMap in _kitMissingControllers.values) {
+      for (final c in ctrlMap.values) c.dispose();
+    }
     super.dispose();
   }
 
@@ -530,133 +538,556 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
             )
           else
             Column(
-              children: _validation!.map((item) {
-                final article = item['article'];
-                final transferId = item['id'];
-                final warehouseToId = item['id_warehouse_to'];
-                final desc = (article is Map)
-                    ? (article['short_desc']?.toString() ?? '')
-                    : '';
-                final code = (article is Map)
-                    ? (article['sku_code']?.toString() ??
-                        article['code_sku']?.toString() ??
-                        '')
-                    : '';
-                final qty = item['quantity']?.toString() ?? '0';
-                final date = item['transfer_date']?.toString() ?? '';
-                final qtyInt = int.tryParse(qty) ?? 0;
-
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    border: Border.all(color: Colors.grey.shade200),
-                    borderRadius: BorderRadius.circular(10),
-                    boxShadow: [
-                      BoxShadow(
-                          color: Colors.black.withOpacity(0.04),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2)),
-                    ],
-                  ),
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (code.isNotEmpty)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 4),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade100,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(code,
-                              style: const TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.grey,
-                                letterSpacing: 0.5,
-                              )),
-                        ),
-                      Text(desc,
-                          style: const TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 16,
-                        runSpacing: 4,
-                        children: [
-                          _InfoChip(label: 'Cantidad', value: qty),
-                          if (date.isNotEmpty)
-                            _InfoChip(label: 'Fecha', value: date),
-                          _InfoChip(label: 'Estado', value: 'En proceso'),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      const Divider(height: 1),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          ElevatedButton.icon(
-                            onPressed: () async {
-                              final slot =
-                                  await _pickReceptionSlot(warehouseToId);
-                              if (slot == null || !mounted) return;
-                              await _updateGroupState(5, transferId.toString(),
-                                  saved: qty, slotId: slot['id']);
-                            },
-                            icon: const Icon(Icons.check_circle_outline,
-                                size: 16),
-                            label: const Text('Recibido'),
-                            style: ElevatedButton.styleFrom(
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8)),
-                            ),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: () =>
-                                _updateGroupState(2, transferId.toString()),
-                            icon: const Icon(Icons.cancel_outlined, size: 16),
-                            label: const Text('Denegado'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.red,
-                              side: const BorderSide(color: Colors.red),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8)),
-                            ),
-                          ),
-                          if (qtyInt > 1)
-                            OutlinedButton.icon(
-                              onPressed: () => _promptMissing(
-                                transferId.toString(),
-                                maxQty: qtyInt - 1,
-                                item: item,
-                              ),
-                              icon: const Icon(Icons.remove_circle_outline,
-                                  size: 16),
-                              label: const Text('Faltaron artículos'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.orange.shade700,
-                                side: BorderSide(color: Colors.orange.shade300),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8)),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
+              children: () {
+                // Agrupar por kit_id
+                final kitGroups = <dynamic, List<Map<String, dynamic>>>{};
+                for (final item in _validation!) {
+                  final k = item['kit_id'];
+                  if (k != null) {
+                    kitGroups.putIfAbsent(k, () => []);
+                    kitGroups[k]!.add(item);
+                  }
+                }
+                final seenKits = <dynamic>{};
+                final widgets = <Widget>[];
+                for (final item in _validation!) {
+                  final kitId = item['kit_id'];
+                  if (kitId == null) {
+                    widgets.add(_buildTransferCard(item, primary));
+                  } else if (!seenKits.contains(kitId)) {
+                    seenKits.add(kitId);
+                    widgets.add(_buildKitGroup(kitGroups[kitId]!, primary));
+                  }
+                }
+                return widgets;
+              }(),
             ),
         ],
       ),
     );
+  }
+}
+
+// ─── Transfer card helpers ────────────────────────────────────────────────────
+
+extension _TransferCardHelpers on _SgaTransferArticleQrState {
+  Widget _buildTransferCard(Map<String, dynamic> item, Color primary) {
+    final article = item['article'];
+    final transferId = item['id'];
+    final warehouseToId = item['id_warehouse_to'];
+    final desc =
+        (article is Map) ? (article['short_desc']?.toString() ?? '') : '';
+    final code = (article is Map)
+        ? (article['sku_code']?.toString() ??
+            article['code_sku']?.toString() ??
+            '')
+        : '';
+    final qty = item['quantity']?.toString() ?? '0';
+    final date = item['transfer_date']?.toString() ?? '';
+    final qtyInt = int.tryParse(qty) ?? 0;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 6,
+              offset: const Offset(0, 2)),
+        ],
+      ),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (code.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(code,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey,
+                    letterSpacing: 0.5,
+                  )),
+            ),
+          Text(desc,
+              style:
+                  const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 16,
+            runSpacing: 4,
+            children: [
+              _InfoChip(label: 'Cantidad', value: qty),
+              if (date.isNotEmpty) _InfoChip(label: 'Fecha', value: date),
+              _InfoChip(label: 'Estado', value: 'En proceso'),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1),
+          const SizedBox(height: 10),
+          _buildTransferActions(
+            transferId: transferId,
+            warehouseToId: warehouseToId,
+            qty: qty,
+            qtyInt: qtyInt,
+            item: item,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKitGroup(List<Map<String, dynamic>> kitItems, Color primary) {
+    final first = kitItems.first;
+    final kitId = first['kit_id'];
+    final kit = first['kit'] as Map?;
+    final kitName = kit?['name']?.toString() ?? 'Kit';
+    final kitSku = kit?['sku_code']?.toString() ?? '';
+    final kitQty = first['kit_quantity']?.toString() ?? '';
+    final isMissingMode = _kitMissingMode.contains(kitId);
+    final ctrlMap = _kitMissingControllers[kitId] ?? {};
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(
+          color: isMissingMode
+              ? Colors.orange.shade300
+              : Colors.deepPurple.shade100,
+          width: 1.5,
+        ),
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: [
+          BoxShadow(
+              color: isMissingMode
+                  ? Colors.orange.withOpacity(0.06)
+                  : Colors.deepPurple.withOpacity(0.05),
+              blurRadius: 8,
+              offset: const Offset(0, 2)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── Cabecera del kit ─────────────────────────────────
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: isMissingMode
+                  ? Colors.orange.shade50
+                  : Colors.deepPurple.shade50,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(10)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.layers,
+                    size: 18,
+                    color: isMissingMode
+                        ? Colors.orange.shade600
+                        : Colors.deepPurple.shade400),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (kitSku.isNotEmpty)
+                        Text(kitSku,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: isMissingMode
+                                  ? Colors.orange.shade400
+                                  : Colors.deepPurple.shade300,
+                              letterSpacing: 0.5,
+                            )),
+                      Text(kitName,
+                          style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: isMissingMode
+                                  ? Colors.orange.shade800
+                                  : Colors.deepPurple.shade700)),
+                    ],
+                  ),
+                ),
+                if (kitQty.isNotEmpty)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isMissingMode
+                          ? Colors.orange.shade400
+                          : Colors.deepPurple.shade400,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '$kitQty kit${int.tryParse(kitQty) == 1 ? '' : 's'}',
+                      style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+
+          // ── Banner de modo faltantes ──────────────────────────
+          if (isMissingMode)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.orange.shade50,
+                border:
+                    Border(bottom: BorderSide(color: Colors.orange.shade100)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline,
+                      size: 14, color: Colors.orange.shade700),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'El sistema reportará artículo por artículo desintegrando el kit. '
+                      'Ajusta la cantidad real recibida de cada artículo.',
+                      style: TextStyle(
+                          fontSize: 11.5, color: Colors.orange.shade800),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          // ── Artículos constituyentes ──────────────────────────
+          ...kitItems.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final item = entry.value;
+            final article = item['article'];
+            final desc = (article is Map)
+                ? (article['short_desc']?.toString() ?? '')
+                : '';
+            final code = (article is Map)
+                ? (article['sku_code']?.toString() ??
+                    article['code_sku']?.toString() ??
+                    '')
+                : '';
+            final qty = item['quantity']?.toString() ?? '0';
+            final ctrl = ctrlMap[item['id']];
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (idx > 0) Divider(height: 1, color: Colors.grey.shade100),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 3,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: isMissingMode
+                              ? Colors.orange.shade200
+                              : Colors.deepPurple.shade100,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (code.isNotEmpty)
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 3),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.shade100,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(code,
+                                    style: const TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.grey,
+                                      letterSpacing: 0.5,
+                                    )),
+                              ),
+                            if (desc.isNotEmpty)
+                              Text(desc,
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      // Cantidad: badge normal o campo editable
+                      if (!isMissingMode)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.deepPurple.shade50,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(qty,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.deepPurple.shade600,
+                              )),
+                        )
+                      else if (ctrl != null)
+                        SizedBox(
+                          width: 72,
+                          child: TextField(
+                            controller: ctrl,
+                            keyboardType: TextInputType.number,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.orange.shade800,
+                            ),
+                            onChanged: (v) {
+                              final max = (item['quantity'] as num?)?.toInt() ?? 0;
+                              final n = int.tryParse(v) ?? 0;
+                              if (n > max) {
+                                ctrl.text = max.toString();
+                                ctrl.selection = TextSelection.collapsed(
+                                    offset: ctrl.text.length);
+                              }
+                            },
+                            decoration: InputDecoration(
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 6, horizontal: 8),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(6),
+                                borderSide:
+                                    BorderSide(color: Colors.orange.shade300),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(6),
+                                borderSide:
+                                    BorderSide(color: Colors.orange.shade300),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(6),
+                                borderSide: BorderSide(
+                                    color: Colors.orange.shade500, width: 1.5),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          }),
+
+          // ── Botones del kit ───────────────────────────────────
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: isMissingMode
+                // Modo faltantes: Reportar + Volver
+                ? Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _exitKitMissingMode(kitId),
+                          icon: const Icon(Icons.arrow_back, size: 16),
+                          label: const Text('Volver'),
+                          style: OutlinedButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton.icon(
+                          onPressed: () => _submitKitMissing(kitItems),
+                          icon: const Icon(Icons.send_outlined, size: 16),
+                          label: const Text('Reportar'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.orange.shade600,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                // Modo normal: 3 botones
+                : Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: () => _receiveKitTransfer(kitItems),
+                        icon: const Icon(Icons.check_circle_outline, size: 16),
+                        label: const Text('Recibido'),
+                        style: ElevatedButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _denyKitTransfer(kitItems),
+                        icon: const Icon(Icons.cancel_outlined, size: 16),
+                        label: const Text('Denegado'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.red,
+                          side: const BorderSide(color: Colors.red),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _enterKitMissingMode(kitItems),
+                        icon: const Icon(Icons.remove_circle_outline, size: 16),
+                        label: const Text('Faltaron artículos'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.orange.shade700,
+                          side: BorderSide(color: Colors.orange.shade300),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTransferActions({
+    required dynamic transferId,
+    required dynamic warehouseToId,
+    required String qty,
+    required int qtyInt,
+    required Map<String, dynamic> item,
+  }) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        ElevatedButton.icon(
+          onPressed: () async {
+            final slot = await _pickReceptionSlot(warehouseToId);
+            if (slot == null || !mounted) return;
+            await _updateGroupState(5, transferId.toString(),
+                saved: qty, slotId: slot['id']);
+          },
+          icon: const Icon(Icons.check_circle_outline, size: 16),
+          label: const Text('Recibido'),
+          style: ElevatedButton.styleFrom(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => _updateGroupState(2, transferId.toString()),
+          icon: const Icon(Icons.cancel_outlined, size: 16),
+          label: const Text('Denegado'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.red,
+            side: const BorderSide(color: Colors.red),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+        ),
+        if (qtyInt > 1)
+          OutlinedButton.icon(
+            onPressed: () => _promptMissing(transferId.toString(),
+                maxQty: qtyInt - 1, item: item),
+            icon: const Icon(Icons.remove_circle_outline, size: 16),
+            label: const Text('Faltaron artículos'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.orange.shade700,
+              side: BorderSide(color: Colors.orange.shade300),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  // ── Stubs para acciones de kit ───────────────────────────────────────────────
+
+  Future<void> _receiveKitTransfer(List<Map<String, dynamic>> kitItems) async {
+    // TODO: implementar endpoint de recepción de kit completo
+  }
+
+  Future<void> _denyKitTransfer(List<Map<String, dynamic>> kitItems) async {
+    // TODO: implementar endpoint de denegación de kit completo
+  }
+
+  // ── Modo "faltaron artículos" del kit ─────────────────────────────────────
+
+  void _enterKitMissingMode(List<Map<String, dynamic>> kitItems) {
+    final kitId = kitItems.first['kit_id'];
+    final ctrlMap = <dynamic, TextEditingController>{};
+    for (final item in kitItems) {
+      ctrlMap[item['id']] = TextEditingController(
+        text: item['quantity']?.toString() ?? '0',
+      );
+    }
+    setState(() {
+      _kitMissingControllers[kitId] = ctrlMap;
+      _kitMissingMode.add(kitId);
+    });
+  }
+
+  void _exitKitMissingMode(dynamic kitId) {
+    final ctrlMap = _kitMissingControllers.remove(kitId);
+    if (ctrlMap != null) {
+      for (final c in ctrlMap.values) c.dispose();
+    }
+    setState(() => _kitMissingMode.remove(kitId));
+  }
+
+  Future<void> _submitKitMissing(List<Map<String, dynamic>> kitItems) async {
+    final kitId = kitItems.first['kit_id'];
+    final ctrlMap = _kitMissingControllers[kitId] ?? {};
+    final entries = kitItems
+        .map((item) => {
+              'transfer_id': item['id'],
+              'article': item['article'],
+              'quantity':
+                  double.tryParse(ctrlMap[item['id']]?.text ?? '0') ?? 0.0,
+            })
+        .toList();
+    // TODO: llamar endpoint con quantities por artículo desintegrado
+    _exitKitMissingMode(kitId);
   }
 }
 

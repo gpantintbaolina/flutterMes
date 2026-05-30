@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -260,6 +262,7 @@ class _SgaPickingState extends State<SgaPicking> {
 
     final Map<dynamic, Map<String, dynamic>> byArticle = {};
     for (final line in active) {
+      if ((line['line_type']?.toString() ?? 'article') == 'kit') continue;
       final lineId = line['id'] as int;
       final article = line['article'] as Map?;
       final slot = line['slot'] as Map?;
@@ -342,13 +345,46 @@ class _SgaPickingState extends State<SgaPicking> {
     setState(() => _loadingComplete = true);
     try {
       final orderId = _orderDetail!['id'];
-      await GetHttpClientCustom().postDio(
+      final Response res = await GetHttpClientCustom().postDio(
         context: context,
         urlPath: 'api/v1/sga/internal/orders/$orderId/complete',
         jsonData: FormData.fromMap({}),
         loader: false,
       );
-      if (mounted) {
+      if (!mounted) return;
+      final data = res.data;
+      final dataJson = jsonDecode(data);
+      final isPartial = dataJson['partial'] == true;
+      final failedLines = dataJson['failed_lines'] as List? ?? [];
+      final completedIds = res is Map
+          ? (dataJson['completed_line_ids'] as List? ?? [])
+          : <dynamic>[];
+
+      if (isPartial && failedLines.isNotEmpty) {
+        // Revertir en UI: las líneas rechazadas vuelven a "no confirmado"
+        for (final fl in failedLines) {
+          final lid = fl['line_id'] as int?;
+          if (lid != null) _lineConfirmed[lid] = false;
+        }
+        // Marcar en UI las líneas aceptadas por SAP como confirmadas
+        for (final id in completedIds) {
+          _lineConfirmed[id as int] = true;
+        }
+        setState(() {});
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalError(
+              'SAP rechazó ${failedLines.length} línea(s). Revisa y vuelve a intentarlo.'),
+        );
+
+        await showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (ctx) => _SapFailedLinesSheet(failedLines: failedLines),
+        );
+        if (mounted) await _refreshOrderDetail();
+      } else {
         ScaffoldMessenger.of(context)
             .showSnackBar(snackBarFinalSuccessful('Orden completada'));
         Navigator.of(context).pop();
@@ -976,7 +1012,7 @@ class _SgaPickingState extends State<SgaPicking> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  '$confirmedCount de ${active.length} artículo(s) recogido(s)',
+                  '$confirmedCount de ${active.length} línea(s) recogida(s)',
                   style: TextStyle(
                       color: primary,
                       fontSize: 12.5,
@@ -1052,10 +1088,18 @@ class _SgaPickingState extends State<SgaPicking> {
 
   Widget _buildLineCard(dynamic line, Color primary) {
     final lineId = line['id'] as int;
+    final lineType = line['line_type']?.toString() ?? 'article';
+    final isKit = lineType == 'kit';
     final article = line['article'] as Map?;
+    final kit = line['kit'] as Map?;
     final slot = line['slot'] as Map?;
-    final shortDesc = article?['short_desc']?.toString() ?? '';
-    final skuCode = article?['sku_code']?.toString() ?? '';
+    final shortDesc = isKit
+        ? (kit?['name']?.toString() ?? '')
+        : (article?['short_desc']?.toString() ?? '');
+    final skuCode = isKit
+        ? (kit?['sku_code']?.toString() ?? '')
+        : (article?['sku_code']?.toString() ?? '');
+    final kitItems = isKit ? ((kit?['items'] as List?) ?? []) : <dynamic>[];
     final slotCode = slot?['code']?.toString() ?? '';
     final available = (line['available_stock'] as num?)?.toDouble() ?? 0;
     final requested = (line['requested_quantity'] as num?)?.toDouble() ?? 0;
@@ -1095,6 +1139,31 @@ class _SgaPickingState extends State<SgaPicking> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (isKit)
+            Container(
+              margin: const EdgeInsets.only(bottom: 4, right: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.deepPurple.shade50,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: Colors.deepPurple.shade100),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.layers,
+                      size: 11, color: Colors.deepPurple.shade400),
+                  const SizedBox(width: 3),
+                  Text('KIT',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.deepPurple.shade600,
+                        letterSpacing: 0.5,
+                      )),
+                ],
+              ),
+            ),
           if (skuCode.isNotEmpty)
             Container(
               margin: const EdgeInsets.only(bottom: 4),
@@ -1140,6 +1209,61 @@ class _SgaPickingState extends State<SgaPicking> {
                 style:
                     const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
           ],
+
+          // ── Kit composition ───────────────────────────────
+          if (isKit && kitItems.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.deepPurple.shade50,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.deepPurple.shade100),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Contiene:',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.deepPurple.shade400)),
+                  const SizedBox(height: 4),
+                  ...kitItems.map<Widget>((item) {
+                    final itemArticle = item['article'] as Map?;
+                    final itemDesc = itemArticle?['short_desc']?.toString() ??
+                        '#${item['article_id']}';
+                    final itemQty = (item['quantity'] as num?)?.toDouble() ?? 0;
+                    final qtyLabel =
+                        itemQty % 1 == 0 ? '${itemQty.toInt()}×' : '$itemQty×';
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Row(
+                        children: [
+                          Icon(Icons.circle,
+                              size: 5, color: Colors.deepPurple.shade300),
+                          const SizedBox(width: 6),
+                          Text(qtyLabel,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.deepPurple.shade600)),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(itemDesc,
+                                style: const TextStyle(fontSize: 12),
+                                overflow: TextOverflow.ellipsis),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          ],
+
           const SizedBox(height: 8),
           Wrap(
             spacing: 16,
@@ -1211,7 +1335,7 @@ class _SgaPickingState extends State<SgaPicking> {
             const SizedBox(height: 10),
             Row(
               children: [
-                Text('Cantidad',
+                Text(isKit ? 'Unidades de kit' : 'Cantidad',
                     style:
                         TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                 const Spacer(),
@@ -1289,7 +1413,7 @@ class _SgaPickingState extends State<SgaPicking> {
                       }
                     : null,
                 icon: const Icon(Icons.check, size: 16),
-                label: const Text('Recoger'),
+                label: Text(isKit ? 'Recoger kit' : 'Recoger'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: primary,
                   foregroundColor: Colors.white,
@@ -1299,6 +1423,130 @@ class _SgaPickingState extends State<SgaPicking> {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+// ─── SAP failed lines sheet ──────────────────────────────────────────────────
+
+class _SapFailedLinesSheet extends StatelessWidget {
+  final List<dynamic> failedLines;
+  const _SapFailedLinesSheet({required this.failedLines});
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              Icon(Icons.warning_amber_rounded,
+                  color: Colors.orange.shade700, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                'Líneas rechazadas por SAP',
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.orange.shade800),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Las siguientes líneas fueron revertidas. Vuelve a recogerlas e intenta completar de nuevo.',
+            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 12),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.45),
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: failedLines.length,
+              itemBuilder: (_, i) {
+                final fl = failedLines[i] as Map;
+                final reason = fl['reason']?.toString() ?? 'Error SAP';
+                final matnr = fl['matnr']?.toString() ?? '';
+                final lineId = fl['line_id']?.toString() ?? '';
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.shade50,
+                    border: Border.all(color: Colors.orange.shade200),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.error_outline,
+                          size: 16, color: Colors.orange.shade700),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (matnr.isNotEmpty)
+                              Text(matnr,
+                                  style: const TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.grey)),
+                            Text(reason,
+                                style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500)),
+                            if (lineId.isNotEmpty)
+                              Text('Línea #$lineId',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.grey.shade500)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+              ),
+              child: const Text('Entendido'),
+            ),
+          ),
         ],
       ),
     );

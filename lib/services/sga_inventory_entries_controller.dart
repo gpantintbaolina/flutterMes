@@ -341,6 +341,25 @@ class InventoryEntriesController extends ChangeNotifier {
     return entry;
   }
 
+  /// Removes any entry completely — DELETEs the result on the backend (if it
+  /// was ever persisted) and drops it from the in-memory map.
+  /// Intended for unexpected entries the operator added by mistake.
+  Future<void> deleteEntry(CountEntry entry) async {
+    final key = entry.pairKey;
+    _debounceTimers.remove(key)?.cancel();
+    if (entry.remoteId != null) {
+      entry.saving = true;
+      entry.saveError = null;
+      notifyListeners();
+      await _enqueue(entry, _delete);
+    }
+    if (entry.saveError == null) {
+      _entries.remove(key);
+      entry.disposeControllers();
+      _safeNotify();
+    }
+  }
+
   /// Reverses a "not found" marker — DELETEs the result and drops the entry
   /// from the in-memory map so the UI goes back to the regular state.
   Future<void> unmarkNotFound(CountEntry entry) async {

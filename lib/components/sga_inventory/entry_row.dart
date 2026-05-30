@@ -124,21 +124,23 @@ class _EntryRowState extends State<EntryRow> {
                 padding: const EdgeInsets.only(top: 6),
                 child: Row(
                   children: [
-                    _TinyAction(
-                      icon: entry.included
-                          ? Icons.remove_circle_outline
-                          : Icons.add_circle_outline,
-                      label: entry.included
-                          ? 'No cuento este ítem'
-                          : 'Volver a contar',
-                      onTap: () async {
-                        await widget.controller
-                            .toggleIncluded(entry, !entry.included);
-                        if (mounted) setState(() {});
-                      },
-                    ),
+                    if (!entry.isUnexpected) ...[
+                      _TinyAction(
+                        icon: entry.included
+                            ? Icons.remove_circle_outline
+                            : Icons.add_circle_outline,
+                        label: entry.included
+                            ? 'No cuento este ítem'
+                            : 'Volver a contar',
+                        onTap: () async {
+                          await widget.controller
+                              .toggleIncluded(entry, !entry.included);
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    ],
                     if (entry.included) ...[
-                      const SizedBox(width: 14),
+                      if (!entry.isUnexpected) const SizedBox(width: 14),
                       _TinyAction(
                         icon: entry.showNotes
                             ? Icons.expand_less
@@ -146,6 +148,41 @@ class _EntryRowState extends State<EntryRow> {
                         label: entry.showNotes ? 'Ocultar notas' : 'Notas',
                         onTap: () =>
                             setState(() => entry.showNotes = !entry.showNotes),
+                      ),
+                    ],
+                    if (entry.isUnexpected) ...[
+                      const SizedBox(width: 14),
+                      _TinyAction(
+                        icon: Icons.delete_outline,
+                        label: 'Eliminar',
+                        color: Colors.red.shade400,
+                        onTap: () async {
+                          final confirm = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('Eliminar registro'),
+                              content: const Text(
+                                  '¿Seguro que quieres eliminar este hallazgo?'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(ctx).pop(false),
+                                  child: const Text('Cancelar'),
+                                ),
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(ctx).pop(true),
+                                  style: TextButton.styleFrom(
+                                      foregroundColor: Colors.red),
+                                  child: const Text('Eliminar'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirm == true && mounted) {
+                            await widget.controller.deleteEntry(entry);
+                          }
+                        },
                       ),
                     ],
                     const Spacer(),
@@ -313,15 +350,18 @@ class _TinyAction extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final Color? color;
   const _TinyAction({
     required this.icon,
     required this.label,
     required this.onTap,
+    this.color,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final c = color ?? cs.primary;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(4),
@@ -330,12 +370,12 @@ class _TinyAction extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 14, color: cs.primary),
+            Icon(icon, size: 14, color: c),
             const SizedBox(width: 4),
             Text(label,
                 style: TextStyle(
                   fontSize: 11.5,
-                  color: cs.primary,
+                  color: c,
                   fontWeight: FontWeight.w600,
                 )),
           ],

@@ -165,12 +165,6 @@ class PairsLayout extends StatelessWidget {
       return;
     }
 
-    WorkOrderSlot? selectedSlot = response.slots.first;
-    WorkOrderArticle? selectedArticle = response.articles.first;
-    final qtyCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
-    bool submitting = false;
-
     await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -179,295 +173,52 @@ class PairsLayout extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) {
-        return StatefulBuilder(builder: (ctx, setLocal) {
-          final cs = Theme.of(ctx).colorScheme;
-          final viewInsets = MediaQuery.viewInsetsOf(ctx);
-          return SafeArea(
-            top: false,
-            child: AnimatedPadding(
-              duration: const Duration(milliseconds: 150),
-              curve: Curves.easeOut,
-              padding: EdgeInsets.only(bottom: viewInsets.bottom),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(ctx).height * 0.92,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      margin: const EdgeInsets.symmetric(vertical: 8),
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: cs.outline.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 12, 8),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: cs.primaryContainer,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Icon(Icons.add_circle_outline,
-                                color: cs.onPrimaryContainer, size: 20),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text('Registrar hallazgo',
-                                    style: Theme.of(ctx)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(
-                                            fontWeight: FontWeight.w700)),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Empareja un slot y un artículo de las listas de la tarea.',
-                                  style: TextStyle(
-                                      fontSize: 12, color: cs.outline),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.close),
-                            onPressed: submitting
-                                ? null
-                                : () => Navigator.of(ctx).pop(false),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Divider(
-                        height: 1, color: cs.outline.withValues(alpha: 0.15)),
-                    Flexible(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _DialogFieldLabel(
-                                icon: Icons.location_on_outlined,
-                                label: 'Slot'),
-                            const SizedBox(height: 6),
-                            DropdownButtonFormField<WorkOrderSlot>(
-                              value: selectedSlot,
-                              isExpanded: true,
-                              decoration: _dialogInput(),
-                              items: [
-                                for (final s in response.slots)
-                                  DropdownMenuItem(
-                                    value: s,
-                                    child: Text(
-                                      [
-                                        s.code,
-                                        if ((s.denominacion ?? '').isNotEmpty)
-                                          s.denominacion!,
-                                      ].join(' · '),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                              ],
-                              onChanged: (v) =>
-                                  setLocal(() => selectedSlot = v),
-                            ),
-                            const SizedBox(height: 16),
-                            _DialogFieldLabel(
-                                icon: Icons.inventory_2_outlined,
-                                label: 'Artículo'),
-                            const SizedBox(height: 6),
-                            DropdownButtonFormField<WorkOrderArticle>(
-                              value: selectedArticle,
-                              isExpanded: true,
-                              decoration: _dialogInput(),
-                              items: [
-                                for (final a in response.articles)
-                                  DropdownMenuItem(
-                                    value: a,
-                                    child: Text(
-                                      '${a.skuCode}${a.shortDesc.isNotEmpty ? ' · ${a.shortDesc}' : ''}',
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                              ],
-                              onChanged: (v) =>
-                                  setLocal(() => selectedArticle = v),
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  flex: 4,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      _DialogFieldLabel(
-                                          icon: Icons.scale_outlined,
-                                          label: 'Cantidad'),
-                                      const SizedBox(height: 6),
-                                      TextField(
-                                        controller: qtyCtrl,
-                                        keyboardType: const TextInputType
-                                            .numberWithOptions(
-                                            decimal: true, signed: false),
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w700),
-                                        decoration: _dialogInput(),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  flex: 7,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      _DialogFieldLabel(
-                                          icon: Icons.note_outlined,
-                                          label: 'Notas (opcional)'),
-                                      const SizedBox(height: 6),
-                                      TextField(
-                                        controller: notesCtrl,
-                                        maxLines: 1,
-                                        decoration: _dialogInput(),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: cs.surface,
-                        border: Border(
-                          top: BorderSide(
-                              color: cs.outline.withValues(alpha: 0.18)),
-                        ),
-                      ),
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: submitting
-                                  ? null
-                                  : () => Navigator.of(ctx).pop(false),
-                              style: OutlinedButton.styleFrom(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 14),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10)),
-                              ),
-                              child: const Text('Cancelar'),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            flex: 2,
-                            child: ElevatedButton.icon(
-                              icon: submitting
-                                  ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2, color: Colors.white),
-                                    )
-                                  : const Icon(Icons.check_rounded),
-                              label: Text(
-                                submitting ? 'Registrando…' : 'Registrar',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: cs.primary,
-                                foregroundColor: cs.onPrimary,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 14),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10)),
-                              ),
-                              onPressed: submitting
-                                  ? null
-                                  : () async {
-                                      if (selectedSlot == null) {
-                                        ScaffoldMessenger.of(ctx).showSnackBar(
-                                            snackBarFinalError(
-                                                'Selecciona un slot.'));
-                                        return;
-                                      }
-                                      if (selectedArticle == null) {
-                                        ScaffoldMessenger.of(ctx).showSnackBar(
-                                            snackBarFinalError(
-                                                'Selecciona un artículo.'));
-                                        return;
-                                      }
-                                      final qty =
-                                          double.tryParse(qtyCtrl.text.trim());
-                                      if (qty == null || qty < 0) {
-                                        ScaffoldMessenger.of(ctx).showSnackBar(
-                                            snackBarFinalError(
-                                                'Cantidad inválida. Debe ser un número >= 0.'));
-                                        return;
-                                      }
-                                      setLocal(() => submitting = true);
-                                      await controller.registerUnexpected(
-                                        slotId: selectedSlot!.id,
-                                        slotCode: selectedSlot!.code,
-                                        slotDenominacion:
-                                            selectedSlot!.denominacion,
-                                        slotDependency:
-                                            selectedSlot!.dependency,
-                                        articleId: selectedArticle!.id,
-                                        skuCode: selectedArticle!.skuCode,
-                                        shortDesc: selectedArticle!.shortDesc,
-                                        quantity: qty,
-                                        notes: notesCtrl.text.trim().isEmpty
-                                            ? null
-                                            : notesCtrl.text.trim(),
-                                      );
-                                      if (ctx.mounted) {
-                                        Navigator.of(ctx).pop(true);
-                                      }
-                                    },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        });
-      },
+      builder: (ctx) => _FindingDialogSheet(
+        response: response,
+        controller: controller,
+      ),
     );
+  }
+}
 
+// ── Sheet widget: owns controllers so they are disposed via State.dispose ─────
+
+class _FindingDialogSheet extends StatefulWidget {
+  final WorkOrderResponse response;
+  final InventoryEntriesController controller;
+
+  const _FindingDialogSheet({
+    required this.response,
+    required this.controller,
+  });
+
+  @override
+  State<_FindingDialogSheet> createState() => _FindingDialogSheetState();
+}
+
+class _FindingDialogSheetState extends State<_FindingDialogSheet> {
+  WorkOrderSlot? selectedSlot;
+  WorkOrderArticle? selectedArticle;
+  final qtyCtrl = TextEditingController();
+  final notesCtrl = TextEditingController();
+  bool submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    selectedSlot = widget.response.slots.isNotEmpty
+        ? widget.response.slots.first
+        : null;
+    selectedArticle = widget.response.articles.isNotEmpty
+        ? widget.response.articles.first
+        : null;
+  }
+
+  @override
+  void dispose() {
     qtyCtrl.dispose();
     notesCtrl.dispose();
+    super.dispose();
   }
 
   InputDecoration _dialogInput() {
@@ -477,7 +228,285 @@ class PairsLayout extends StatelessWidget {
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final viewInsets = MediaQuery.viewInsetsOf(context);
+    return SafeArea(
+      top: false,
+      child: AnimatedPadding(
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.only(bottom: viewInsets.bottom),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.92,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                margin: const EdgeInsets.symmetric(vertical: 8),
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: cs.outline.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 12, 8),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: cs.primaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(Icons.add_circle_outline,
+                          color: cs.onPrimaryContainer, size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Registrar hallazgo',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Empareja un slot y un artículo de las listas de la tarea.',
+                            style: TextStyle(fontSize: 12, color: cs.outline),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: submitting
+                          ? null
+                          : () => Navigator.of(context).pop(false),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(
+                  height: 1, color: cs.outline.withValues(alpha: 0.15)),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _DialogFieldLabel(
+                          icon: Icons.location_on_outlined, label: 'Slot'),
+                      const SizedBox(height: 6),
+                      DropdownButtonFormField<WorkOrderSlot>(
+                        value: selectedSlot,
+                        isExpanded: true,
+                        decoration: _dialogInput(),
+                        items: [
+                          for (final s in widget.response.slots)
+                            DropdownMenuItem(
+                              value: s,
+                              child: Text(
+                                [
+                                  s.code,
+                                  if ((s.denominacion ?? '').isNotEmpty)
+                                    s.denominacion!,
+                                ].join(' · '),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) => setState(() => selectedSlot = v),
+                      ),
+                      const SizedBox(height: 16),
+                      _DialogFieldLabel(
+                          icon: Icons.inventory_2_outlined,
+                          label: 'Artículo'),
+                      const SizedBox(height: 6),
+                      DropdownButtonFormField<WorkOrderArticle>(
+                        value: selectedArticle,
+                        isExpanded: true,
+                        decoration: _dialogInput(),
+                        items: [
+                          for (final a in widget.response.articles)
+                            DropdownMenuItem(
+                              value: a,
+                              child: Text(
+                                '${a.skuCode}${a.shortDesc.isNotEmpty ? ' · ${a.shortDesc}' : ''}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) => setState(() => selectedArticle = v),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 4,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _DialogFieldLabel(
+                                    icon: Icons.scale_outlined,
+                                    label: 'Cantidad'),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: qtyCtrl,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                          decimal: true, signed: false),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700),
+                                  decoration: _dialogInput(),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 7,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _DialogFieldLabel(
+                                    icon: Icons.note_outlined,
+                                    label: 'Notas (opcional)'),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: notesCtrl,
+                                  maxLines: 1,
+                                  decoration: _dialogInput(),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Container(
+                decoration: BoxDecoration(
+                  color: cs.surface,
+                  border: Border(
+                    top: BorderSide(
+                        color: cs.outline.withValues(alpha: 0.18)),
+                  ),
+                ),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: submitting
+                            ? null
+                            : () => Navigator.of(context).pop(false),
+                        style: OutlinedButton.styleFrom(
+                          padding:
+                              const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: const Text('Cancelar'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton.icon(
+                        icon: submitting
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Icon(Icons.check_rounded),
+                        label: Text(
+                          submitting ? 'Registrando…' : 'Registrar',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: cs.primary,
+                          foregroundColor: cs.onPrimary,
+                          padding:
+                              const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: submitting
+                            ? null
+                            : () async {
+                                if (selectedSlot == null) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                      snackBarFinalError(
+                                          'Selecciona un slot.'));
+                                  return;
+                                }
+                                if (selectedArticle == null) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                      snackBarFinalError(
+                                          'Selecciona un artículo.'));
+                                  return;
+                                }
+                                final qty =
+                                    double.tryParse(qtyCtrl.text.trim());
+                                if (qty == null || qty < 0) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                      snackBarFinalError(
+                                          'Cantidad inválida. Debe ser un número >= 0.'));
+                                  return;
+                                }
+                                setState(() => submitting = true);
+                                await widget.controller.registerUnexpected(
+                                  slotId: selectedSlot!.id,
+                                  slotCode: selectedSlot!.code,
+                                  slotDenominacion:
+                                      selectedSlot!.denominacion,
+                                  slotDependency: selectedSlot!.dependency,
+                                  articleId: selectedArticle!.id,
+                                  skuCode: selectedArticle!.skuCode,
+                                  shortDesc: selectedArticle!.shortDesc,
+                                  quantity: qty,
+                                  notes: notesCtrl.text.trim().isEmpty
+                                      ? null
+                                      : notesCtrl.text.trim(),
+                                );
+                                if (mounted) {
+                                  Navigator.of(context).pop(true);
+                                }
+                              },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
+
+// ── Helper widgets ─────────────────────────────────────────────────────────────
 
 class _RefItem {
   final String title;
