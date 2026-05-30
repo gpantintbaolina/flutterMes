@@ -30,6 +30,7 @@ class NotificationProvider extends ChangeNotifier {
   SystemNotificationEvent? _pendingSystemEvent;
 
   int _userId = -1;
+  bool _pendingReload = false;
 
   IO.Socket? _socket;
   Timer? _notifyTimer;
@@ -40,6 +41,11 @@ class NotificationProvider extends ChangeNotifier {
   bool get hasMore => _currentPage < _lastPage;
   bool get loading => _loading;
   SystemNotificationEvent? get pendingSystemEvent => _pendingSystemEvent;
+  bool get pendingReload => _pendingReload;
+
+  void clearPendingReload() {
+    _pendingReload = false;
+  }
 
   void connect({
     required int userId,
@@ -65,11 +71,19 @@ class NotificationProvider extends ChangeNotifier {
     );
     _socket!.connect();
     _socket!.onConnect((_) {
+      debugPrint('[socket] connected -> join_room room=$room userId=$userId');
       _socket!.emit('join_room', {'room': room, 'userId': userId});
     });
+    _socket!.onConnectError((e) => debugPrint('[socket] connect_error: $e'));
+    _socket!.onError((e) => debugPrint('[socket] error: $e'));
+    _socket!.onDisconnect((_) => debugPrint('[socket] disconnected'));
+    _socket!.onAny((event, data) => debugPrint('[socket] ANY event=$event data=$data'));
     _socket!.on('update_records', (msg) {
+      debugPrint('[socket] update_records: $msg');
       final params = msg is Map ? msg['params'] : null;
       if (params != null && params['reload'] == true) {
+        _pendingReload = true;
+        notifyListeners();
         _loadUnreadSilent();
       }
     });

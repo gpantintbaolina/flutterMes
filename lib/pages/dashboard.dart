@@ -27,6 +27,7 @@ import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/components/article_code_search_sheet.dart';
 import 'package:flutter_application_1/components/notification_bell_component.dart';
 import 'package:flutter_application_1/config/domain.dart';
+import 'package:flutter_application_1/provider/mes_data_table_tools.dart';
 import 'package:flutter_application_1/provider/notification_provider.dart';
 import 'package:flutter_application_1/services/firebase_notifications.dart';
 import 'package:in_app_update/in_app_update.dart';
@@ -51,6 +52,14 @@ class _DashboardPageState extends State<DashboardPage> {
   void _onNotifEvent() {
     if (!mounted) return;
     final provider = Provider.of<NotificationProvider>(context, listen: false);
+
+    if (provider.pendingReload) {
+      provider.clearPendingReload();
+      final mesProvider =
+          Provider.of<MesDataTableToolsProvider>(context, listen: false);
+      mesProvider.reload(!mesProvider.statusReload);
+    }
+
     final event = provider.pendingSystemEvent;
     if (event == null) return;
     provider.clearSystemEvent();

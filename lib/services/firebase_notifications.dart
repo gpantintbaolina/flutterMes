@@ -62,6 +62,8 @@ class NotificationService {
 
   static void _setupForegroundHandler() {
     FirebaseMessaging.onMessage.listen((message) {
+      debugPrint(
+          '[fcm] onMessage notif=${message.notification?.title} data=${message.data}');
       final notification = message.notification;
       if (notification == null) return;
       _localNotifications.show(

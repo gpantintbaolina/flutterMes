@@ -48,6 +48,7 @@ class MesDataTablePage extends StatefulWidget {
   final int? longstring;
   final ColorsCards? coloring;
   final List? updateList;
+
   /// Se invoca con la lista cruda del API tras cargar (para caché offline).
   final void Function(List<Map>)? onListLoaded;
   const MesDataTablePage(
@@ -118,6 +119,51 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
       });
       getList();
     });
+  }
+
+  MesDataTableToolsProvider? _toolsProvider;
+  bool? _lastToolsReloadFlag;
+  bool _silentReloading = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final provider =
+        Provider.of<MesDataTableToolsProvider>(context, listen: false);
+    if (!identical(provider, _toolsProvider)) {
+      _toolsProvider?.removeListener(_onToolsReload);
+      _toolsProvider = provider;
+      _lastToolsReloadFlag = provider.statusReload;
+      _toolsProvider!.addListener(_onToolsReload);
+    }
+  }
+
+  /// Recarga silenciosa disparada por el provider (p.ej. evento socket
+  /// `update_records`). Solo actúa cuando el flag realmente cambia.
+  /// No vacía la lista actual: muestra un indicador delgado mientras llegan
+  /// los datos nuevos y luego los reemplaza, para evitar el parpadeo en blanco.
+  Future<void> _onToolsReload() async {
+    if (!mounted) return;
+    final current = _toolsProvider?.statusReload;
+    if (current == _lastToolsReloadFlag) return;
+    _lastToolsReloadFlag = current;
+    setState(() {
+      currentPage = 1;
+      _silentReloading = true;
+    });
+    await getList(silent: true);
+    if (mounted) {
+      setState(() {
+        _silentReloading = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _toolsProvider?.removeListener(_onToolsReload);
+    scrollingController.dispose();
+    super.dispose();
   }
 
   @override
@@ -224,8 +270,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
           selectChildComponent(
             context: context,
             value: element,
-            textContent: traslate(
-                context: context, code: element.keyFrontEnd),
+            textContent: traslate(context: context, code: element.keyFrontEnd),
           ),
         );
       }
@@ -236,10 +281,12 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
         columnSelected = newColumnSelected;
         filterAdvancedHeaders = newFilterAdvancedHeaders;
         selectFilterHeaders = newSelectFilterHeaders;
-        conditionalQuerysMesDataTable = conditionalsQuery.map(
-          (e) => selectChildComponent(
-              context: context, value: e.key, textContent: e.keyWord),
-        ).toList();
+        conditionalQuerysMesDataTable = conditionalsQuery
+            .map(
+              (e) => selectChildComponent(
+                  context: context, value: e.key, textContent: e.keyWord),
+            )
+            .toList();
         listCard = scrolling ? [...listCard, ...format] : format;
         currentPage = widget.listAll == null ? forCurrentPage : 1;
         lastPage = widget.listAll == null ? forLastPage : 1;
@@ -349,6 +396,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
 
   getList({
     scrolling = false,
+    bool silent = false,
   }) async {
     try {
       final String filterLog =
@@ -362,7 +410,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
         context: context,
         urlPath: filters,
         // loader: false,
-        loader: widget.loader ?? true,
+        loader: silent ? false : (widget.loader ?? true),
       );
       final List listRaw = widget.listAll == null
           ? (response['data'] is Map
@@ -551,6 +599,12 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                           ],
                         ),
                   ...widget.listHeadersWidgets ?? [],
+                  _silentReloading
+                      ? const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 4.0),
+                          child: LinearProgressIndicator(minHeight: 2),
+                        )
+                      : const SizedBox.shrink(),
                   empty == true
                       ? Expanded(
                           child: Padding(
