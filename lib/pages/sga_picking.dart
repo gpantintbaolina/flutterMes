@@ -37,6 +37,7 @@ class _SgaPickingState extends State<SgaPicking> {
   Map<String, dynamic>? _orderDetail;
   bool _loadingDetail = false;
   bool _loadingComplete = false;
+  bool _loadingReport = false;
 
   final Map<int, TextEditingController> _lineControllers = {};
   final Map<int, bool> _lineConfirmed = {};
@@ -399,6 +400,41 @@ class _SgaPickingState extends State<SgaPicking> {
     }
   }
 
+  Future<void> _reportIncident() async {
+    if (_orderDetail == null) return;
+
+    final comment = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (ctx) => const _ReportIncidentSheet(),
+    );
+    if (comment == null || comment.trim().isEmpty || !mounted) return;
+
+    setState(() => _loadingReport = true);
+    try {
+      final orderId = _orderDetail!['id'];
+      await GetHttpClientCustom().postJsonDio(
+        context: context,
+        urlPath: 'api/v1/sga/internal/orders/$orderId/report-incident',
+        jsonData: {'comment': comment.trim()},
+        loader: false,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(snackBarFinalSuccessful(
+          'Incidencia reportada. Administradores notificados.'));
+      Navigator.of(context).pop();
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
+      }
+    } finally {
+      if (mounted) setState(() => _loadingReport = false);
+    }
+  }
+
   Future<void> _pickDestinationSlot(int lineId) async {
     final slot = await showModalBottomSheet<Map>(
       context: context,
@@ -633,6 +669,7 @@ class _SgaPickingState extends State<SgaPicking> {
             _loadingOrders ||
             _loadingDetail ||
             _loadingComplete ||
+            _loadingReport ||
             _loadingDueArticles)
           const LinearProgressIndicator(),
 
@@ -722,8 +759,26 @@ class _SgaPickingState extends State<SgaPicking> {
                         : const Text('Completar orden'),
                   ),
                   const SizedBox(height: 6),
+                  OutlinedButton.icon(
+                    onPressed: (_loadingComplete ||
+                            _loadingReport ||
+                            _loadingDetail ||
+                            _loadingDueArticles)
+                        ? null
+                        : _reportIncident,
+                    icon: const Icon(Icons.report_problem_outlined, size: 16),
+                    label: const Text('Reportar incidencia'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.deepOrange.shade700,
+                      side: BorderSide(color: Colors.deepOrange.shade300),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   OutlinedButton(
                     onPressed: _loadingComplete ||
+                            _loadingReport ||
                             _loadingDetail ||
                             _loadingDueArticles
                         ? null
@@ -1548,6 +1603,127 @@ class _SapFailedLinesSheet extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ─── Report incident sheet ──────────────────────────────────────────────────
+
+class _ReportIncidentSheet extends StatefulWidget {
+  const _ReportIncidentSheet();
+
+  @override
+  State<_ReportIncidentSheet> createState() => _ReportIncidentSheetState();
+}
+
+class _ReportIncidentSheetState extends State<_ReportIncidentSheet> {
+  final TextEditingController _commentCtrl = TextEditingController();
+  bool _touched = false;
+
+  @override
+  void dispose() {
+    _commentCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final comment = _commentCtrl.text.trim();
+    final valid = comment.isNotEmpty;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+          left: 16,
+          right: 16,
+          top: 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                Icon(Icons.report_problem_outlined,
+                    color: Colors.deepOrange.shade700, size: 20),
+                const SizedBox(width: 8),
+                Text(
+                  'Reportar incidencia',
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.deepOrange.shade800),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Describe el problema (p. ej. no hay stock suficiente para completar la orden). Se notificará a los administradores.',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _commentCtrl,
+              autofocus: true,
+              minLines: 3,
+              maxLines: 6,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) => setState(() => _touched = true),
+              decoration: InputDecoration(
+                hintText: 'Escribe el detalle de la incidencia...',
+                errorText:
+                    (_touched && !valid) ? 'El comentario es obligatorio' : null,
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                contentPadding: const EdgeInsets.all(12),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: const Text('Cancelar'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed:
+                        valid ? () => Navigator.of(context).pop(comment) : null,
+                    icon: const Icon(Icons.send, size: 16),
+                    label: const Text('Reportar'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.deepOrange.shade700,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
   }
