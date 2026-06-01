@@ -510,250 +510,63 @@ class _SgaAlbaranReceptionDetailState extends State<SgaAlbaranReceptionDetail> {
 
     const footerText = 'Este QR únicamente puede compartirse entre artículos '
         'con el mismo código y el mismo número de albarán.';
-    final footerStyle = pw.TextStyle(fontSize: 7, color: PdfColors.grey600);
+    final footerStyle = pw.TextStyle(fontSize: 6, color: PdfColors.grey600);
+
+    // Tamaño físico fijo de cada etiqueta: 100 × 150 mm.
+    const labelW = 100 * PdfPageFormat.mm;
+    const labelH = 150 * PdfPageFormat.mm;
 
     await Printing.layoutPdf(
-      onLayout: (_) async {
+      // Papel inicial sugerido en el diálogo; el usuario puede cambiarlo.
+      format: PdfPageFormat.a4,
+      onLayout: (format) async {
         final pdf = pw.Document();
         final img = pw.MemoryImage(qrBytes);
 
-        if (copies == 1) {
-          // ── 1 copia: A5 con layout completo ──────────────────────
+        // Se reparten tantas etiquetas (de tamaño fijo 100 × 150 mm) como
+        // quepan en el papel elegido, centradas. En A4 (210 × 297 mm) entran 2
+        // por fila; en A5 (148 × 210 mm) solo 1. Las copias van fluyendo por las
+        // páginas. Sin márgenes de página, igual que la versión web.
+        final colsRaw = (format.width / labelW).floor();
+        final rowsRaw = (format.height / labelH).floor();
+        final cols = colsRaw < 1 ? 1 : colsRaw;
+        final rows = rowsRaw < 1 ? 1 : rowsRaw;
+        final perPage = cols * rows;
+
+        final labels = List.generate(
+          copies,
+          (_) => _buildLabel(
+            img,
+            articleId,
+            desc,
+            nPedido,
+            qrContent,
+            longDesc: longDesc,
+            receptionDate: receptionDate,
+            idAlbaran: idAlbaran,
+            slot: slot,
+            footerText: footerText,
+            footerStyle: footerStyle,
+          ),
+        );
+
+        for (int start = 0; start < labels.length; start += perPage) {
+          final end = (start + perPage) > labels.length
+              ? labels.length
+              : start + perPage;
+          final pageLabels = labels.sublist(start, end);
           pdf.addPage(pw.Page(
-            pageFormat: PdfPageFormat.a5,
-            margin: const pw.EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            build: (ctx) => pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.center,
-              children: [
-                pw.Center(
-                  child: pw.Container(
-                    padding: const pw.EdgeInsets.all(10),
-                    decoration: pw.BoxDecoration(
-                      border:
-                          pw.Border.all(color: PdfColors.grey300, width: 0.8),
-                      borderRadius: pw.BorderRadius.circular(6),
-                    ),
-                    child: pw.Image(img, width: 150, height: 150),
-                  ),
-                ),
-                pw.SizedBox(height: 18),
-                pw.Center(
-                  child: pw.Text(
-                    articleId.isEmpty ? '–' : articleId,
-                    style: pw.TextStyle(
-                        fontSize: 16, fontWeight: pw.FontWeight.bold),
-                  ),
-                ),
-                if (desc.isNotEmpty) ...[
-                  pw.SizedBox(height: 4),
-                  pw.Center(
-                    child: pw.Text(
-                      desc,
-                      style:
-                          pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
-                      textAlign: pw.TextAlign.center,
-                      maxLines: 2,
-                    ),
-                  ),
-                ],
-                pw.SizedBox(height: 14),
-                pw.Container(
-                  width: double.infinity,
-                  padding: const pw.EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 8),
-                  decoration: pw.BoxDecoration(
-                    color: PdfColors.grey100,
-                    borderRadius: pw.BorderRadius.circular(4),
-                  ),
-                  child: pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.center,
-                    children: [
-                      pw.Text('Nº Pedido: ',
-                          style: pw.TextStyle(
-                              fontSize: 9,
-                              color: PdfColors.grey600,
-                              fontWeight: pw.FontWeight.bold)),
-                      pw.Text(nPedido,
-                          style: pw.TextStyle(
-                              fontSize: 12, fontWeight: pw.FontWeight.bold)),
-                    ],
-                  ),
-                ),
-                pw.SizedBox(height: 10),
-                pw.Container(
-                  width: double.infinity,
-                  padding: const pw.EdgeInsets.all(8),
-                  decoration: pw.BoxDecoration(
-                    color: PdfColors.grey50,
-                    borderRadius: pw.BorderRadius.circular(4),
-                    border: pw.Border.all(color: PdfColors.grey200, width: 0.5),
-                  ),
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      if (longDesc.isNotEmpty) ...[
-                        pw.Text('Descripción larga',
-                            style: pw.TextStyle(
-                                fontSize: 6.5,
-                                color: PdfColors.grey600,
-                                fontWeight: pw.FontWeight.bold)),
-                        pw.SizedBox(height: 2),
-                        pw.Text(longDesc, style: pw.TextStyle(fontSize: 8)),
-                        pw.SizedBox(height: 6),
-                      ],
-                      pw.Row(
-                        children: [
-                          pw.Expanded(
-                            child: pw.Column(
-                              crossAxisAlignment: pw.CrossAxisAlignment.start,
-                              children: [
-                                pw.Text('Albarán',
-                                    style: pw.TextStyle(
-                                        fontSize: 6.5,
-                                        color: PdfColors.grey600,
-                                        fontWeight: pw.FontWeight.bold)),
-                                pw.SizedBox(height: 1),
-                                pw.Text(idAlbaran,
-                                    style: pw.TextStyle(
-                                        fontSize: 8,
-                                        fontWeight: pw.FontWeight.bold)),
-                              ],
-                            ),
-                          ),
-                          pw.SizedBox(width: 8),
-                          pw.Expanded(
-                            child: pw.Column(
-                              crossAxisAlignment: pw.CrossAxisAlignment.start,
-                              children: [
-                                pw.Text('Fecha recepción',
-                                    style: pw.TextStyle(
-                                        fontSize: 6.5,
-                                        color: PdfColors.grey600,
-                                        fontWeight: pw.FontWeight.bold)),
-                                pw.SizedBox(height: 1),
-                                pw.Text(receptionDate,
-                                    style: pw.TextStyle(
-                                        fontSize: 8,
-                                        fontWeight: pw.FontWeight.bold)),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (slot != '–') ...[
-                        pw.SizedBox(height: 6),
-                        pw.Text('Ubicación preferente',
-                            style: pw.TextStyle(
-                                fontSize: 6.5,
-                                color: PdfColors.grey600,
-                                fontWeight: pw.FontWeight.bold)),
-                        pw.SizedBox(height: 1),
-                        pw.Text(slot,
-                            style: pw.TextStyle(
-                                fontSize: 8, fontWeight: pw.FontWeight.bold)),
-                      ],
-                    ],
-                  ),
-                ),
-                pw.SizedBox(height: 8),
-                pw.Container(
-                  width: double.infinity,
-                  padding: const pw.EdgeInsets.all(7),
-                  decoration: pw.BoxDecoration(
-                    color: PdfColors.grey50,
-                    borderRadius: pw.BorderRadius.circular(3),
-                    border: pw.Border.all(color: PdfColors.grey200, width: 0.5),
-                  ),
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Text('Contenido del QR',
-                          style: pw.TextStyle(
-                              fontSize: 6.5,
-                              fontWeight: pw.FontWeight.bold,
-                              color: PdfColors.grey600)),
-                      pw.SizedBox(height: 3),
-                      pw.Text(qrContent,
-                          style: pw.TextStyle(
-                              fontSize: 8, color: PdfColors.grey800)),
-                    ],
-                  ),
-                ),
-                pw.Spacer(),
-                pw.Container(
-                    height: 0.5,
-                    color: PdfColors.grey300,
-                    margin: const pw.EdgeInsets.symmetric(vertical: 8)),
-                pw.Text(footerText,
-                    style: footerStyle, textAlign: pw.TextAlign.center),
-              ],
+            pageFormat: format,
+            margin: pw.EdgeInsets.zero,
+            build: (ctx) => pw.Center(
+              child: pw.Wrap(
+                alignment: pw.WrapAlignment.center,
+                runAlignment: pw.WrapAlignment.center,
+                crossAxisAlignment: pw.WrapCrossAlignment.center,
+                children: pageLabels,
+              ),
             ),
           ));
-        } else {
-          // ── Varias copias: cuadrícula 2×3 en A4 ─────────────────
-          const cols = 2;
-          const rowsPerPage = 4;
-          const labelsPerPage = cols * rowsPerPage;
-
-          int processed = 0;
-          while (processed < copies) {
-            final pageCount = (copies - processed).clamp(0, labelsPerPage);
-            final gridRows = <pw.Widget>[];
-
-            for (int r = 0; r < rowsPerPage; r++) {
-              final leftIdx = r * cols;
-              if (leftIdx >= pageCount) break;
-              final hasRight = leftIdx + 1 < pageCount;
-
-              if (gridRows.isNotEmpty) {
-                gridRows.add(pw.SizedBox(height: 8));
-              }
-              gridRows.add(pw.Row(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Expanded(
-                    child: _buildCompactQrCell(
-                        img, articleId, desc, nPedido, qrContent,
-                        longDesc: longDesc,
-                        receptionDate: receptionDate,
-                        idAlbaran: idAlbaran,
-                        slot: slot),
-                  ),
-                  pw.SizedBox(width: 8),
-                  pw.Expanded(
-                    child: hasRight
-                        ? _buildCompactQrCell(
-                            img, articleId, desc, nPedido, qrContent,
-                            longDesc: longDesc,
-                            receptionDate: receptionDate,
-                            idAlbaran: idAlbaran,
-                            slot: slot)
-                        : pw.SizedBox(),
-                  ),
-                ],
-              ));
-            }
-
-            pdf.addPage(pw.Page(
-              pageFormat: PdfPageFormat.a4,
-              margin:
-                  const pw.EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              build: (ctx) => pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                children: [
-                  ...gridRows,
-                  pw.Spacer(),
-                  pw.Container(
-                      height: 0.5,
-                      color: PdfColors.grey300,
-                      margin: const pw.EdgeInsets.symmetric(vertical: 6)),
-                  pw.Text(footerText,
-                      style: footerStyle, textAlign: pw.TextAlign.center),
-                ],
-              ),
-            ));
-            processed += pageCount;
-          }
         }
 
         return pdf.save();
@@ -761,7 +574,9 @@ class _SgaAlbaranReceptionDetailState extends State<SgaAlbaranReceptionDetail> {
     );
   }
 
-  pw.Widget _buildCompactQrCell(
+  /// Construye una etiqueta de tamaño físico fijo 100 × 150 mm (retrato),
+  /// centrada y con guía de corte, para imprimirse en hoja A4 (2 por fila).
+  pw.Widget _buildLabel(
     pw.MemoryImage img,
     String articleId,
     String desc,
@@ -771,86 +586,178 @@ class _SgaAlbaranReceptionDetailState extends State<SgaAlbaranReceptionDetail> {
     String receptionDate = '–',
     String idAlbaran = '–',
     String slot = '–',
+    required String footerText,
+    required pw.TextStyle footerStyle,
   }) {
     return pw.Container(
-      padding: const pw.EdgeInsets.all(8),
+      width: 100 * PdfPageFormat.mm,
+      height: 150 * PdfPageFormat.mm,
+      padding: const pw.EdgeInsets.fromLTRB(6 * PdfPageFormat.mm,
+          6 * PdfPageFormat.mm, 6 * PdfPageFormat.mm, 5 * PdfPageFormat.mm),
       decoration: pw.BoxDecoration(
-        border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
-        borderRadius: pw.BorderRadius.circular(4),
+        // Guía de corte para hojas con varias etiquetas.
+        border: pw.Border.all(color: PdfColors.grey300, width: 0.4),
       ),
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [
-          pw.Center(child: pw.Image(img, width: 80, height: 80)),
-          pw.SizedBox(height: 5),
+          pw.Center(
+            child: pw.Container(
+              padding: const pw.EdgeInsets.all(3 * PdfPageFormat.mm),
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.grey300, width: 0.8),
+                borderRadius: pw.BorderRadius.circular(6),
+              ),
+              child: pw.Image(img,
+                  width: 42 * PdfPageFormat.mm, height: 42 * PdfPageFormat.mm),
+            ),
+          ),
+          pw.SizedBox(height: 4 * PdfPageFormat.mm),
           pw.Center(
             child: pw.Text(
               articleId.isEmpty ? '–' : articleId,
-              style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+              style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold),
               textAlign: pw.TextAlign.center,
             ),
           ),
           if (desc.isNotEmpty) ...[
-            pw.SizedBox(height: 2),
+            pw.SizedBox(height: 1 * PdfPageFormat.mm),
             pw.Center(
               child: pw.Text(
                 desc,
-                style: pw.TextStyle(fontSize: 7, color: PdfColors.grey700),
+                style: pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
                 textAlign: pw.TextAlign.center,
-                maxLines: 1,
+                maxLines: 2,
               ),
             ),
           ],
-          pw.SizedBox(height: 5),
+          pw.SizedBox(height: 3.5 * PdfPageFormat.mm),
           pw.Container(
             width: double.infinity,
-            padding: const pw.EdgeInsets.symmetric(vertical: 3, horizontal: 4),
+            padding: const pw.EdgeInsets.all(2 * PdfPageFormat.mm),
             decoration: pw.BoxDecoration(
               color: PdfColors.grey100,
+              borderRadius: pw.BorderRadius.circular(4),
+            ),
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.center,
+              children: [
+                pw.Text('Nº Pedido: ',
+                    style: pw.TextStyle(
+                        fontSize: 8,
+                        color: PdfColors.grey600,
+                        fontWeight: pw.FontWeight.bold)),
+                pw.Text(nPedido,
+                    style: pw.TextStyle(
+                        fontSize: 11, fontWeight: pw.FontWeight.bold)),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 2.5 * PdfPageFormat.mm),
+          pw.Container(
+            width: double.infinity,
+            padding: const pw.EdgeInsets.all(2.5 * PdfPageFormat.mm),
+            decoration: pw.BoxDecoration(
+              color: PdfColors.grey50,
+              borderRadius: pw.BorderRadius.circular(4),
+              border: pw.Border.all(color: PdfColors.grey200, width: 0.5),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                if (longDesc.isNotEmpty) ...[
+                  pw.Text('Descripción larga',
+                      style: pw.TextStyle(
+                          fontSize: 6.5,
+                          color: PdfColors.grey600,
+                          fontWeight: pw.FontWeight.bold)),
+                  pw.SizedBox(height: 1),
+                  pw.Text(longDesc,
+                      style: pw.TextStyle(fontSize: 8), maxLines: 2),
+                  pw.SizedBox(height: 1.5 * PdfPageFormat.mm),
+                ],
+                pw.Row(
+                  children: [
+                    pw.Expanded(
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          pw.Text('Albarán',
+                              style: pw.TextStyle(
+                                  fontSize: 6.5,
+                                  color: PdfColors.grey600,
+                                  fontWeight: pw.FontWeight.bold)),
+                          pw.SizedBox(height: 1),
+                          pw.Text(idAlbaran,
+                              style: pw.TextStyle(
+                                  fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                        ],
+                      ),
+                    ),
+                    pw.SizedBox(width: 4 * PdfPageFormat.mm),
+                    pw.Expanded(
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          pw.Text('Fecha recepción',
+                              style: pw.TextStyle(
+                                  fontSize: 6.5,
+                                  color: PdfColors.grey600,
+                                  fontWeight: pw.FontWeight.bold)),
+                          pw.SizedBox(height: 1),
+                          pw.Text(receptionDate,
+                              style: pw.TextStyle(
+                                  fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (slot != '–') ...[
+                  pw.SizedBox(height: 1.5 * PdfPageFormat.mm),
+                  pw.Text('Ubicación preferente',
+                      style: pw.TextStyle(
+                          fontSize: 6.5,
+                          color: PdfColors.grey600,
+                          fontWeight: pw.FontWeight.bold)),
+                  pw.SizedBox(height: 1),
+                  pw.Text(slot,
+                      style: pw.TextStyle(
+                          fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                ],
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 2 * PdfPageFormat.mm),
+          pw.Container(
+            width: double.infinity,
+            padding: const pw.EdgeInsets.all(2.5 * PdfPageFormat.mm),
+            decoration: pw.BoxDecoration(
+              color: PdfColors.grey50,
               borderRadius: pw.BorderRadius.circular(3),
+              border: pw.Border.all(color: PdfColors.grey200, width: 0.5),
             ),
-            child: pw.Center(
-              child: pw.Text(
-                'Nº Pedido: $nPedido',
-                style:
-                    pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold),
-                textAlign: pw.TextAlign.center,
-              ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text('Contenido del QR',
+                    style: pw.TextStyle(
+                        fontSize: 6.5,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.grey600)),
+                pw.SizedBox(height: 1),
+                pw.Text(qrContent,
+                    style: pw.TextStyle(fontSize: 8, color: PdfColors.grey800)),
+              ],
             ),
           ),
-          pw.SizedBox(height: 4),
-          if (idAlbaran != '–') ...[
-            pw.Text(
-              'Alb: $idAlbaran',
-              style: pw.TextStyle(
-                  fontSize: 6,
-                  color: PdfColors.grey700,
-                  fontWeight: pw.FontWeight.bold),
-              textAlign: pw.TextAlign.center,
-            ),
-            pw.SizedBox(height: 2),
-          ],
-          if (receptionDate != '–') ...[
-            pw.Text(
-              'Fecha: $receptionDate',
-              style: pw.TextStyle(fontSize: 6, color: PdfColors.grey600),
-              textAlign: pw.TextAlign.center,
-            ),
-            pw.SizedBox(height: 2),
-          ],
-          if (slot != '–') ...[
-            pw.Text(
-              'Ubic: $slot',
-              style: pw.TextStyle(fontSize: 6, color: PdfColors.grey600),
-              textAlign: pw.TextAlign.center,
-            ),
-            pw.SizedBox(height: 2),
-          ],
-          pw.Text(
-            qrContent,
-            style: pw.TextStyle(fontSize: 5.5, color: PdfColors.grey500),
-            textAlign: pw.TextAlign.center,
-          ),
+          pw.Spacer(),
+          pw.Container(
+              height: 0.5,
+              color: PdfColors.grey300,
+              margin: const pw.EdgeInsets.only(bottom: 2 * PdfPageFormat.mm)),
+          pw.Text(footerText,
+              style: footerStyle, textAlign: pw.TextAlign.center),
         ],
       ),
     );
