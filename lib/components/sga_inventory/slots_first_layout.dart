@@ -10,11 +10,13 @@ import 'package:flutter_application_1/services/sga_inventory_entries_controller.
 class SlotsFirstLayout extends StatelessWidget {
   final WorkOrderResponse response;
   final InventoryEntriesController controller;
+  final ValueNotifier<int?>? highlightSlotId;
 
   const SlotsFirstLayout({
     super.key,
     required this.response,
     required this.controller,
+    this.highlightSlotId,
   });
 
   @override
@@ -23,11 +25,17 @@ class SlotsFirstLayout extends StatelessWidget {
     final readOnly = task.isSubmitted;
 
     if (response.slots.isEmpty) {
-      return const InventoryEmptyState(
-        icon: Icons.location_off_outlined,
-        message: 'No hay slots en esta tarea.',
-        hint:
-            'Si crees que es un error, contacta con el supervisor o recarga la tarea.',
+      final isAllWarehouse = task.slotScope == 'all';
+      return InventoryEmptyState(
+        icon: isAllWarehouse
+            ? Icons.qr_code_scanner
+            : Icons.location_off_outlined,
+        message: isAllWarehouse
+            ? 'Inventario de todo el almacén'
+            : 'No hay slots en esta tarea.',
+        hint: isAllWarehouse
+            ? 'Usa el botón QR de la barra superior o el botón "Añadir artículo encontrado" para registrar artículos por ubicación.'
+            : 'Si crees que es un error, contacta con el supervisor o recarga la tarea.',
       );
     }
 
@@ -43,6 +51,7 @@ class SlotsFirstLayout extends StatelessWidget {
           controller: controller,
           readOnly: readOnly,
           startExpanded: i == 1,
+          highlightSlotId: highlightSlotId,
         );
       },
     );
@@ -83,6 +92,7 @@ class _SlotCard extends StatefulWidget {
   final InventoryEntriesController controller;
   final bool readOnly;
   final bool startExpanded;
+  final ValueNotifier<int?>? highlightSlotId;
 
   const _SlotCard({
     required this.slot,
@@ -90,6 +100,7 @@ class _SlotCard extends StatefulWidget {
     required this.controller,
     required this.readOnly,
     required this.startExpanded,
+    this.highlightSlotId,
   });
 
   @override
@@ -103,6 +114,28 @@ class _SlotCardState extends State<_SlotCard> {
   void initState() {
     super.initState();
     _expanded = widget.startExpanded;
+    widget.highlightSlotId?.addListener(_onHighlight);
+  }
+
+  @override
+  void dispose() {
+    widget.highlightSlotId?.removeListener(_onHighlight);
+    super.dispose();
+  }
+
+  void _onHighlight() {
+    if (widget.highlightSlotId?.value != widget.slot.id) return;
+    setState(() => _expanded = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        Scrollable.ensureVisible(
+          context,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeInOut,
+          alignment: 0.1,
+        );
+      }
+    });
   }
 
   @override

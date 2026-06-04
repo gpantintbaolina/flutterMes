@@ -40,7 +40,12 @@
       "Bash(Select-String -Path \"C:\\\\Users\\\\gggpa\\\\OneDrive\\\\Desktop\\\\work\\\\tobalina\\\\flutterapp\\\\lib\\\\pages\\\\gmao_monitoreo_show.dart\" -Pattern \"buildRespuestaField|date_picker|FilteringTextInputFormatter|case 5:|case 6:\")",
       "Bash(Select-Object LineNumber, Line)",
       "Bash(curl -s -m 15 -o /dev/null -w \"HTTP %{http_code} | tiempo: %{time_total}s\\\\n\" \"https://socket.app.getassets-e.com/elastic/?EIO=4&transport=polling&t=test\")",
-      "Bash(curl -s -m 15 \"https://socket.app.getassets-e.com/elastic/?EIO=4&transport=polling&t=test\")"
+      "Bash(curl -s -m 15 \"https://socket.app.getassets-e.com/elastic/?EIO=4&transport=polling&t=test\")",
+      "mcp__ssh-mes-server-preprod__run_remote_command"
     ]
-  }
+  },
+  "enabledMcpjsonServers": [
+    "playwright",
+    "ssh-mes-server-preprod"
+  ]
 }

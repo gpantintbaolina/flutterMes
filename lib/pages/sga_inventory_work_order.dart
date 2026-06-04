@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart' show BaseAppBar;
 import 'package:flutter_application_1/components/sga_inventory/add_unexpected_item_dialog.dart';
+import 'package:flutter_application_1/components/sga_inventory/slot_search_picker.dart';
 import 'package:flutter_application_1/components/sga_inventory/articles_first_layout.dart';
 import 'package:flutter_application_1/components/sga_inventory/pairs_layout.dart';
 import 'package:flutter_application_1/components/sga_inventory/slots_first_layout.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_application_1/provider/connectivity_provider.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:flutter_application_1/services/sga_inventory_entries_controller.dart';
 import 'package:provider/provider.dart';
+import 'package:qr_code_scanner/qr_code_scanner.dart';
 
 class SgaInventoryWorkOrder extends StatefulWidget {
   final int taskId;
@@ -30,6 +32,7 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
   WorkOrderResponse? _response;
   bool _submitting = false;
   InventoryEntriesController? _controller;
+  final ValueNotifier<int?> _highlightSlotId = ValueNotifier(null);
 
   @override
   void initState() {
@@ -45,6 +48,7 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
   @override
   void dispose() {
     _controller?.dispose();
+    _highlightSlotId.dispose();
     super.dispose();
   }
 
@@ -149,6 +153,150 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
     }
   }
 
+  Future<void> _openInventoryQrScanner() async {
+    if (_response == null) return;
+
+    final scanned = await showDialog<String>(
+      context: context,
+      builder: (_) => const _InventoryQrScanDialog(),
+    );
+    if (scanned == null || scanned.trim().isEmpty || !mounted) return;
+
+    // Parse: try JSON {code/slot_code}, fallback to raw string
+    String code = scanned.trim();
+    try {
+      final decoded = jsonDecode(code);
+      if (decoded is Map) {
+        code = decoded['code']?.toString() ??
+            decoded['slot_code']?.toString() ??
+            code;
+      }
+    } catch (_) {}
+
+    final task = _response!.task;
+    final slots = _response!.slots;
+
+    final WorkOrderSlot? match = slots.cast<WorkOrderSlot?>().firstWhere(
+          (s) => s!.code.toLowerCase() == code.toLowerCase(),
+          orElse: () => null,
+        );
+
+    // ── All-warehouse tasks ────────────────────────────────────────────────
+    // Scanning a location always opens the add dialog with that slot
+    // preselected. In slots_first (all+all) there are 10k+ slots so scrolling
+    // to a card is impractical; in articles_first (all+specific) no slots are
+    // preloaded at all. Either way, the operator registers what they found at
+    // the scanned location.
+    if (task.slotScope == 'all') {
+      if (match != null) {
+        await _openAddDialogForSlot(SlotSearchResult(
+          id: match.id,
+          code: match.code,
+          denominacion: match.denominacion,
+          dependency: match.dependency,
+        ));
+      } else {
+        // Not in the (possibly empty) preloaded list — resolve via API.
+        await _openUnexpectedDialogByQrCode(code);
+      }
+      return;
+    }
+
+    // ── Specific-slot tasks ────────────────────────────────────────────────
+    // The scanned slot must belong to the task's assigned slots.
+    if (match == null) {
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (_) => AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          title: Row(children: [
+            Icon(Icons.warning_amber_rounded,
+                color: Colors.orange.shade700, size: 22),
+            const SizedBox(width: 8),
+            const Expanded(
+                child: Text('Ubicación no válida',
+                    style: TextStyle(fontSize: 16))),
+          ]),
+          content: Text(
+            'La ubicación "$code" no pertenece a esta tarea de inventario.\n\nSólo puedes registrar en las ubicaciones asignadas.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cerrar'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    // Slot found in the assigned list → expand its card.
+    _highlightSlotId.value = match.id;
+    // Reset so the same slot can be re-scanned.
+    Future.delayed(
+        const Duration(seconds: 2), () => _highlightSlotId.value = null);
+  }
+
+  /// Opens [AddUnexpectedItemDialog] with [slot] preselected.
+  Future<void> _openAddDialogForSlot(SlotSearchResult slot) async {
+    if (_controller == null) return;
+    await AddUnexpectedItemDialog.show(
+      context,
+      taskId: widget.taskId,
+      controller: _controller!,
+      preselectedSlot: slot,
+    );
+  }
+
+  /// Resolves [code] via the searchable-slots API and opens
+  /// [AddUnexpectedItemDialog] with the slot preselected. Used for all-warehouse
+  /// tasks where the slot is not in the preloaded list.
+  Future<void> _openUnexpectedDialogByQrCode(String code) async {
+    if (_controller == null || _response == null) return;
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath:
+            'api/v1/sga/inventory-tasks/${widget.taskId}/searchable-slots?q=${Uri.encodeQueryComponent(code)}',
+        loader: false,
+      );
+      final dataRaw =
+          (res is Map && res['data'] is List) ? res['data'] as List : [];
+      final results = dataRaw
+          .map((e) =>
+              SlotSearchResult.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+
+      // Prefer an exact code match; fall back to the only result if the search
+      // returned exactly one candidate (handles minor formatting differences).
+      SlotSearchResult? found = results.cast<SlotSearchResult?>().firstWhere(
+            (s) => s!.code.toLowerCase() == code.toLowerCase(),
+            orElse: () => null,
+          );
+      found ??= results.length == 1 ? results.first : null;
+
+      if (!mounted) return;
+
+      if (found == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Slot "$code" no encontrado en el almacén')),
+        );
+        return;
+      }
+
+      await _openAddDialogForSlot(found);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Error al buscar la ubicación')),
+        );
+      }
+    }
+  }
+
   Future<void> _openUnexpectedDialog() async {
     if (_controller == null || _response == null) return;
     await AddUnexpectedItemDialog.show(
@@ -163,8 +311,11 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
     final Widget layoutBody;
     switch (response.layout) {
       case WorkOrderLayout.slotsFirst:
-        layoutBody =
-            SlotsFirstLayout(response: response, controller: _controller!);
+        layoutBody = SlotsFirstLayout(
+          response: response,
+          controller: _controller!,
+          highlightSlotId: _highlightSlotId,
+        );
         break;
       case WorkOrderLayout.articlesFirst:
         layoutBody =
@@ -190,11 +341,26 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
     final isReadOnly = task?.isSubmitted ?? false;
     final isOnline = context.watch<ConnectivityProvider>().isOnline;
 
+    final showQrButton = !_loading &&
+        _error == null &&
+        _response != null &&
+        !isReadOnly &&
+        isOnline;
+
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
-      appBar: const BaseAppBar(
+      appBar: BaseAppBar(
         titleCode: 'Orden de trabajo',
         goBackBool: true,
+        widgets: showQrButton
+            ? [
+                IconButton(
+                  icon: const Icon(Icons.qr_code_scanner, color: Colors.white),
+                  tooltip: 'Escanear ubicación',
+                  onPressed: _openInventoryQrScanner,
+                ),
+              ]
+            : null,
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -287,6 +453,88 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
                     ),
                   ),
                 ),
+    );
+  }
+}
+
+class _InventoryQrScanDialog extends StatefulWidget {
+  const _InventoryQrScanDialog();
+
+  @override
+  State<_InventoryQrScanDialog> createState() => _InventoryQrScanDialogState();
+}
+
+class _InventoryQrScanDialogState extends State<_InventoryQrScanDialog> {
+  final GlobalKey _qrKey = GlobalKey(debugLabel: 'inventoryQR');
+  QRViewController? _ctrl;
+  bool _scanned = false;
+
+  @override
+  void dispose() {
+    _ctrl?.dispose();
+    super.dispose();
+  }
+
+  void _onCreated(QRViewController ctrl) {
+    _ctrl = ctrl;
+    ctrl.scannedDataStream.listen((data) {
+      if (_scanned || data.code == null || data.code!.trim().isEmpty) return;
+      _scanned = true;
+      _ctrl?.pauseCamera();
+      Navigator.of(context).pop(data.code!.trim());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Escanear ubicación',
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                height: 260,
+                child: QRView(
+                  key: _qrKey,
+                  onQRViewCreated: _onCreated,
+                  onPermissionSet: (ctrl, granted) {
+                    if (!granted && mounted) {
+                      Navigator.of(context).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                            content: Text('Permiso de cámara denegado')),
+                      );
+                    }
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Apunta la cámara al código QR de la ubicación',
+              style: TextStyle(color: Colors.grey, fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
     );
   }
 }

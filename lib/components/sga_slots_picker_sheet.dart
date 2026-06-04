@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:qr_code_scanner/qr_code_scanner.dart';
 
 class SgaSlotsPickerSheet extends StatefulWidget {
   final dynamic warehouseId;
@@ -63,6 +64,19 @@ class _SgaSlotsPickerSheetState extends State<SgaSlotsPickerSheet> {
     }
   }
 
+  Future<void> _openQrScanner() async {
+    final scanned = await showDialog<String>(
+      context: context,
+      builder: (_) => const _QrScanDialog(),
+    );
+    if (scanned != null && scanned.trim().isNotEmpty) {
+      _searchCtrl.text = scanned.trim();
+      setState(() {});
+      _debounce?.cancel();
+      _fetch();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final visibleSlots = _slots
@@ -88,32 +102,52 @@ class _SgaSlotsPickerSheetState extends State<SgaSlotsPickerSheet> {
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _searchCtrl,
-              decoration: InputDecoration(
-                hintText: 'Buscar por código',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: _searchCtrl.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          setState(() {});
-                          _fetch();
-                        },
-                      )
-                    : null,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                contentPadding:
-                    const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-                isDense: true,
-              ),
-              onChanged: (v) {
-                setState(() {});
-                _debounce?.cancel();
-                _debounce = Timer(const Duration(seconds: 3), _fetch);
-              },
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchCtrl,
+                    decoration: InputDecoration(
+                      hintText: 'Buscar por código',
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      suffixIcon: _searchCtrl.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear, size: 18),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() {});
+                                _fetch();
+                              },
+                            )
+                          : null,
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          vertical: 10, horizontal: 14),
+                      isDense: true,
+                    ),
+                    onChanged: (v) {
+                      setState(() {});
+                      _debounce?.cancel();
+                      _debounce = Timer(const Duration(seconds: 3), _fetch);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  height: 42,
+                  width: 42,
+                  child: OutlinedButton(
+                    onPressed: _openQrScanner,
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: const Icon(Icons.qr_code_scanner, size: 20),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             if (_loading)
@@ -211,6 +245,86 @@ class _SgaSlotsPickerSheetState extends State<SgaSlotsPickerSheet> {
                 ),
               ),
             const SizedBox(height: 16),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QrScanDialog extends StatefulWidget {
+  const _QrScanDialog();
+
+  @override
+  State<_QrScanDialog> createState() => _QrScanDialogState();
+}
+
+class _QrScanDialogState extends State<_QrScanDialog> {
+  final GlobalKey _qrKey = GlobalKey(debugLabel: 'slotQR');
+  QRViewController? _ctrl;
+  bool _scanned = false;
+
+  @override
+  void dispose() {
+    _ctrl?.dispose();
+    super.dispose();
+  }
+
+  void _onQrCreated(QRViewController ctrl) {
+    _ctrl = ctrl;
+    ctrl.scannedDataStream.listen((data) {
+      if (_scanned || data.code == null || data.code!.trim().isEmpty) return;
+      _scanned = true;
+      _ctrl?.pauseCamera();
+      Navigator.of(context).pop(data.code!.trim());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Escanear código QR',
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                height: 260,
+                child: QRView(
+                  key: _qrKey,
+                  onQRViewCreated: _onQrCreated,
+                  onPermissionSet: (ctrl, granted) {
+                    if (!granted && mounted) {
+                      Navigator.of(context).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                            content: Text('Permiso de cámara denegado')),
+                      );
+                    }
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text('Apunta la cámara al código QR',
+                style: TextStyle(color: Colors.grey, fontSize: 12)),
+            const SizedBox(height: 8),
           ],
         ),
       ),

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
+import 'package:flutter_application_1/components/sga_slots_picker_sheet.dart';
 import 'package:qr_code_scanner/qr_code_scanner.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 
@@ -97,7 +98,14 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
     return showModalBottomSheet<Map>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => _ReceptionSlotPickerSheet(warehouseId: warehouseId),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => SgaSlotsPickerSheet(
+        warehouseId: warehouseId,
+        fetchingSlots:
+            'api/v1/sga/location/slots/dependency/reception?warehouse_id=$warehouseId',
+      ),
     );
   }
 
@@ -871,7 +879,8 @@ extension _TransferCardHelpers on _SgaTransferArticleQrState {
                               color: Colors.orange.shade800,
                             ),
                             onChanged: (v) {
-                              final max = (item['quantity'] as num?)?.toInt() ?? 0;
+                              final max =
+                                  (item['quantity'] as num?)?.toInt() ?? 0;
                               final n = int.tryParse(v) ?? 0;
                               if (n > max) {
                                 ctrl.text = max.toString();
@@ -1088,212 +1097,6 @@ extension _TransferCardHelpers on _SgaTransferArticleQrState {
         .toList();
     // TODO: llamar endpoint con quantities por artículo desintegrado
     _exitKitMissingMode(kitId);
-  }
-}
-
-// ─── Reception Slot Picker ────────────────────────────────────────────────────
-
-class _ReceptionSlotPickerSheet extends StatefulWidget {
-  final dynamic warehouseId;
-  const _ReceptionSlotPickerSheet({required this.warehouseId});
-
-  @override
-  State<_ReceptionSlotPickerSheet> createState() =>
-      _ReceptionSlotPickerSheetState();
-}
-
-class _ReceptionSlotPickerSheetState extends State<_ReceptionSlotPickerSheet> {
-  List<dynamic> _slots = [];
-  List<dynamic> _filtered = [];
-  bool _loading = false;
-  final TextEditingController _searchCtrl = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _fetch());
-  }
-
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _fetch() async {
-    setState(() => _loading = true);
-    try {
-      final res = await GetHttpClientCustom().getDio(
-        context: context,
-        urlPath:
-            'api/v1/sga/location/slots/dependency/reception?warehouse_id=${widget.warehouseId}',
-        loader: false,
-      );
-      final List data = (res is Map && res['data'] is List)
-          ? res['data']
-          : (res is List ? res : []);
-      if (mounted) {
-        setState(() {
-          _slots = data;
-          _filtered = data;
-        });
-      }
-    } catch (_) {
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  void _onSearch(String q) {
-    final lower = q.toLowerCase();
-    setState(() {
-      _filtered = q.isEmpty
-          ? _slots
-          : _slots.where((s) {
-              final code = (s as Map)['code']?.toString().toLowerCase() ?? '';
-              final den = s['denominacion']?.toString().toLowerCase() ?? '';
-              return code.contains(lower) || den.contains(lower);
-            }).toList();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-          left: 16,
-          right: 16,
-          top: 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Seleccionar ubicación de recepción',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _searchCtrl,
-              decoration: InputDecoration(
-                hintText: 'Buscar por código o denominación',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: _searchCtrl.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          _onSearch('');
-                        },
-                      )
-                    : null,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                contentPadding:
-                    const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-                isDense: true,
-              ),
-              onChanged: _onSearch,
-            ),
-            const SizedBox(height: 12),
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_filtered.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Center(
-                    child: Text('Sin resultados',
-                        style: TextStyle(color: Colors.grey))),
-              )
-            else
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                    maxHeight: MediaQuery.of(context).size.height * 0.45),
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: _filtered.length,
-                  itemBuilder: (ctx, i) {
-                    final slot = _filtered[i] as Map;
-                    final code = slot['code']?.toString() ?? '';
-                    final denominacion = slot['denominacion']?.toString() ?? '';
-                    final nave = slot['nave']?.toString() ?? '';
-                    final pasillo = slot['pasillo']?.toString() ?? '';
-                    final altura = slot['altura']?.toString() ?? '';
-                    final profundidad = slot['profundidad']?.toString() ?? '';
-                    return GestureDetector(
-                      onTap: () => Navigator.of(context).pop(slot),
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          border: Border.all(color: Colors.grey.shade200),
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: [
-                            BoxShadow(
-                                color: Colors.black.withOpacity(0.04),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2)),
-                          ],
-                        ),
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (code.isNotEmpty)
-                              Container(
-                                margin: const EdgeInsets.only(bottom: 4),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: Colors.grey.shade100,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(code,
-                                    style: const TextStyle(
-                                      fontFamily: 'monospace',
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.grey,
-                                      letterSpacing: 0.5,
-                                    )),
-                              ),
-                            if (denominacion.isNotEmpty)
-                              Text(denominacion,
-                                  style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600)),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 12,
-                              runSpacing: 4,
-                              children: [
-                                if (nave.isNotEmpty)
-                                  _InfoChip(label: 'Nave', value: nave),
-                                if (pasillo.isNotEmpty)
-                                  _InfoChip(label: 'Pasillo', value: pasillo),
-                                if (altura.isNotEmpty)
-                                  _InfoChip(label: 'Altura', value: altura),
-                                if (profundidad.isNotEmpty)
-                                  _InfoChip(
-                                      label: 'Profundidad', value: profundidad),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            const SizedBox(height: 16),
-          ],
-        ),
-      ),
-    );
   }
 }
 

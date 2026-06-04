@@ -87,7 +87,7 @@ class _SlotSearchPickerState extends State<SlotSearchPicker> {
       final res = await GetHttpClientCustom().getDio(
         context: context,
         urlPath:
-            'api/v1/sga/inventory-tasks/${widget.taskId}/searchable-slots?limit=50${query.isNotEmpty ? '&q=${Uri.encodeQueryComponent(query)}' : ''}',
+            'api/v1/sga/inventory-tasks/${widget.taskId}/searchable-slots${query.isNotEmpty ? '?q=${Uri.encodeQueryComponent(query)}' : ''}',
         loader: false,
       );
       final dataRaw =

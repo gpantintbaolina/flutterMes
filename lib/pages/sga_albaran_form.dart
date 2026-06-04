@@ -10,6 +10,7 @@ import 'package:flutter_application_1/hooks/download_file.dart';
 import 'package:flutter_application_1/hooks/pickup_image.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:flutter_application_1/pages/sga_albaran_form_logic.dart';
+import 'package:flutter_application_1/components/sga_slots_picker_sheet.dart';
 
 class SgaAlbaranForm extends StatefulWidget {
   final String idAlbaran;
@@ -87,7 +88,8 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
   }
 
   bool _canContinue() {
-    if (_currentStep == 0) return SgaAlbaranFormLogic.canContinueStep0(_packagingDamaged);
+    if (_currentStep == 0)
+      return SgaAlbaranFormLogic.canContinueStep0(_packagingDamaged);
     return false;
   }
 
@@ -387,124 +389,6 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
 
   // ── Dialogs ───────────────────────────────────────────────────────────────
 
-  void _showSaveDialog(Map<String, dynamic> p) {
-    final primary = Theme.of(context).colorScheme.primary;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        dynamic selectedSlot;
-        return StatefulBuilder(
-          builder: (ctx, setSheet) => SafeArea(
-            child: Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(ctx).viewInsets.bottom,
-                left: 20,
-                right: 20,
-                top: 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Handle
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  // Header
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: primary.withOpacity(0.08),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child:
-                            Icon(Icons.save_outlined, color: primary, size: 20),
-                      ),
-                      const SizedBox(width: 12),
-                      const Text('Guardar en ubicación',
-                          style: TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  // Producto
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade50,
-                      border: Border.all(color: Colors.grey.shade200),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      p['descripcion']?.toString() ?? '',
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  SelectComponent(
-                    label: 'Ubicación interna',
-                    items: _buildSlotItems(_receptionSlots),
-                    value: selectedSlot,
-                    onChanged: (v) => setSheet(() => selectedSlot = v),
-                    validator: (v) => v == null ? 'Requerido' : null,
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => Navigator.of(ctx).pop(),
-                          style: OutlinedButton.styleFrom(
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8)),
-                          ),
-                          child: const Text('Cancelar'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: selectedSlot == null
-                              ? null
-                              : () => handleSender(p, selectedSlot, ''),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: primary,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8)),
-                          ),
-                          child: const Text('Confirmar'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   void _showReportDialog(Map<String, dynamic> p) {
     dynamic selectedSlot;
     final obsController = TextEditingController();
@@ -653,8 +537,8 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
 
     if (_selectedProductos.isEmpty && widget.products.isNotEmpty) {
       final mapped = widget.products
-          .map<Map<String, dynamic>>(
-              (p) => SgaAlbaranFormLogic.mapProduct(Map<String, dynamic>.from(p as Map)))
+          .map<Map<String, dynamic>>((p) => SgaAlbaranFormLogic.mapProduct(
+              Map<String, dynamic>.from(p as Map)))
           .toList();
       _selectedProductos.addAll(mapped);
       _validatedCountsById.clear();
@@ -1162,7 +1046,24 @@ class _SgaAlbaranFormState extends State<SgaAlbaranForm> {
             children: [
               ElevatedButton.icon(
                 onPressed: (allChecked && _selectedWarehouse != null)
-                    ? () => _showSaveDialog(p)
+                    ? () async {
+                        final picked = await showModalBottomSheet<Map>(
+                          context: context,
+                          isScrollControlled: true,
+                          shape: const RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.vertical(top: Radius.circular(16)),
+                          ),
+                          builder: (_) => SgaSlotsPickerSheet(
+                            warehouseId: _selectedWarehouse,
+                            fetchingSlots:
+                                'api/v1/sga/location/slots/dependency/reception?warehouse_id=$_selectedWarehouse',
+                          ),
+                        );
+                        if (picked != null) {
+                          handleSender(p, picked['id'], '');
+                        }
+                      }
                     : null,
                 icon: const Icon(Icons.save_outlined, size: 16),
                 label: const Text('Guardar'),
