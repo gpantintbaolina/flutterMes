@@ -285,7 +285,7 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
       }
       setState(() {
         type = listRaw;
-        valueType = 8;
+        valueType = defaultTypeMaintenancy();
         dateRequest.text = DateTime.now().toString().split(' ')[0];
       });
     } on DioException catch (e) {
@@ -293,6 +293,18 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
         ScaffoldMessenger.of(context)
             .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
+    }
+  }
+
+  defaultTypeMaintenancy() {
+    final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
+    final tenancy = user.justTenant.toString().toLowerCase();
+
+    switch (tenancy) {
+      case 'nostraigua':
+        return 1;
+      default:
+        return 8;
     }
   }
 
@@ -363,6 +375,17 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
         ScaffoldMessenger.of(context)
             .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
+    }
+  }
+
+  canChangeValType() {
+    final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
+    final tenancy = user.justTenant.toString().toLowerCase();
+    switch (tenancy) {
+      case 'nostraigua':
+        return false;
+      default:
+        return true;
     }
   }
 
@@ -839,16 +862,19 @@ class _GmaoSpecialsOrderCrudPageState extends State<GmaoSpecialsOrderCrudPage> {
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: SelectComponent(
               value: valueType,
-              onChanged: (a) {
-                setState(() {
-                  valueType = a;
-                  if (a == 8) {
-                    dateRequest.text = DateTime.now().toString().split(' ')[0];
-                    hoursEstimated.text = '';
-                    minutesEstimated.text = '';
-                  }
-                });
-              },
+              onChanged: canChangeValType()
+                  ? (a) {
+                      setState(() {
+                        valueType = a;
+                        if (a == 8) {
+                          dateRequest.text =
+                              DateTime.now().toString().split(' ')[0];
+                          hoursEstimated.text = '';
+                          minutesEstimated.text = '';
+                        }
+                      });
+                    }
+                  : null,
               items: type,
               label: 'Tipo de mantenimiento'),
         ),

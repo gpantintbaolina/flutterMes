@@ -22,6 +22,16 @@ Future<File?> imageCamera() async {
   return null;
 }
 
+Future<File?> imageGallery() async {
+  try {
+    final image = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (image == null) return null;
+    final File imageTemporary = File(image.path);
+    return imageTemporary;
+  } on DioException {}
+  return null;
+}
+
 Future<File?> docUp() async {
   try {
     final image = await ImagePicker().pickMedia();

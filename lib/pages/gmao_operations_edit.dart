@@ -1939,12 +1939,38 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                     : SizedBox.shrink(),
 
                 TextButtonWithIcon(
-                  label: 'Tomar Foto',
-                  icon: Icons.camera_alt,
+                  label: 'Subir Foto',
+                  icon: Icons.add_a_photo,
                   onClick: () async {
-                    final File? imageFromCamera = await imageCamera();
-                    if (imageFromCamera != null) {
-                      handleUpDoc(imageFromCamera);
+                    final File? image = await showDialog<File?>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: const Text('Seleccionar imagen'),
+                        content: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ListTile(
+                              leading: const Icon(Icons.camera_alt),
+                              title: const Text('Tomar Foto'),
+                              onTap: () async {
+                                final file = await imageCamera();
+                                if (mounted) Navigator.pop(dialogContext, file);
+                              },
+                            ),
+                            ListTile(
+                              leading: const Icon(Icons.photo_library),
+                              title: const Text('Galería'),
+                              onTap: () async {
+                                final file = await imageGallery();
+                                if (mounted) Navigator.pop(dialogContext, file);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                    if (image != null) {
+                      handleUpDoc(image);
                     }
                   },
                 ),

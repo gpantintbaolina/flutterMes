@@ -22,9 +22,11 @@ import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/list_flex.dart';
 import 'package:flutter_application_1/interfaces_frontend/gmao_monitoreo_interface.dart';
 import 'package:flutter_application_1/interfaces_frontend/gmao_template_points_gruped_params_interface.dart';
+import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:flutter_application_1/hooks/validators.dart';
 import 'package:flutter_application_1/hooks/date_picker.dart';
+import 'package:provider/provider.dart';
 
 class GmaoMonitoreoShow extends StatefulWidget {
   final GmaoMonitoreoInterface gmaoMonitoreoInterface;
@@ -53,7 +55,13 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
   PageController carouselController = PageController();
   String? selectedGroupKey;
   bool justRequired = false;
+  bool _sentOnExit = false;
+  String _cachedToken = '';
+  String _cachedTenant = '';
   handleInit() async {
+    final sp = Provider.of<SharedPreferencesProvider>(context, listen: false);
+    _cachedToken = sp.tokenUser ?? '';
+    _cachedTenant = sp.tenant;
     try {
       // ignore: use_build_context_synchronously
       final response = await GetHttpClientCustom().getDio(
@@ -96,7 +104,8 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
         );
   }
 
-  handleSend() async {
+  Map<String, dynamic>? _buildFormData() {
+    if (gmaoMonitoreoInterfaceFull == null) return null;
     final List<GmaoTemplatePointsGrupedParamsInterface> listExpanded =
         gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
             .map(
@@ -126,11 +135,33 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
       },
     ).toList();
 
-    final form = {
+    return {
       'maintenance_order2_id': widget.idOrder,
       'monitoring_template_id': gmaoMonitoreoInterfaceFull!.id,
       'log_points': preform02
     };
+  }
+
+  Future<void> _sendMonitoringDataOnExit([BuildContext? ctx]) async {
+    if (_sentOnExit) return;
+    final form = _buildFormData();
+    if (form == null) return;
+    _sentOnExit = true;
+    try {
+      await GetHttpClientCustom().postDio(
+        context: ctx ?? context,
+        loader: false,
+        urlPath:
+            'api/v1/gmao/monitoring/log?uid=gmao_view_technical&partial=true',
+        jsonData: FormData.fromMap(form),
+      );
+    } catch (_) {}
+  }
+
+  handleSend() async {
+    final form = _buildFormData();
+    if (form == null) return;
+    _sentOnExit = true;
 
     try {
       // ignore: use_build_context_synchronously
@@ -506,296 +537,312 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
   }
 
   @override
+  void dispose() {
+    _sendMonitoringDataOnExit();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ScaffoldGetAssetsComponent(
-      goBack: true,
-      keyForm: keyForm,
-      codeTitle: 'Monitoreo',
-      listWidgetBaseAppBar: [
-        ButtonIconComponent(
-            color: Theme.of(context).colorScheme.onSecondary,
-            icon: Icons.send,
-            onPressed: () async {
-              final List<GmaoTemplatePointsGrupedParamsInterface> listExpanded =
-                  gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
-                      .map(
-                        (e) => e.templatePointsGroupeds,
-                      )
-                      .expand((element) => element)
-                      .toList();
-
-              final validator = listExpanded.where(
-                (element) {
-                  if (element.isRequired()) {
-                    if (element.gmaoMonitoreoSelector == null) {
-                      return element.controller.text.isEmpty;
-                    } else {
-                      return element.gmaoMonitoreoSelector!.choiced == null;
-                    }
-                  }
-                  return false;
-                },
-              ).toList();
-
-              if (keyForm.currentState?.validate() == true) {
-                final a = await showDialogComponent(context,
-                    content: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.warning,
-                          size: 100,
-                        ),
-                        TitleComponent(
-                          textContent:
-                              '¿Está seguro que desea finalizar la orden?',
-                          size: 16,
-                        ),
-                        TextSingleComponent(
-                            textContent:
-                                'Asegurese que todos los datos han sido llenados ya que esta acción no se puede deshacer'),
-                        ButtonElevatorComponent(
-                          onPressed: () {
-                            Navigator.pop(context, true);
-                          },
-                          child: 'Sí',
-                          colorString:
-                              Theme.of(context).colorScheme.onSecondary,
-                        ),
-                        ButtonElevatorComponent(
-                          onPressed: () {
-                            Navigator.pop(context);
-                          },
-                          child: 'Cancelar',
-                          colorBg: Theme.of(context).colorScheme.onSurface,
-                          colorString:
-                              Theme.of(context).colorScheme.onSecondary,
-                        ),
-                      ],
-                    ));
-                if (a != null && a == true) {
-                  await showDialogComponent(
-                    context,
-                    content: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        TextFieldComponent(
-                          label: 'Notas',
-                          controller: notes,
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8.0),
-                          child: Column(
-                            // mainAxisAlignment:
-                            //     MainAxisAlignment.spaceBetween,
-                            children: [
-                              ButtonElevatorComponent(
-                                  colorString:
-                                      Theme.of(context).colorScheme.surface,
-                                  onPressed: () async {
-                                    Navigator.pop(context);
-                                    await widget.handleSend(notes.text);
-                                    handleSend();
-                                  },
-                                  child: 'Enviar'),
-                              ButtonElevatorComponent(
-                                  colorBg:
-                                      Theme.of(context).colorScheme.onSurface,
-                                  colorString:
-                                      Theme.of(context).colorScheme.surface,
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                  },
-                                  child: 'Cancelar'),
-                            ],
-                          ),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        await _sendMonitoringDataOnExit(context);
+        if (context.mounted) Navigator.pop(context);
+      },
+      child: ScaffoldGetAssetsComponent(
+        goBack: true,
+        keyForm: keyForm,
+        codeTitle: 'Monitoreo',
+        listWidgetBaseAppBar: [
+          ButtonIconComponent(
+              color: Theme.of(context).colorScheme.onSecondary,
+              icon: Icons.send,
+              onPressed: () async {
+                final List<GmaoTemplatePointsGrupedParamsInterface>
+                    listExpanded =
+                    gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
+                        .map(
+                          (e) => e.templatePointsGroupeds,
                         )
-                      ],
-                    ),
-                  );
+                        .expand((element) => element)
+                        .toList();
+
+                final validator = listExpanded.where(
+                  (element) {
+                    if (element.isRequired()) {
+                      if (element.gmaoMonitoreoSelector == null) {
+                        return element.controller.text.isEmpty;
+                      } else {
+                        return element.gmaoMonitoreoSelector!.choiced == null;
+                      }
+                    }
+                    return false;
+                  },
+                ).toList();
+
+                if (keyForm.currentState?.validate() == true) {
+                  final a = await showDialogComponent(context,
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.warning,
+                            size: 100,
+                          ),
+                          TitleComponent(
+                            textContent:
+                                '¿Está seguro que desea finalizar la orden?',
+                            size: 16,
+                          ),
+                          TextSingleComponent(
+                              textContent:
+                                  'Asegurese que todos los datos han sido llenados ya que esta acción no se puede deshacer'),
+                          ButtonElevatorComponent(
+                            onPressed: () {
+                              Navigator.pop(context, true);
+                            },
+                            child: 'Sí',
+                            colorString:
+                                Theme.of(context).colorScheme.onSecondary,
+                          ),
+                          ButtonElevatorComponent(
+                            onPressed: () {
+                              Navigator.pop(context);
+                            },
+                            child: 'Cancelar',
+                            colorBg: Theme.of(context).colorScheme.onSurface,
+                            colorString:
+                                Theme.of(context).colorScheme.onSecondary,
+                          ),
+                        ],
+                      ));
+                  if (a != null && a == true) {
+                    await showDialogComponent(
+                      context,
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          TextFieldComponent(
+                            label: 'Notas',
+                            controller: notes,
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8.0),
+                            child: Column(
+                              // mainAxisAlignment:
+                              //     MainAxisAlignment.spaceBetween,
+                              children: [
+                                ButtonElevatorComponent(
+                                    colorString:
+                                        Theme.of(context).colorScheme.surface,
+                                    onPressed: () async {
+                                      Navigator.pop(context);
+                                      await widget.handleSend(notes.text);
+                                      handleSend();
+                                    },
+                                    child: 'Enviar'),
+                                ButtonElevatorComponent(
+                                    colorBg:
+                                        Theme.of(context).colorScheme.onSurface,
+                                    colorString:
+                                        Theme.of(context).colorScheme.surface,
+                                    onPressed: () {
+                                      Navigator.pop(context);
+                                    },
+                                    child: 'Cancelar'),
+                              ],
+                            ),
+                          )
+                        ],
+                      ),
+                    );
+                  }
+                } else {
+                  snackBarFinalErrorFull(
+                      context: context, e: 'Faltan Campos por llenar');
                 }
-              } else {
-                snackBarFinalErrorFull(
-                    context: context, e: 'Faltan Campos por llenar');
-              }
-            })
-      ],
-      widgetList: [
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: TextFieldComponent(
-            label: 'Nombre del monitoreo',
-            validator: Validators().noNullField,
-            controller: name,
-            enabled: false,
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16.0),
-          child: TextFieldComponent(
-            label: 'Elaborado por',
-            controller: creatorName,
-            enabled: false,
-          ),
-        ),
-        TextFieldComponent(
-          label: 'Aprobado por',
-          controller: nameOfApprover,
-          enabled: false,
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16.0),
-          child: TextFieldComponent(
-            label: 'Código',
-            controller: codeController,
-            enabled: false,
-          ),
-        ),
-        Row(
-          children: [
-            Flexible(
-              child: TextFieldComponent(
-                label: 'Versión',
-                controller: version,
-                enabled: false,
-              ),
+              })
+        ],
+        widgetList: [
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: TextFieldComponent(
+              label: 'Nombre del monitoreo',
+              validator: Validators().noNullField,
+              controller: name,
+              enabled: false,
             ),
-            Flexible(
-              child: Padding(
-                padding: const EdgeInsets.only(left: 8.0),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16.0),
+            child: TextFieldComponent(
+              label: 'Elaborado por',
+              controller: creatorName,
+              enabled: false,
+            ),
+          ),
+          TextFieldComponent(
+            label: 'Aprobado por',
+            controller: nameOfApprover,
+            enabled: false,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16.0),
+            child: TextFieldComponent(
+              label: 'Código',
+              controller: codeController,
+              enabled: false,
+            ),
+          ),
+          Row(
+            children: [
+              Flexible(
                 child: TextFieldComponent(
-                  label: 'Fecha de registro',
-                  controller: registrationDate,
+                  label: 'Versión',
+                  controller: version,
                   enabled: false,
                 ),
               ),
-            ),
-          ],
-        ),
-        Padding(
-          padding: EdgeInsets.symmetric(vertical: 16),
-          child: TitleComponent(
-            textContent: 'Mediciones',
-            size: 22,
-          ),
-        ),
-        // ...listMediciones()
-        SelectComponent(
-            label: gmaoMonitoreoInterfaceFull != null &&
-                    gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
-                        .every((e) => e.individualAssetId == null)
-                ? 'Grupo de medición'
-                : 'Activo',
-            onChanged: (a) {
-              setState(() {
-                selectedGroupKey = a;
-              });
-            },
-            items: gmaoMonitoreoInterfaceFull == null
-                ? []
-                : gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
-                    .map((e) => selectChildComponent(
-                        context: context,
-                        value: e.groupKey,
-                        textContent: e.name ?? ''))
-                    .toList(),
-            value: selectedGroupKey),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                CheckboxComponent(
-                    onChanged: (a) {
-                      setState(() {
-                        justRequired = !justRequired;
-                      });
-                    },
-                    value: justRequired),
-                TextSingleComponent(
-                    textContent: 'Mostrar Solo campos requeridos'),
-              ],
-            ),
-          ],
-        ),
-        // TitleComponent(
-        //   textContent: 'Campos llenados del activo actual',
-        //   size: 16,
-        // ),
-        // Divider(),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16),
-          child: selectedGroupKey == null
-              ? TextSingleComponent(textContent: 'Cargando')
-              : Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        TextSingleComponent(textContent: 'Campos requeridos:'),
-                        TextSingleComponent(
-                          textContent:
-                              '${listRequiredFormsAll().length}/${findFirstsMeditionJustRequiredWhereAll().length}',
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ],
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        TextSingleComponent(textContent: 'Campos totales:'),
-                        TextSingleComponent(
-                          textContent:
-                              '${listFormsAll().length}/${findFirstsMeditionWhereAll().length}',
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ],
-                    ),
-                    Divider(),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        TextSingleComponent(
-                            textContent: 'Campos requeridos del activo:'),
-                        TextSingleComponent(
-                          textContent:
-                              '${listRequiredFormsByAsset(groupKey: selectedGroupKey ?? '').length}/${findFirstsMeditionJustRequiredWhere(groupKey: selectedGroupKey ?? '').length}',
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ],
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        TextSingleComponent(
-                            textContent: 'Campos totales del activo:'),
-                        TextSingleComponent(
-                          textContent:
-                              '${listFormsAllByAsset(groupKey: selectedGroupKey ?? '').length}/${findFirstsMeditionWhere(groupKey: selectedGroupKey ?? '').length}',
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ],
-                    ),
-                  ],
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 8.0),
+                  child: TextFieldComponent(
+                    label: 'Fecha de registro',
+                    controller: registrationDate,
+                    enabled: false,
+                  ),
                 ),
-        ),
-        // Padding(
-        //   padding: const EdgeInsets.symmetric(horizontal: 16.0),
-        //   child:
-        // ),
-        CarouselSliderComponent(
-          items: listMediciones(),
-          pageSnapping: true,
-          viewportFraction: 1,
-          pageController: carouselController,
-        ),
-        ButtonFilledIconTextComponent(
-            iconAlignment: IconAlignment.start,
-            textContent: 'Buscar siguiente Medición',
-            color: Theme.of(context).colorScheme.onSecondary,
-            icon: Icons.search,
-            onPressed: searchNext),
-      ],
+              ),
+            ],
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: TitleComponent(
+              textContent: 'Mediciones',
+              size: 22,
+            ),
+          ),
+          // ...listMediciones()
+          SelectComponent(
+              label: gmaoMonitoreoInterfaceFull != null &&
+                      gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
+                          .every((e) => e.individualAssetId == null)
+                  ? 'Grupo de medición'
+                  : 'Activo',
+              onChanged: (a) {
+                setState(() {
+                  selectedGroupKey = a;
+                });
+              },
+              items: gmaoMonitoreoInterfaceFull == null
+                  ? []
+                  : gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
+                      .map((e) => selectChildComponent(
+                          context: context,
+                          value: e.groupKey,
+                          textContent: e.name ?? ''))
+                      .toList(),
+              value: selectedGroupKey),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  CheckboxComponent(
+                      onChanged: (a) {
+                        setState(() {
+                          justRequired = !justRequired;
+                        });
+                      },
+                      value: justRequired),
+                  TextSingleComponent(
+                      textContent: 'Mostrar Solo campos requeridos'),
+                ],
+              ),
+            ],
+          ),
+          // TitleComponent(
+          //   textContent: 'Campos llenados del activo actual',
+          //   size: 16,
+          // ),
+          // Divider(),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16),
+            child: selectedGroupKey == null
+                ? TextSingleComponent(textContent: 'Cargando')
+                : Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          TextSingleComponent(
+                              textContent: 'Campos requeridos:'),
+                          TextSingleComponent(
+                            textContent:
+                                '${listRequiredFormsAll().length}/${findFirstsMeditionJustRequiredWhereAll().length}',
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ],
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          TextSingleComponent(textContent: 'Campos totales:'),
+                          TextSingleComponent(
+                            textContent:
+                                '${listFormsAll().length}/${findFirstsMeditionWhereAll().length}',
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ],
+                      ),
+                      Divider(),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          TextSingleComponent(
+                              textContent: 'Campos requeridos del activo:'),
+                          TextSingleComponent(
+                            textContent:
+                                '${listRequiredFormsByAsset(groupKey: selectedGroupKey ?? '').length}/${findFirstsMeditionJustRequiredWhere(groupKey: selectedGroupKey ?? '').length}',
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ],
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          TextSingleComponent(
+                              textContent: 'Campos totales del activo:'),
+                          TextSingleComponent(
+                            textContent:
+                                '${listFormsAllByAsset(groupKey: selectedGroupKey ?? '').length}/${findFirstsMeditionWhere(groupKey: selectedGroupKey ?? '').length}',
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+          ),
+          // Padding(
+          //   padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          //   child:
+          // ),
+          CarouselSliderComponent(
+            items: listMediciones(),
+            pageSnapping: true,
+            viewportFraction: 1,
+            pageController: carouselController,
+          ),
+          ButtonFilledIconTextComponent(
+              iconAlignment: IconAlignment.start,
+              textContent: 'Buscar siguiente Medición',
+              color: Theme.of(context).colorScheme.onSecondary,
+              icon: Icons.search,
+              onPressed: searchNext),
+        ],
+      ),
     );
   }
 }
