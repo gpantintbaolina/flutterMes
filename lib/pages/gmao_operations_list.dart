@@ -113,6 +113,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                   final statusColors = <String, Color>{
                     'En Ejecución': Colors.orange,
                     'En Pausa': Colors.purple,
+                    'Completada': Colors.teal,
                     'Por iniciar': Theme.of(context).colorScheme.primary,
                     ...tenantClientProvider.hasToHideComponent(
                             'gmao_operations_list', 'btn_fin_de_jornada')
@@ -148,6 +149,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                     coloring: ColorsCards(key: 'gp_state', colors: {
                       'En Ejecución': Colors.orange,
                       'En Pausa': Colors.purple,
+                      'Completada': Colors.teal,
                       'Por iniciar': Theme.of(context).colorScheme.primary,
                       ...tenantClientProvider.hasToHideComponent(
                               'gmao_operations_list', 'btn_fin_de_jornada')
