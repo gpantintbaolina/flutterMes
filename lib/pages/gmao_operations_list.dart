@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart' show BaseAppBar;
-import 'package:flutter_application_1/components/text_button_with_icon_bool.dart';
 import 'package:flutter_application_1/config/routes.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/interfaces_frontend/colors_cards.dart';
@@ -19,16 +18,61 @@ class GmaoOperationsPage extends StatefulWidget {
 }
 
 class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
-  final List<String> labels = [
-    'En proceso',
-    'Todos',
+  final List<_OpTab> _tabs = const [
+    _OpTab(
+      label: 'Mis OTs',
+      icon: Icons.timelapse_rounded,
+      url: 'api/v1/gmao/order2/app/list',
+      moreFilters: '',
+      filterMode: 'app/list',
+    ),
+    _OpTab(
+      label: 'Todos',
+      icon: Icons.list_alt_rounded,
+      url: 'api/v1/gmao/order2/list',
+      moreFilters: '',
+      filterMode: 'list',
+    ),
   ];
-  String all = 'En proceso';
+  int _selectedTab = 0;
   String simpleFilter = '';
   String urlGetDynamic = 'api/v1/gmao/order2/app/list';
+  String moreFiltersDynamic = '';
   bool reloader = true;
   bool reset = true;
   int _syncTrigger = 0;
+
+  _OpTab get _currentTab => _tabs[_selectedTab];
+
+  void _selectTab(int index) {
+    if (_selectedTab == index) return;
+    setState(() {
+      _selectedTab = index;
+      urlGetDynamic = _tabs[index].url;
+      moreFiltersDynamic = _tabs[index].moreFilters;
+    });
+  }
+
+  Widget _buildTabs() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          for (int i = 0; i < _tabs.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _TabPill(
+                label: _tabs[i].label,
+                icon: _tabs[i].icon,
+                selected: _selectedTab == i,
+                onTap: () => _selectTab(i),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -127,7 +171,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                           id: element['gp_id'], context: context);
                       setState(() => reloader = !reloader);
                     },
-                    filterMode: all == labels[0] ? 'app/list' : 'list',
+                    filterMode: _currentTab.filterMode,
                     repository: repo,
                     statusColors: statusColors,
                   );
@@ -136,6 +180,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                   child: MesDataTablePage(
                     codeTitle: 'Órdenes pendientes',
                     urlGet: urlGetDynamic,
+                    moreFilters: moreFiltersDynamic,
                     widgetsAppbar: [_buildSyncButton(repo)],
                     simpleFilter: simpleFilter,
                     reload: reloader,
@@ -143,7 +188,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                     onListLoaded: (list) {
                       repo.saveOrdersListToCache(
                         list.map((e) => Map<String, dynamic>.from(e)).toList(),
-                        filterMode: all == labels[0] ? 'app/list' : 'list',
+                        filterMode: _currentTab.filterMode,
                       );
                     },
                     coloring: ColorsCards(key: 'gp_state', colors: {
@@ -167,30 +212,9 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                       tenantClientProvider.hasToHideComponent(
                               'gmao_operations_list', 'tab_list')
                           ? SizedBox.shrink()
-                          : Wrap(
-                              runSpacing: -5,
-                              spacing: -5,
-                              children: [
-                                TextButtonWithIconBool(
-                                    label: labels[0],
-                                    onClick: (a) {
-                                      setState(() {});
-                                      urlGetDynamic =
-                                          'api/v1/gmao/order2/app/list';
-                                      all = labels[0];
-                                    },
-                                    enable: all == labels[0]),
-                                TextButtonWithIconBool(
-                                    label: labels[1],
-                                    onClick: (a) {
-                                      setState(() {
-                                        urlGetDynamic =
-                                            'api/v1/gmao/order2/list';
-                                        all = labels[1];
-                                      });
-                                    },
-                                    enable: all == labels[1]),
-                              ],
+                          : Padding(
+                              padding: const EdgeInsets.all(8.0),
+                              child: _buildTabs(),
                             )
                     ],
                     format: formatElement,
@@ -293,6 +317,92 @@ class _OfflineOperationsList extends StatelessWidget {
             },
           );
         },
+      ),
+    );
+  }
+}
+
+/// Modelo de cada pestaña de filtro del listado de órdenes.
+class _OpTab {
+  const _OpTab({
+    required this.label,
+    required this.icon,
+    required this.url,
+    required this.moreFilters,
+    required this.filterMode,
+  });
+
+  final String label;
+  final IconData icon;
+  final String url;
+
+  /// Filtros extra que se anexan a la URL (ej. `&justMe=true`).
+  final String moreFilters;
+
+  /// Modo de filtrado usado para la caché offline (`app/list` o `list`).
+  final String filterMode;
+}
+
+/// Pestaña tipo "pill" con animación de selección.
+class _TabPill extends StatelessWidget {
+  const _TabPill({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final Color fg = selected ? scheme.onPrimary : scheme.onSurfaceVariant;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(100),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeInOut,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected
+                ? scheme.primary
+                : scheme.surfaceContainerHighest.withValues(alpha: 0.4),
+            borderRadius: BorderRadius.circular(100),
+            border: Border.all(
+              color: selected ? scheme.primary : scheme.outlineVariant,
+            ),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: scheme.primary.withValues(alpha: 0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: fg),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  color: fg,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -56,6 +56,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
   String? selectedGroupKey;
   bool justRequired = false;
   bool _sentOnExit = false;
+  bool _changingGroup = false;
   String _cachedToken = '';
   String _cachedTenant = '';
   handleInit() async {
@@ -73,6 +74,8 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
         gmaoMonitoreoInterfaceFull =
             GmaoMonitoreoInterface.fromJson(response['data']);
       });
+      // Precarga los valores previamente registrados (monitoreo parcial).
+      await _loadRecordedValues();
       // final register = response['data'];
       setState(() {
         selectedGroupKey =
@@ -94,6 +97,70 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
             .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
+  }
+
+  /// Consulta el endpoint de datos preguardados del monitoreo para la orden
+  /// actual y precarga en el formulario los valores parcialmente registrados.
+  Future<void> _loadRecordedValues() async {
+    try {
+      // ignore: use_build_context_synchronously
+      final response = await GetHttpClientCustom().getDio(
+        context: context,
+        loader: false,
+        urlPath: 'api/v1/gmao/monitoring/log/order/${widget.idOrder}',
+      );
+      final data = response['data'];
+      if (data is Map<String, dynamic>) {
+        _prefillRecordedValues(data);
+      }
+    } on DioException catch (e) {
+      // Sin datos previos (404) o error de red: se continúa con el formulario vacío.
+      print('Sin datos preguardados del monitoreo: $e');
+    }
+  }
+
+  /// Precarga en el formulario los valores ya registrados que llegan en
+  /// `grouped_points` (cuando el monitoreo se realizó de forma parcial).
+  /// Empareja cada parámetro por su `id` con el punto de plantilla
+  /// correspondiente y rellena el controlador o el selector.
+  void _prefillRecordedValues(Map<String, dynamic> data) {
+    if (gmaoMonitoreoInterfaceFull == null) return;
+    final groupedPoints = data['grouped_points'];
+    if (groupedPoints is! List) return;
+
+    // Mapa: id de parámetro -> valor registrado.
+    final Map<int, dynamic> recordedById = {};
+    for (final group in groupedPoints) {
+      final parameters = group is Map ? group['parameters'] : null;
+      if (parameters is! List) continue;
+      for (final param in parameters) {
+        if (param is! Map) continue;
+        final id = param['id'];
+        if (id is int) {
+          recordedById[id] = param['recorded_value'];
+        }
+      }
+    }
+    if (recordedById.isEmpty) return;
+
+    final List<GmaoTemplatePointsGrupedParamsInterface> allPoints =
+        gmaoMonitoreoInterfaceFull!.gmaoTemplatePointsGruped
+            .map((e) => e.templatePointsGroupeds)
+            .expand((element) => element)
+            .toList();
+
+    for (final point in allPoints) {
+      if (!recordedById.containsKey(point.id)) continue;
+      final value = recordedById[point.id];
+      if (value == null || value.toString().isEmpty) continue;
+      if (point.gmaoMonitoreoSelector != null) {
+        point.gmaoMonitoreoSelector!.updateChoiced(value);
+      } else {
+        point.controller.text = value.toString();
+      }
+    }
+
+    if (mounted) setState(() {});
   }
 
   mountedSend() {
@@ -144,18 +211,26 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
 
   Future<void> _sendMonitoringDataOnExit([BuildContext? ctx]) async {
     if (_sentOnExit) return;
+    _sentOnExit = true;
+    await _persistMonitoringData(ctx);
+  }
+
+  /// Persiste el estado actual del monitoreo sin marcar el "envío de salida".
+  /// Se usa al cambiar de monitoreo/activo para guardar la info previa.
+  Future<void> _persistMonitoringData([BuildContext? ctx]) async {
     final form = _buildFormData();
     if (form == null) return;
-    _sentOnExit = true;
     try {
-      await GetHttpClientCustom().postDio(
+      final a = await GetHttpClientCustom().postDio(
         context: ctx ?? context,
         loader: false,
-        urlPath:
-            'api/v1/gmao/monitoring/log?uid=gmao_view_technical&partial=true',
+        urlPath: 'api/v1/gmao/monitoring/log/update',
         jsonData: FormData.fromMap(form),
       );
-    } catch (_) {}
+      print('Monitoreo persistido: $a');
+    } on DioException catch (e) {
+      print('Error al persistir monitoreo: $e');
+    }
   }
 
   handleSend() async {
@@ -374,6 +449,9 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
       });
       await carouselController.animateToPage(currentPage,
           duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
+      if (mounted) {
+        _sendMonitoringDataOnExit(context);
+      }
       // if (mounted) {
       //   FocusScope.of(context).requestFocus(validator.first.focusNode);
       // }
@@ -731,9 +809,19 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
                           .every((e) => e.individualAssetId == null)
                   ? 'Grupo de medición'
                   : 'Activo',
-              onChanged: (a) {
+              onChanged: (a) async {
+                if (a == selectedGroupKey) return;
+                // Muestra el loader mientras se guarda y se reconstruye el carrusel.
+                setState(() => _changingGroup = true);
+                // Guarda la info del monitoreo previo antes de cambiar al siguiente.
+                await _persistMonitoringData(context);
+                if (!mounted) return;
                 setState(() {
                   selectedGroupKey = a;
+                });
+                // Oculta el loader una vez que el carrusel reconstruyó sus items.
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) setState(() => _changingGroup = false);
                 });
               },
               items: gmaoMonitoreoInterfaceFull == null
@@ -829,12 +917,17 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
           //   padding: const EdgeInsets.symmetric(horizontal: 16.0),
           //   child:
           // ),
-          CarouselSliderComponent(
-            items: listMediciones(),
-            pageSnapping: true,
-            viewportFraction: 1,
-            pageController: carouselController,
-          ),
+          _changingGroup
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 40),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              : CarouselSliderComponent(
+                  items: listMediciones(),
+                  pageSnapping: true,
+                  viewportFraction: 1,
+                  pageController: carouselController,
+                ),
           ButtonFilledIconTextComponent(
               iconAlignment: IconAlignment.start,
               textContent: 'Buscar siguiente Medición',

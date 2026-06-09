@@ -478,18 +478,22 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
         final currentKey = keys.elementAt(index);
         final currentValue = values.elementAt(index);
 
-        return Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(color: currentValue),
-          ),
-          TextSingleComponent(
-            fontWeight: FontWeight.bold,
-            textContent: currentKey,
-            // colorString: Theme.of(context).colorScheme.onSecondary,
-          ),
-        ]);
+        return Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.center,
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(color: currentValue),
+              ),
+              TextSingleComponent(
+                fontWeight: FontWeight.bold,
+                textContent: currentKey,
+                textAlign: TextAlign.center,
+                // colorString: Theme.of(context).colorScheme.onSecondary,
+              ),
+            ]);
       },
     );
 
@@ -498,6 +502,8 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: mapper,
       ),
     );
