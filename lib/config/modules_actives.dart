@@ -33,12 +33,12 @@ final Map<String, Function(BuildContext context)> modulesActives = {
     RoutesV2().gmaoRequestAdminList(context: context);
   },
   // CAE
-  'workers': (BuildContext context) {
-    RoutesV2().caeWorkerList(context: context);
-  },
-  'businesses': (BuildContext context) {
-    RoutesV2().businessesList(context: context);
-  },
+  // 'workers': (BuildContext context) {
+  //   RoutesV2().caeWorkerList(context: context);
+  // },
+  // 'businesses': (BuildContext context) {
+  //   RoutesV2().businessesList(context: context);
+  // },
   'access': (BuildContext context) {
     RoutesV2().accessFind(context: context);
   },
