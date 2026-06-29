@@ -199,14 +199,23 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
 
   Map _formatElement(dynamic element) {
     final e = element is Map ? element : <String, dynamic>{};
+    final statusValue = e['status'] is Map
+        ? (e['status']['name_status']?.toString() ?? '')
+        : e['status']?.toString() ?? '';
+
+    // Claves de metadatos: el listado las oculta porque listFlex ignora las
+    // que contienen '#'. '#gp_state' solo alimenta el color de la tarjeta;
+    // 'gp_id' identifica la orden para la navegación. El estado NO se fija
+    // aquí como campo visible: si el back lo habilita, se muestra en su
+    // posición de sort_order junto al resto de campos.
     final result = <String, dynamic>{
       'gp_id': e['id'] ?? '',
-      'gp_state': e['status'] is Map
-          ? (e['status']['name_status']?.toString() ?? '')
-          : e['status']?.toString() ?? '',
+      '#gp_state': statusValue,
     };
 
     if (_enabledFields.isEmpty) {
+      // Sin configuración del back: layout por defecto (estado visible).
+      result['gp_state'] = statusValue;
       result['Fecha de inicio'] = e['start_date'] ?? '';
       result['MSDRLS07'] = e['individual']?['asset']?['name_asset'] ?? '';
       result['gp_hours_estimated'] = e['estimated_time'] ?? '';
@@ -218,6 +227,8 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
       result['Tipo de mantenimiento'] =
           e['type']?['name_maintenancetype'] ?? '';
     } else {
+      // Con configuración: los campos se muestran en el orden (sort_order)
+      // que define el back, incluido 'status' si está habilitado.
       for (final field in _enabledFields) {
         final extractor = _kFieldExtractors[field.key];
         result[field.label] = extractor != null ? extractor(e) : '';
@@ -358,7 +369,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                         filterMode: _currentFilterMode,
                       );
                     },
-                    coloring: ColorsCards(key: 'gp_state', colors: {
+                    coloring: ColorsCards(key: '#gp_state', colors: {
                       'En Ejecución': Colors.orange,
                       'En Pausa': Colors.purple,
                       'Completada': Colors.teal,
@@ -420,7 +431,7 @@ class _OfflineOperationsList extends StatelessWidget {
       (raw['status'] is Map
           ? (raw['status'] as Map)['name_status']?.toString()
           : raw['status']?.toString()) ??
-      formatted['gp_state']?.toString() ??
+      formatted['#gp_state']?.toString() ??
       '';
 
   @override
