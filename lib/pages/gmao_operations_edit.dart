@@ -43,7 +43,13 @@ import 'package:provider/provider.dart';
 
 class GmaoOperationsEditPage extends StatefulWidget {
   final int id;
-  const GmaoOperationsEditPage({super.key, required this.id});
+
+  /// Claves de campos habilitados por el config del servidor (ej. 'description',
+  /// 'asset', 'technician'…). Lista vacía = mostrar todos (comportamiento anterior).
+  final List<String> enabledFields;
+
+  const GmaoOperationsEditPage(
+      {super.key, required this.id, this.enabledFields = const []});
 
   @override
   State<GmaoOperationsEditPage> createState() => _GmaoOperationsEditPageState();
@@ -74,9 +80,13 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   TextEditingController requestPerson = TextEditingController();
   TextEditingController level = TextEditingController();
   TextEditingController dateRequest = TextEditingController();
-  // TextEditingController replacement = TextEditingController();
   TextEditingController description = TextEditingController();
   TextEditingController notes = TextEditingController();
+  // Campos adicionales controlados por config
+  TextEditingController titleController = TextEditingController();
+  TextEditingController estimatedTimeController = TextEditingController();
+  TextEditingController maintenanceTypeController = TextEditingController();
+  TextEditingController specialityController = TextEditingController();
   DateTime? pauseTime;
   int hs = 0;
   Timer? timer;
@@ -104,6 +114,13 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     // TODO: implement dispose
     super.dispose();
     detenerTimer();
+  }
+
+  /// Devuelve true si el campo debe mostrarse según el config del servidor.
+  /// Si no hay config (lista vacía) muestra todo (comportamiento anterior).
+  bool _isFieldEnabled(String key) {
+    if (widget.enabledFields.isEmpty) return true;
+    return widget.enabledFields.contains(key);
   }
 
   bool shouldHideComponent(String componentKey, String subKey) {
@@ -670,12 +687,24 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           replacement.clear();
           replacement.addAll(updatedReplacement);
           formRaw = response;
-          requestPerson.text = register['staff']?['fullname'] ?? '';
+          requestPerson.text =
+              register['executor']?['staff']?['fullname']?.toString() ??
+                  register['staff']?['fullname']?.toString() ??
+                  '';
           valuePriority = register['priority_id'];
           valueState = register['status_id'];
           level.text = register['severity']?['name'] ?? '';
           dateRequest.text = register['start_date'] ?? '';
           description.text = register['description_order'] ?? '';
+          titleController.text = register['title']?.toString() ?? '';
+          estimatedTimeController.text =
+              register['estimated_time']?.toString() ?? '';
+          maintenanceTypeController.text =
+              register['type']?['name_maintenancetype']?.toString() ?? '';
+          specialityController.text =
+              register['speciality']?['name_speciality']?.toString() ??
+                  register['speciality']?['name']?.toString() ??
+                  '';
           pauseTime = DateTime.tryParse(register['date_pause_time'] ?? '');
           hs = int.tryParse(register['hs']?.toString() ?? '') ?? 0;
           taskss = normalize;
@@ -1824,6 +1853,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                   }),
             ],
           ),
+          // ── Activo / Monitoreo ──────────────────────────────────────────
           monitoreoInterface is GmaoMonitoreoInterface
               ? Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
@@ -1834,88 +1864,131 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                     label: 'Nombre del monitoreo',
                   ),
                 )
-              : Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: TextFieldComponent(
-                    enabled: false,
-                    controller: assetIndividual,
-                    label: 'MSGNRL09',
-                  ),
-                ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: TextFieldComponent(
-                enabled: false, controller: location, label: 'gp_location'),
-          ),
-          // Padding(
-          //   padding: const EdgeInsets.symmetric(vertical: 6),
-          //   child: TextFieldComponent(
-          //       enabled: false, controller: typeAsset, label: 'MSDRLS12'),
-          // ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Flex(
-              direction: Axis.horizontal,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: TextFieldComponent(
+              : _isFieldEnabled('asset')
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: TextFieldComponent(
                         enabled: false,
-                        controller: requestPerson,
-                        label: 'Solicitante'),
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 6),
-                    child: SelectComponent(
-                        label: 'gp_priority',
-                        value: valuePriority,
-                        items: priority,
-                        onChanged: null),
-                  ),
-                ),
-              ],
+                        controller: assetIndividual,
+                        label: 'MSGNRL09',
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+          // ── Título ─────────────────────────────────────────────────────
+          if (_isFieldEnabled('title') && titleController.text.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: TextFieldComponent(
+                  enabled: false, controller: titleController, label: 'Título'),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Flex(
-              direction: Axis.horizontal,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: SelectComponent(
-                        label: 'gp_state',
-                        value: valueState,
-                        items: state,
-                        onChanged: null),
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 6),
-                    child: TextFieldComponent(
-                        enabled: false, controller: level, label: 'gp_level'),
-                  ),
-                ),
-              ],
+          // ── Ubicación ───────────────────────────────────────────────────
+          if (_isFieldEnabled('building'))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: TextFieldComponent(
+                  enabled: false, controller: location, label: 'gp_location'),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: TextFieldComponent(
-                enabled: false,
-                controller: dateRequest,
-                label: 'gp_request_date'),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: TextFieldComponent(
-                enabled: false, controller: description, label: 'MSINPUT05'),
-          ),
+          // ── Técnico / Prioridad ─────────────────────────────────────────
+          if (_isFieldEnabled('technician') || _isFieldEnabled('priority'))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  if (_isFieldEnabled('technician'))
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                            right: _isFieldEnabled('priority') ? 6 : 0),
+                        child: TextFieldComponent(
+                            enabled: false,
+                            controller: requestPerson,
+                            label: 'Solicitante'),
+                      ),
+                    ),
+                  if (_isFieldEnabled('priority'))
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                            left: _isFieldEnabled('technician') ? 6 : 0),
+                        child: SelectComponent(
+                            label: 'gp_priority',
+                            value: valuePriority,
+                            items: priority,
+                            onChanged: null),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          // ── Estado / Nivel ──────────────────────────────────────────────
+          if (_isFieldEnabled('status'))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: SelectComponent(
+                          label: 'gp_state',
+                          value: valueState,
+                          items: state,
+                          onChanged: null),
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: TextFieldComponent(
+                          enabled: false, controller: level, label: 'gp_level'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          // ── Fecha de inicio ─────────────────────────────────────────────
+          if (_isFieldEnabled('start_date'))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: TextFieldComponent(
+                  enabled: false,
+                  controller: dateRequest,
+                  label: 'gp_request_date'),
+            ),
+          // ── Descripción ─────────────────────────────────────────────────
+          if (_isFieldEnabled('description'))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: TextFieldComponent(
+                  enabled: false, controller: description, label: 'MSINPUT05'),
+            ),
+          // ── Especialidad ────────────────────────────────────────────────
+          if (_isFieldEnabled('speciality'))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: TextFieldComponent(
+                  enabled: false,
+                  controller: specialityController,
+                  label: 'Especialidad'),
+            ),
+          // ── Tiempo estimado ─────────────────────────────────────────────
+          if (_isFieldEnabled('estimated_time'))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: TextFieldComponent(
+                  enabled: false,
+                  controller: estimatedTimeController,
+                  label: 'Tiempo estimado'),
+            ),
+          // ── Tipo de mantenimiento ───────────────────────────────────────
+          if (_isFieldEnabled('maintenance_type'))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: TextFieldComponent(
+                  enabled: false,
+                  controller: maintenanceTypeController,
+                  label: 'Tipo de mantenimiento'),
+            ),
           Padding(
             padding: const EdgeInsets.only(bottom: 80),
             child: Wrap(

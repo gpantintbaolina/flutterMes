@@ -93,6 +93,9 @@ class _LoginPageState extends State<LoginPage> {
   @override
   void initState() {
     super.initState();
+    // El usuario llegó al login: permitir futuras redirecciones por sesión
+    // expirada (el guard evita apilar LoginPages durante el redirect).
+    isHandlingSessionExpired = false;
   }
 
   @override

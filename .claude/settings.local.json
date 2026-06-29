@@ -46,7 +46,12 @@
       "mcp__android-emulator__wait_for_ui_stable",
       "mcp__android-emulator__get_ui_tree",
       "mcp__android-emulator__get_clickable_elements",
-      "Bash(curl *)"
+      "Bash(curl *)",
+      "mcp__android-emulator__wait_for_element_gone",
+      "Bash(python -c \"import sys,json; data=json.load\\(sys.stdin\\); items=data.get\\('data',{}\\).get\\('data',[]\\); item=items[0] if items else {}; print\\(json.dumps\\({k: item.get\\(k\\) for k in ['id','staff_id','executor_id','staff','executor','speciality','speciality_id']}, indent=2, ensure_ascii=False\\)\\)\")",
+      "Bash(adb shell *)",
+      "mcp__android-emulator__launch_app",
+      "Bash(adb logcat *)"
     ]
   },
   "enabledMcpjsonServers": [

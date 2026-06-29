@@ -395,7 +395,7 @@ class _CaeAccessPageState extends State<CaeAccessPage> {
     }
 
     final eqRes = await GetHttpClientCustom()
-        .getDio(context: context, urlPath: 'api/v1/prl/cae/equipment/$id');
+        .getDio(context: context, urlPath: 'api/v1/prl/cae/equipments/$id');
     final info = Map<String, dynamic>.from(eqRes['data'] ?? eqRes);
     final biz = info['business'] as Map?;
     final businessStatusBool =
@@ -406,7 +406,7 @@ class _CaeAccessPageState extends State<CaeAccessPage> {
       final missingRes = await GetHttpClientCustom().getDio(
         context: context,
         urlPath:
-            'api/v1/prl/cae/business/missingdocs/${info['prl_cae_business_id']}',
+            'api/v1/prl/cae/businesses/documents/${info['prl_cae_business_id']}',
       );
       final missingList = missingRes['data'] ?? missingRes;
       if (missingList is List) {
@@ -425,7 +425,7 @@ class _CaeAccessPageState extends State<CaeAccessPage> {
     // GET equipment/documents/{id}
     final docsRes = await GetHttpClientCustom().getDio(
       context: context,
-      urlPath: 'api/v1/prl/cae/equipment/documents/$id',
+      urlPath: 'api/v1/prl/cae/equipments/documents/$id',
     );
     final docsRaw = docsRes['data'];
     final docsList =

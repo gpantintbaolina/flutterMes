@@ -52,7 +52,8 @@ class _IntroAppState extends State<IntroApp> {
           )
           .timeout(
             NetworkConstants.requestTimeout,
-            onTimeout: () => throw TimeoutException(NetworkConstants.timeoutMessage),
+            onTimeout: () =>
+                throw TimeoutException(NetworkConstants.timeoutMessage),
           );
       if (!mounted) return;
       RoutesV2().dashboardPage(context: context);
@@ -64,7 +65,14 @@ class _IntroAppState extends State<IntroApp> {
         } catch (_) {}
       }
       if (!mounted) return;
-      // Redirigir al dashboard para que la app no cierre; el usuario puede usar modo offline
+      // Sesión expirada: el cliente HTTP ya limpió el stack y redirigió al
+      // login. No empujar el dashboard encima (causaba el dashboard "pegado").
+      if (e == 'Tu sesión ha expirado' || isHandlingSessionExpired) {
+        RoutesV2().logIn(context: context);
+        return;
+      }
+      ;
+      // Otros errores (timeout, sin red): ir al dashboard para uso offline.
       RoutesV2().dashboardPage(context: context);
     }
   }

@@ -235,12 +235,15 @@ class RoutesV2 {
   }
 
   gmaoViewTechnicalTimers(
-      {required BuildContext context, required int id}) async {
+      {required BuildContext context,
+      required int id,
+      List<String> enabledFields = const []}) async {
     await Navigator.push(
         context,
         CupertinoPageRoute(
             builder: (context) => GmaoOperationsEditPage(
                   id: id,
+                  enabledFields: enabledFields,
                 )));
   }
 

@@ -6,15 +6,43 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_application_1/config/app_navigator.dart';
 import 'package:flutter_application_1/config/domain.dart';
-import 'package:flutter_application_1/config/routes.dart';
 import 'package:flutter_application_1/hooks/close_dialog.dart';
 import 'package:flutter_application_1/hooks/is_json.dart';
 import 'package:flutter_application_1/hooks/loader.dart';
-import 'package:flutter_application_1/hooks/user.dart';
+import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
 
 import 'package:provider/provider.dart';
+
+/// Evita apilar múltiples LoginPage cuando varias peticiones devuelven 401
+/// simultáneamente (p.ej. al cargar el dashboard). Se reinicia en
+/// LoginPage.initState una vez que el usuario llega a la pantalla de login.
+bool isHandlingSessionExpired = false;
+
+/// Redirige al login limpiando TODO el stack de navegación. Centralizado y
+/// con guard de reentrada para que N respuestas 401 concurrentes solo
+/// disparen una redirección (sin apilar LoginPages ni dejar loaders colgados).
+Future<void> redirectToLoginOnSessionExpired(BuildContext context) async {
+  if (isHandlingSessionExpired) return;
+  isHandlingSessionExpired = true;
+  await Provider.of<SharedPreferencesProvider>(context, listen: false).close();
+  final nav = navigatorKey.currentState;
+  if (nav == null) {
+    // El navigator aún no está montado: liberar el guard para poder
+    // reintentar más tarde y no dejar la app en negro/pegada.
+    isHandlingSessionExpired = false;
+    return;
+  }
+  // pushAndRemoveUntil limpia TODO el stack (incluido cualquier loader/diálogo
+  // abierto) y deja LoginPage como única ruta. No usar closeDialog aquí: hace
+  // pop a ciegas y puede sacar la página real dejando la pantalla en negro.
+  nav.pushAndRemoveUntil(
+    MaterialPageRoute(builder: (_) => const LoginPage()),
+    (route) => false,
+  );
+}
 
 class GetHttpClientCustom {
   final HttpClient httpClient = HttpClient();
@@ -23,17 +51,14 @@ class GetHttpClientCustom {
   urlTokenDie(
       {required int resStatus,
       required BuildContext context,
+      redirectToLoginInComponent = false,
       required Map map}) async {
     if (resStatus == 401 || resStatus == 302) {
       // ignore: use_build_context_synchronously
-
-      // Navigator.popUntil(context, (a) {
-      //   return a.settings.name == 'introApp';
-      // });
-      await currentUser(context: context).close();
-      RoutesV2().logIn(context: context);
-      // Navigator.of(context).
-      // Navigator.of(context).pushNamed('/login');
+      if (redirectToLoginInComponent == true) {
+      } else {
+        await redirectToLoginOnSessionExpired(context);
+      }
       throw 'Tu sesión ha expirado';
     } else {
       throw map['errors']?['description'] ??
@@ -45,8 +70,7 @@ class GetHttpClientCustom {
   urlDioDie(
       {required BuildContext context,
       required RequestOptions requestOptions}) async {
-    await currentUser(context: context).close();
-    RoutesV2().logIn(context: context);
+    await redirectToLoginOnSessionExpired(context);
     throw DioException(
         message: 'Tu sesión ha expirado', requestOptions: requestOptions);
   }
@@ -66,9 +90,20 @@ class GetHttpClientCustom {
               data: utf8.decode(options.data)));
         },
         onError: (options, handler) async {
-          final int statusCode = options.response!.statusCode ?? 500;
-          final errorBack = utf8.decode(options.response?.data);
-          print('Error back: $errorBack');
+          // options.response puede ser null en errores de red/redirect sin cuerpo
+          final int statusCode = options.response?.statusCode ?? 0;
+          if (statusCode == 0) {
+            // Sin respuesta del servidor (timeout, SSL, redirect sin body, etc.)
+            return handler.reject(
+              DioException(
+                  requestOptions: options.requestOptions,
+                  response: options.response,
+                  message: 'Sin conexión con el servidor. Verifica tu red.'),
+            );
+          }
+          final errorBack = options.response?.data != null
+              ? utf8.decode(options.response!.data)
+              : '';
           if (statusCode >= 500) {
             return handler.reject(
               DioException(
@@ -78,11 +113,10 @@ class GetHttpClientCustom {
                       'Error desconocido. En caso de persistir contacte nuestro equipo de soporte'),
             );
           } else {
-            final String ab = utf8.decode(options.response!.data);
             return handler.reject(
               DioException(
                   requestOptions: options.requestOptions,
-                  message: ab,
+                  message: errorBack,
                   response: options.response),
             );
           }
@@ -119,8 +153,7 @@ class GetHttpClientCustom {
         // ignore: use_build_context_synchronously
         closeDialog(context);
       }
-      final int statusCode = e.response!.statusCode ?? 500;
-
+      final int statusCode = e.response?.statusCode ?? 0;
       if (statusCode == 401 || statusCode == 302) {
         // ignore: use_build_context_synchronously
         await urlDioDie(context: context, requestOptions: e.requestOptions);
@@ -161,7 +194,7 @@ class GetHttpClientCustom {
         // ignore: use_build_context_synchronously
         closeDialog(context);
       }
-      final int statusCode = e.response!.statusCode ?? 500;
+      final int statusCode = e.response?.statusCode ?? 0;
       if (statusCode == 401 || statusCode == 302) {
         // ignore: use_build_context_synchronously
         await urlDioDie(context: context, requestOptions: e.requestOptions);
@@ -202,14 +235,12 @@ class GetHttpClientCustom {
         // ignore: use_build_context_synchronously
         closeDialog(context);
       }
-      final int statusCode = e.response!.statusCode ?? 500;
+      final int statusCode = e.response?.statusCode ?? 0;
       if (statusCode == 401 || statusCode == 302) {
         // ignore: use_build_context_synchronously
         await urlDioDie(context: context, requestOptions: e.requestOptions);
       } else {
-        print('${e.response!.data}');
-        // ignore: use_rethrow_when_possible
-        throw e;
+        rethrow;
       }
     }
   }
@@ -241,7 +272,7 @@ class GetHttpClientCustom {
       if (statusCode == 401 || statusCode == 302) {
         await urlDioDie(context: context, requestOptions: e.requestOptions);
       } else {
-        throw e;
+        rethrow;
       }
     }
   }
@@ -273,7 +304,7 @@ class GetHttpClientCustom {
       if (statusCode == 401 || statusCode == 302) {
         await urlDioDie(context: context, requestOptions: e.requestOptions);
       } else {
-        throw e;
+        rethrow;
       }
     }
   }
@@ -309,7 +340,7 @@ class GetHttpClientCustom {
         // ignore: use_build_context_synchronously
         closeDialog(context);
       }
-      final int statusCode = e.response!.statusCode ?? 500;
+      final int statusCode = e.response?.statusCode ?? 0;
       if (statusCode == 401 || statusCode == 302) {
         // ignore: use_build_context_synchronously
         await urlDioDie(context: context, requestOptions: e.requestOptions);
@@ -352,6 +383,7 @@ class GetHttpClientCustom {
       {required BuildContext context,
       required urlPath,
       loader = true,
+      redirectToLoginInComponent = true,
       required mounted}) async {
     final tokenUser =
         Provider.of<SharedPreferencesProvider>(context, listen: false).tokenNew;
@@ -389,6 +421,7 @@ class GetHttpClientCustom {
         final Map map = reply.toLowerCase().contains('<!doctype html>')
             ? {}
             : jsonDecode(reply);
+
         await urlTokenDie(
             resStatus: response.statusCode, context: context, map: map);
       }

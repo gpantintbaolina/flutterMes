@@ -8,7 +8,59 @@ import 'package:flutter_application_1/provider/connectivity_provider.dart';
 import 'package:flutter_application_1/provider/mes_data_table_tools.dart';
 import 'package:flutter_application_1/provider/tenant_client.dart';
 import 'package:flutter_application_1/repository/gmao_offline_repository.dart';
+import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:provider/provider.dart';
+
+// ── Field extractors: config key → raw API value ─────────────────────────────
+
+typedef _FieldExtractor = String Function(Map element);
+
+final Map<String, _FieldExtractor> _kFieldExtractors = {
+  'code': (e) => e['id']?.toString() ?? '',
+  'title': (e) => e['title']?.toString() ?? '',
+  'description': (e) => e['description_order']?.toString() ?? '',
+  'status': (e) => e['status'] is Map
+      ? (e['status']['name_status']?.toString() ?? '')
+      : e['status']?.toString() ?? '',
+  'priority': (e) => e['priority'] is Map
+      ? (e['priority']['name_priority']?.toString() ?? '')
+      : e['priority']?.toString() ?? '',
+  'asset': (e) => e['individual']?['asset']?['name_asset']?.toString() ?? '',
+  'start_date': (e) => e['start_date']?.toString() ?? '',
+  'technician': (e) =>
+      e['executor']?['staff']?['fullname']?.toString() ??
+      e['staff']?['fullname']?.toString() ??
+      '',
+  'speciality': (e) =>
+      e['speciality']?['name_speciality']?.toString() ??
+      e['speciality']?['name']?.toString() ??
+      '',
+  'building': (e) =>
+      e['individual']?['asset']?['buildingtwo']?.toString() ??
+      e['individual']?['codeCompany']?.toString() ??
+      '',
+  'estimated_time': (e) => e['estimated_time']?.toString() ?? '',
+  'maintenance_type': (e) =>
+      e['type']?['name_maintenancetype']?.toString() ?? '',
+};
+
+// ── Config models ─────────────────────────────────────────────────────────────
+
+class _DynTab {
+  const _DynTab({required this.key, required this.label});
+  final String key;
+  final String label;
+}
+
+class _CardField {
+  const _CardField(
+      {required this.key, required this.label, required this.sortOrder});
+  final String key;
+  final String label;
+  final int sortOrder;
+}
+
+// ── Page ──────────────────────────────────────────────────────────────────────
 
 class GmaoOperationsPage extends StatefulWidget {
   const GmaoOperationsPage({super.key});
@@ -18,7 +70,8 @@ class GmaoOperationsPage extends StatefulWidget {
 }
 
 class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
-  final List<_OpTab> _tabs = const [
+  // Hardcoded fallback tabs used when the API returns no enabled tabs
+  static const List<_OpTab> _defaultTabs = [
     _OpTab(
       label: 'Mis OTs',
       icon: Icons.timelapse_rounded,
@@ -34,51 +87,146 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
       filterMode: 'list',
     ),
   ];
+
+  // Config loaded from API
+  bool _configsLoaded = false;
+  List<_DynTab> _dynTabs = [];
+  List<_CardField> _enabledFields = [];
+
+  // Runtime state
   int _selectedTab = 0;
   String simpleFilter = '';
   String urlGetDynamic = 'api/v1/gmao/order2/app/list';
   String moreFiltersDynamic = '';
   bool reloader = true;
-  bool reset = true;
   int _syncTrigger = 0;
 
-  _OpTab get _currentTab => _tabs[_selectedTab];
+  bool get _hasDynTabs => _dynTabs.isNotEmpty;
+
+  String get _currentFilterMode => _hasDynTabs
+      ? _dynTabs[_selectedTab].key
+      : _defaultTabs[_selectedTab].filterMode;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadConfigs();
+      _maybeSyncQueue();
+    });
+  }
+
+  // ── Config loading ──────────────────────────────────────────────────────────
+
+  Future<void> _loadConfigs() async {
+    if (!mounted) return;
+    try {
+      final client = GetHttpClientCustom();
+      final results = await Future.wait<dynamic>([
+        client.getDio(
+            context: context,
+            loader: false,
+            urlPath: 'api/v1/gmao/app-tab-config'),
+        client.getDio(
+            context: context,
+            loader: false,
+            urlPath: 'api/v1/gmao/app-card-field-config'),
+      ]);
+
+      // Parse tabs
+      final tabRaw = results[0];
+      final tabList = tabRaw is List
+          ? tabRaw
+          : (tabRaw is Map && tabRaw['data'] is List
+              ? tabRaw['data']
+              : <dynamic>[]);
+      final enabledTabs = (tabList as List)
+          .where((t) => t['enabled'] == true)
+          .map((t) =>
+              _DynTab(key: t['key'] as String, label: t['label'] as String))
+          .toList();
+
+      // Parse card fields
+      final fieldRaw = results[1];
+      final fieldList = fieldRaw is List
+          ? fieldRaw
+          : (fieldRaw is Map && fieldRaw['data'] is List
+              ? fieldRaw['data']
+              : <dynamic>[]);
+      final enabledFields = (fieldList as List)
+          .where((f) => f['enabled'] == true)
+          .map((f) => _CardField(
+                key: f['key'] as String,
+                label: f['label'] as String,
+                sortOrder: (f['sort_order'] as num?)?.toInt() ?? 0,
+              ))
+          .toList()
+        ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+
+      if (!mounted) return;
+      setState(() {
+        _dynTabs = enabledTabs;
+        _enabledFields = enabledFields;
+        _configsLoaded = true;
+        if (enabledTabs.isNotEmpty) {
+          urlGetDynamic = 'api/v1/gmao/order2/app/tabs';
+          moreFiltersDynamic = '&tab=${enabledTabs[0].key}';
+          _selectedTab = 0;
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => _configsLoaded = true);
+    }
+  }
+
+  // ── Tab selection ───────────────────────────────────────────────────────────
 
   void _selectTab(int index) {
     if (_selectedTab == index) return;
     setState(() {
       _selectedTab = index;
-      urlGetDynamic = _tabs[index].url;
-      moreFiltersDynamic = _tabs[index].moreFilters;
+      if (_hasDynTabs) {
+        urlGetDynamic = 'api/v1/gmao/order2/app/tabs';
+        moreFiltersDynamic = '&tab=${_dynTabs[index].key}';
+      } else {
+        urlGetDynamic = _defaultTabs[index].url;
+        moreFiltersDynamic = _defaultTabs[index].moreFilters;
+      }
     });
   }
 
-  Widget _buildTabs() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          for (int i = 0; i < _tabs.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: _TabPill(
-                label: _tabs[i].label,
-                icon: _tabs[i].icon,
-                selected: _selectedTab == i,
-                onTap: () => _selectTab(i),
-              ),
-            ),
-        ],
-      ),
-    );
+  // ── Format element (dynamic or fallback) ────────────────────────────────────
+
+  Map _formatElement(dynamic element) {
+    final e = element is Map ? element : <String, dynamic>{};
+    final result = <String, dynamic>{
+      'gp_id': e['id'] ?? '',
+      'gp_state': e['status'] is Map
+          ? (e['status']['name_status']?.toString() ?? '')
+          : e['status']?.toString() ?? '',
+    };
+
+    if (_enabledFields.isEmpty) {
+      result['Fecha de inicio'] = e['start_date'] ?? '';
+      result['MSDRLS07'] = e['individual']?['asset']?['name_asset'] ?? '';
+      result['gp_hours_estimated'] = e['estimated_time'] ?? '';
+      result['Solicitante'] = e['staff']?['fullname'] ?? '';
+      result['gp_priority'] = e['priority'] is Map
+          ? (e['priority']['name_priority'] ?? '')
+          : e['priority'] ?? '';
+      result['MSINPUT05'] = e['description_order'] ?? '';
+      result['Tipo de mantenimiento'] =
+          e['type']?['name_maintenancetype'] ?? '';
+    } else {
+      for (final field in _enabledFields) {
+        final extractor = _kFieldExtractors[field.key];
+        result[field.label] = extractor != null ? extractor(e) : '';
+      }
+    }
+    return result;
   }
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeSyncQueue());
-  }
+  // ── Sync ────────────────────────────────────────────────────────────────────
 
   Future<void> _maybeSyncQueue() async {
     if (!mounted) return;
@@ -119,31 +267,45 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
           child: IconButton(
             icon: const Icon(Icons.sync),
             tooltip: 'Sincronizar $count cambios ahora',
-            onPressed: () async {
-              await _maybeSyncQueue();
-            },
+            onPressed: _maybeSyncQueue,
           ),
         );
       },
     );
   }
 
-  Map formatElement(dynamic element) {
-    return {
-      'gp_id': element['id'] ?? '',
-      'Fecha de inicio': element['start_date'] ?? '',
-      'MSDRLS07': element['individual']?['asset']?['name_asset'] ?? '',
-      'gp_hours_estimated': element['estimated_time'] ?? '',
-      'Solicitante': element['staff']?['fullname'] ?? '',
-      'gp_priority': element['priority']?['name_priority'] ?? '',
-      'MSINPUT05': element['description_order'] ?? '',
-      'Tipo de mantenimiento': element['type']?['name_maintenancetype'] ?? '',
-      'gp_state': element['status']?['name_status'] ?? ''
-    };
+  Widget _buildTabs() {
+    final int tabCount = _hasDynTabs ? _dynTabs.length : _defaultTabs.length;
+    if (tabCount <= 1) return const SizedBox.shrink();
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          for (int i = 0; i < tabCount; i++)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _TabPill(
+                label: _hasDynTabs ? _dynTabs[i].label : _defaultTabs[i].label,
+                icon:
+                    _hasDynTabs ? Icons.list_alt_rounded : _defaultTabs[i].icon,
+                selected: _selectedTab == i,
+                onTap: () => _selectTab(i),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!_configsLoaded) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return Selector<ConnectivityProvider, bool>(
       selector: (_, c) => c.isOnline,
       builder: (context, isOnline, _) {
@@ -165,15 +327,19 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                         : {'Fin de Jornada': Colors.green},
                   };
                   return _OfflineOperationsList(
-                    format: formatElement,
+                    format: _formatElement,
                     onTap: (element) async {
                       await RoutesV2().gmaoViewTechnicalTimers(
-                          id: element['gp_id'], context: context);
+                          id: element['gp_id'],
+                          context: context,
+                          enabledFields:
+                              _enabledFields.map((f) => f.key).toList());
                       setState(() => reloader = !reloader);
                     },
-                    filterMode: _currentTab.filterMode,
+                    filterMode: _currentFilterMode,
                     repository: repo,
                     statusColors: statusColors,
+                    enabledFields: _enabledFields,
                   );
                 }
                 return PopScope(
@@ -181,6 +347,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                     codeTitle: 'Órdenes pendientes',
                     urlGet: urlGetDynamic,
                     moreFilters: moreFiltersDynamic,
+                    showReloadButton: true,
                     widgetsAppbar: [_buildSyncButton(repo)],
                     simpleFilter: simpleFilter,
                     reload: reloader,
@@ -188,7 +355,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                     onListLoaded: (list) {
                       repo.saveOrdersListToCache(
                         list.map((e) => Map<String, dynamic>.from(e)).toList(),
-                        filterMode: _currentTab.filterMode,
+                        filterMode: _currentFilterMode,
                       );
                     },
                     coloring: ColorsCards(key: 'gp_state', colors: {
@@ -199,25 +366,26 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                       ...tenantClientProvider.hasToHideComponent(
                               'gmao_operations_list', 'btn_fin_de_jornada')
                           ? {}
-                          : {
-                              'Fin de Jornada': Colors.green,
-                            }
+                          : {'Fin de Jornada': Colors.green}
                     }),
                     onClick: (element) async {
                       await RoutesV2().gmaoViewTechnicalTimers(
-                          id: element['gp_id'], context: context);
+                          id: element['gp_id'],
+                          context: context,
+                          enabledFields:
+                              _enabledFields.map((f) => f.key).toList());
                       setState(() => reloader = !reloader);
                     },
                     listHeadersWidgets: [
                       tenantClientProvider.hasToHideComponent(
                               'gmao_operations_list', 'tab_list')
-                          ? SizedBox.shrink()
+                          ? const SizedBox.shrink()
                           : Padding(
                               padding: const EdgeInsets.all(8.0),
                               child: _buildTabs(),
                             )
                     ],
-                    format: formatElement,
+                    format: _formatElement,
                   ),
                 );
               },
@@ -229,7 +397,8 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
   }
 }
 
-/// Lista de órdenes desde caché cuando no hay conexión.
+// ── Offline list ──────────────────────────────────────────────────────────────
+
 class _OfflineOperationsList extends StatelessWidget {
   const _OfflineOperationsList({
     required this.format,
@@ -237,6 +406,7 @@ class _OfflineOperationsList extends StatelessWidget {
     required this.filterMode,
     required this.repository,
     required this.statusColors,
+    this.enabledFields = const [],
   });
 
   final Map Function(dynamic) format;
@@ -244,6 +414,14 @@ class _OfflineOperationsList extends StatelessWidget {
   final String filterMode;
   final GmaoOfflineRepository repository;
   final Map<String, Color> statusColors;
+  final List<_CardField> enabledFields;
+
+  String _statusFrom(Map raw, Map formatted) =>
+      (raw['status'] is Map
+          ? (raw['status'] as Map)['name_status']?.toString()
+          : raw['status']?.toString()) ??
+      formatted['gp_state']?.toString() ??
+      '';
 
   @override
   Widget build(BuildContext context) {
@@ -278,38 +456,51 @@ class _OfflineOperationsList extends StatelessWidget {
             itemBuilder: (context, index) {
               final raw = list[index];
               final formatted = format(raw);
-              // ID: desde raw (caché) o desde formatted
               final orderId =
                   raw['id']?.toString() ?? formatted['gp_id']?.toString() ?? '';
-              // Estado: puede venir como objeto {name_status: '...'} o como string
-              final status = (raw['status'] is Map
-                      ? (raw['status'] as Map)['name_status']?.toString()
-                      : raw['status']?.toString()) ??
-                  formatted['gp_state']?.toString() ??
-                  '';
-              final location = formatted['MSDRLS07']?.toString() ??
-                  raw['individual']?['asset']?['name_asset']?.toString() ??
-                  '';
+              final status = _statusFrom(raw, formatted);
               final cardColor =
                   statusColors[status] ?? Theme.of(context).colorScheme.surface;
+
+              final String titleText;
+              final String subtitleText;
+
+              if (enabledFields.isEmpty) {
+                // Fallback to default layout
+                final location = formatted['MSDRLS07']?.toString() ??
+                    raw['individual']?['asset']?['name_asset']?.toString() ??
+                    '';
+                titleText = formatted['MSINPUT05']?.toString() ?? 'Orden';
+                subtitleText = orderId.isNotEmpty
+                    ? 'ID $orderId · $status · $location'
+                    : '$status · $location';
+              } else {
+                // Dynamic layout: build rows from enabled fields in sort_order
+                final rows = enabledFields
+                    .map((f) {
+                      final extractor = _kFieldExtractors[f.key];
+                      final value = extractor != null ? extractor(raw) : '';
+                      return value.isNotEmpty ? '${f.label}: $value' : null;
+                    })
+                    .whereType<String>()
+                    .toList();
+                titleText = rows.isNotEmpty
+                    ? rows.first
+                    : (orderId.isNotEmpty ? 'OT $orderId' : 'Orden');
+                subtitleText =
+                    rows.length > 1 ? rows.skip(1).join('\n') : status;
+              }
+
               return Card(
                 margin: const EdgeInsets.only(bottom: 12),
                 elevation: 0,
                 surfaceTintColor: Colors.transparent,
                 color: cardColor,
                 child: ListTile(
-                  title: Text(
-                    formatted['MSINPUT05']?.toString() ?? 'Orden',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    orderId.isNotEmpty
-                        ? 'ID $orderId · $status · $location'
-                        : '$status · $location',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  title: Text(titleText,
+                      maxLines: 2, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(subtitleText,
+                      maxLines: 3, overflow: TextOverflow.ellipsis),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => onTap(formatted),
                 ),
@@ -322,7 +513,8 @@ class _OfflineOperationsList extends StatelessWidget {
   }
 }
 
-/// Modelo de cada pestaña de filtro del listado de órdenes.
+// ── Fallback tab model ────────────────────────────────────────────────────────
+
 class _OpTab {
   const _OpTab({
     required this.label,
@@ -335,15 +527,12 @@ class _OpTab {
   final String label;
   final IconData icon;
   final String url;
-
-  /// Filtros extra que se anexan a la URL (ej. `&justMe=true`).
   final String moreFilters;
-
-  /// Modo de filtrado usado para la caché offline (`app/list` o `list`).
   final String filterMode;
 }
 
-/// Pestaña tipo "pill" con animación de selección.
+// ── Tab pill widget ───────────────────────────────────────────────────────────
+
 class _TabPill extends StatelessWidget {
   const _TabPill({
     required this.label,

@@ -39,6 +39,7 @@ class MesDataTablePage extends StatefulWidget {
   final bool? reload;
   final bool? baseApp;
   final bool? showSearch;
+  final bool? showReloadButton;
   final bool? loader;
   final bool? resetPage;
   final String? moreFilters;
@@ -63,6 +64,7 @@ class MesDataTablePage extends StatefulWidget {
       this.listHeadersWidgets,
       this.moreFilters,
       this.loader,
+      this.showReloadButton,
       this.listAll,
       this.longstring,
       this.select,
@@ -519,6 +521,19 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                   goBackBool: true,
                   widgets: [
                     ...?widget.widgetsAppbar,
+                    if (widget.showReloadButton == true)
+                      IconButton(
+                        icon: Icon(Icons.refresh,
+                            color: Theme.of(context).colorScheme.onSecondary),
+                        tooltip: 'Recargar',
+                        onPressed: () {
+                          setState(() {
+                            currentPage = 1;
+                            listCard = [];
+                          });
+                          getList();
+                        },
+                      ),
                     widget.showSearch == null
                         ? TextButton(
                             onPressed: () {

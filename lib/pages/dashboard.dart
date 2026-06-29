@@ -272,15 +272,16 @@ class _DashboardPageState extends State<DashboardPage> {
       //   );
       // }
     } on String catch (e) {
+      // urlTokenDie ya navegó al login cuando es sesión expirada — no reintentar
+      if (e == 'Tu sesión ha expirado') return;
+      if (!mounted) return;
       if (reloadMenu) {
         setState(() {
           reloadMenu = false;
         });
         handleModules();
       } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
-        }
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(e));
       }
     }
   }
