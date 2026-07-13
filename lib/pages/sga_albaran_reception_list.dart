@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 import 'package:flutter_application_1/pages/sga_albaran_reception_detail.dart';
@@ -47,7 +49,7 @@ class _SgaAlbaranReceptionListState extends State<SgaAlbaranReceptionList> {
       'Almacén': warehouse,
       'Nº Pedido': element['n_pedido']?.toString() ?? '',
       'Estado': _statusLabels[status] ?? status ?? '',
-      'Fotos': element['images_count']?.toString() ?? '0',
+      'Fotos': (jsonDecode(element['images_report']) ?? []).length.toString(),
       'Líneas pendientes': '$linesPending',
       '#id': element['id'] is int
           ? element['id']

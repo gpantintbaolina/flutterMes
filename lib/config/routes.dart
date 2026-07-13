@@ -47,6 +47,7 @@ import 'package:flutter_application_1/pages/sga_order_lipasam_sap.dart';
 import 'package:flutter_application_1/pages/sga_order_preparation_form.dart';
 import 'package:flutter_application_1/pages/sga_picking.dart';
 import 'package:flutter_application_1/pages/sga_quarantine_searh.dart';
+import 'package:flutter_application_1/pages/sga_reception_distribution_list.dart';
 import 'package:flutter_application_1/pages/sga_reception_form.dart';
 import 'package:flutter_application_1/pages/sga_reception_list.dart';
 import 'package:flutter_application_1/pages/sga_stock_list.dart';
@@ -287,6 +288,13 @@ class RoutesV2 {
   sgaReceptionsList({required BuildContext context}) {
     Navigator.push(context,
         CupertinoPageRoute(builder: (context) => const SgaReceptionList()));
+  }
+
+  sgaReceptionDistributionList({required BuildContext context}) {
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            builder: (context) => const SgaReceptionDistributionList()));
   }
 
   sgaLocations({required BuildContext context}) {

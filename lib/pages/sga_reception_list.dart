@@ -43,7 +43,14 @@ class _SgaReceptionListState extends State<SgaReceptionList> {
       moreFilters: '&exclude_status=processed',
       reload: reloder,
       longstring: 200,
-      widgetsAppbar: [],
+      widgetsAppbar: [
+        IconButton(
+          icon: const Icon(Icons.call_split, color: Colors.white),
+          tooltip: 'Distribuir recepciones',
+          onPressed: () =>
+              RoutesV2().sgaReceptionDistributionList(context: context),
+        ),
+      ],
       onClick: (element) async {
         handleRegister(element['#all']);
         // await RoutesV2().sgaReceptions(

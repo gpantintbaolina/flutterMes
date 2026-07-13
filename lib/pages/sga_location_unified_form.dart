@@ -270,7 +270,15 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       'slot_id': slotId,
       'observations': _observationsController.text.trim(),
       'articles': _selectedQuantities.entries.map((entry) {
-        return {'stock_id': entry.key, 'quantity': entry.value};
+        final stock = _stocks.firstWhere((s) => s['id'] == entry.key,
+            orElse: () => {});
+        final costCenter =
+            (stock['slot'] as Map?)?['cost_center']?.toString().trim() ?? '';
+        return {
+          'stock_id': entry.key,
+          'quantity': entry.value,
+          'cost_center': costCenter,
+        };
       }).toList(),
       'group_uuid': _qrData,
     });
@@ -971,6 +979,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
         final slotPasillo = slot?['pasillo']?.toString() ?? '';
         final slotAltura = slot?['altura']?.toString() ?? '';
         final slotProfundidad = slot?['profundidad']?.toString() ?? '';
+        final slotCostCenter = slot?['cost_center']?.toString().trim() ?? '';
         final saved = _selectedQuantities[stockId] ?? 0;
         final ctrl = _qtyControllers[stockId] ??
             TextEditingController(text: saved.toString());
@@ -1076,13 +1085,18 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
                   const SizedBox(width: 12),
                   ElevatedButton(
                     onPressed: () async {
+                      final fetchingSlots = StringBuffer(
+                          'api/v1/sga/location/slots/list?paginate=15&warehouse_id=$_selectedWarehouse');
+                      if (slotCostCenter.isNotEmpty) {
+                        fetchingSlots.write(
+                            '&cost_center=${Uri.encodeQueryComponent(slotCostCenter)}');
+                      }
                       final slot = await showModalBottomSheet<Map>(
                         context: context,
                         isScrollControlled: true,
                         builder: (ctx) => SgaSlotsPickerSheet(
                           warehouseId: _selectedWarehouse,
-                          fetchingSlots:
-                              'api/v1/sga/location/slots/free?paginate=15&warehouse_id=$_selectedWarehouse',
+                          fetchingSlots: fetchingSlots.toString(),
                           excludeSlotId: stock['slot_id'],
                         ),
                       );

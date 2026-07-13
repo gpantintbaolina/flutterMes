@@ -271,14 +271,18 @@ void main() {
           'unidadMedida': 'KG',
           'short_desc': 'Cemento',
           'preis': '8.00',
+          'kntp': 'CC-100',
         },
       ];
-      final result = SgaOrderLipasamLogic.buildProductsPayload(positions);
+      final result =
+          SgaOrderLipasamLogic.buildProductsPayload(positions, 'SLOT-1');
       expect(result.length, 1);
       expect(result[0]['code_sku'], 'SKU-01');
       expect(result[0]['quantityValidated'], 5);
       expect(result[0]['unit_measure'], 'KG');
       expect(result[0]['unit_price'], 8.0);
+      expect(result[0]['cost_center'], 'CC-100');
+      expect(result[0]['slot_id'], 'SLOT-1');
     });
 
     test('preis nulo se convierte a 0.0', () {
@@ -291,7 +295,8 @@ void main() {
           'preis': null,
         },
       ];
-      final result = SgaOrderLipasamLogic.buildProductsPayload(positions);
+      final result =
+          SgaOrderLipasamLogic.buildProductsPayload(positions, null);
       expect(result[0]['unit_price'], 0.0);
     });
 
@@ -305,7 +310,8 @@ void main() {
           'preis': 'N/A',
         },
       ];
-      final result = SgaOrderLipasamLogic.buildProductsPayload(positions);
+      final result =
+          SgaOrderLipasamLogic.buildProductsPayload(positions, null);
       expect(result[0]['unit_price'], 0.0);
     });
   });

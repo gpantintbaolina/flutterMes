@@ -206,36 +206,95 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
     // The scanned slot must belong to the task's assigned slots.
     if (match == null) {
       if (!mounted) return;
-      showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          title: Row(children: [
-            Icon(Icons.warning_amber_rounded,
-                color: Colors.orange.shade700, size: 22),
-            const SizedBox(width: 8),
-            const Expanded(
-                child: Text('Ubicación no válida',
-                    style: TextStyle(fontSize: 16))),
-          ]),
-          content: Text(
-            'La ubicación "$code" no pertenece a esta tarea de inventario.\n\nSólo puedes registrar en las ubicaciones asignadas.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cerrar'),
-            ),
-          ],
-        ),
-      );
+      _showInvalidSlotDialog(code);
       return;
     }
 
     // Slot found in the assigned list → expand its card.
     _highlightSlotId.value = match.id;
     // Reset so the same slot can be re-scanned.
+    Future.delayed(
+        const Duration(seconds: 2), () => _highlightSlotId.value = null);
+  }
+
+  void _showInvalidSlotDialog(String code) {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        title: Row(children: [
+          Icon(Icons.warning_amber_rounded,
+              color: Colors.orange.shade700, size: 22),
+          const SizedBox(width: 8),
+          const Expanded(
+              child:
+                  Text('Ubicación no válida', style: TextStyle(fontSize: 16))),
+        ]),
+        content: Text(
+          'La ubicación "$code" no pertenece a esta tarea de inventario.\n\nSólo puedes registrar en las ubicaciones asignadas.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Abre un diálogo con [SlotSearchPicker] para buscar una ubicación por
+  /// código o denominación (alternativa al escaneo de QR).
+  Future<void> _openSlotSearchDialog() async {
+    if (_response == null) return;
+    final result = await showDialog<SlotSearchResult>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        title: const Text('Buscar ubicación', style: TextStyle(fontSize: 16)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SlotSearchPicker(
+            taskId: widget.taskId,
+            onSelected: (r) => Navigator.of(ctx).pop(r),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
+    if (result == null || !mounted) return;
+    await _handleSlotSearchSelected(result);
+  }
+
+  /// Igual que [_openInventoryQrScanner] pero con un slot ya resuelto (sin
+  /// necesidad de escanear ni de golpear `searchable-slots` de nuevo, ya que
+  /// [SlotSearchPicker] ya devuelve el [SlotSearchResult] completo).
+  Future<void> _handleSlotSearchSelected(SlotSearchResult found) async {
+    final task = _response!.task;
+    final slots = _response!.slots;
+
+    if (task.slotScope == 'all') {
+      await _openAddDialogForSlot(found);
+      return;
+    }
+
+    final WorkOrderSlot? match = slots.cast<WorkOrderSlot?>().firstWhere(
+          (s) => s!.id == found.id,
+          orElse: () => null,
+        );
+
+    if (match == null) {
+      if (!mounted) return;
+      _showInvalidSlotDialog(found.code);
+      return;
+    }
+
+    _highlightSlotId.value = match.id;
     Future.delayed(
         const Duration(seconds: 2), () => _highlightSlotId.value = null);
   }
@@ -354,6 +413,11 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
         goBackBool: true,
         widgets: showQrButton
             ? [
+                IconButton(
+                  icon: const Icon(Icons.search, color: Colors.white),
+                  tooltip: 'Buscar ubicación',
+                  onPressed: _openSlotSearchDialog,
+                ),
                 IconButton(
                   icon: const Icon(Icons.qr_code_scanner, color: Colors.white),
                   tooltip: 'Escanear ubicación',

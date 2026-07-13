@@ -94,7 +94,12 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
     }
   }
 
-  Future<Map?> _pickReceptionSlot(dynamic warehouseId) {
+  Future<Map?> _pickReceptionSlot(dynamic warehouseId,
+      {String costCenter = ''}) {
+    final fetchingSlots =
+        StringBuffer('api/v1/sga/location/slots/list?warehouse_id=$warehouseId'
+            '&exclude_dependency_keys=reception,quarantine,crossdocking');
+    fetchingSlots.write('&cost_center=${Uri.encodeQueryComponent(costCenter)}');
     return showModalBottomSheet<Map>(
       context: context,
       isScrollControlled: true,
@@ -103,8 +108,7 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
       ),
       builder: (_) => SgaSlotsPickerSheet(
         warehouseId: warehouseId,
-        fetchingSlots:
-            'api/v1/sga/location/slots/dependency/reception?warehouse_id=$warehouseId',
+        fetchingSlots: fetchingSlots.toString(),
       ),
     );
   }
@@ -292,7 +296,9 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
 
     if (savedText == null || !mounted) return;
 
-    final slot = await _pickReceptionSlot(item['id_warehouse_to']);
+    final costCenter = item['cost_center']?.toString().trim() ?? '';
+    final slot = await _pickReceptionSlot(item['id_warehouse_to'],
+        costCenter: costCenter);
     if (slot == null || !mounted) return;
 
     await _updateGroupState(6, transferId,
@@ -1010,7 +1016,9 @@ extension _TransferCardHelpers on _SgaTransferArticleQrState {
       children: [
         ElevatedButton.icon(
           onPressed: () async {
-            final slot = await _pickReceptionSlot(warehouseToId);
+            final costCenter = item['cost_center']?.toString().trim() ?? '';
+            final slot =
+                await _pickReceptionSlot(warehouseToId, costCenter: costCenter);
             if (slot == null || !mounted) return;
             await _updateGroupState(5, transferId.toString(),
                 saved: qty, slotId: slot['id']);

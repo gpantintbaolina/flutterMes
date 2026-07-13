@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/sga_kit_assemble_sheet.dart';
+import 'package:flutter_application_1/components/sga_return_consumption_sheet.dart';
 import 'package:flutter_application_1/components/sga_stock_transfer_sheet.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
@@ -21,6 +22,8 @@ class _SgaStockListState extends State<SgaStockList>
   late final TabController _tabController;
   bool _kitsReload = false;
   bool _loadingKits = false;
+  final GlobalKey<_ArticulosTabState> _articulosKey =
+      GlobalKey<_ArticulosTabState>();
 
   @override
   void initState() {
@@ -79,6 +82,17 @@ class _SgaStockListState extends State<SgaStockList>
     }
   }
 
+  Future<void> _openReturnConsumptionFlow() async {
+    final result = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const SgaReturnConsumptionSheet(),
+    );
+    if (result == true && mounted) {
+      _articulosKey.currentState?._triggerReload();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
@@ -97,6 +111,12 @@ class _SgaStockListState extends State<SgaStockList>
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
+          if (_tabController.index == 0)
+            IconButton(
+              icon: Icon(Icons.assignment_return_outlined, color: surface),
+              tooltip: 'Devolver consumo',
+              onPressed: _openReturnConsumptionFlow,
+            ),
           if (_tabController.index == 1)
             _loadingKits
                 ? Padding(
@@ -128,7 +148,7 @@ class _SgaStockListState extends State<SgaStockList>
       body: TabBarView(
         controller: _tabController,
         children: [
-          const _ArticulosTab(),
+          _ArticulosTab(key: _articulosKey),
           SgaKitStockTab(reload: _kitsReload),
         ],
       ),
@@ -139,7 +159,7 @@ class _SgaStockListState extends State<SgaStockList>
 // ── Tab Artículos ────────────────────────────────────────────────────────────
 
 class _ArticulosTab extends StatefulWidget {
-  const _ArticulosTab();
+  const _ArticulosTab({super.key});
 
   @override
   State<_ArticulosTab> createState() => _ArticulosTabState();
@@ -147,6 +167,8 @@ class _ArticulosTab extends StatefulWidget {
 
 class _ArticulosTabState extends State<_ArticulosTab> {
   bool _reload = false;
+
+  void _triggerReload() => setState(() => _reload = !_reload);
 
   @override
   Widget build(BuildContext context) {

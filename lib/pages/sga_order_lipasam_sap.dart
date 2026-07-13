@@ -28,16 +28,19 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
+import 'package:flutter_application_1/components/sga_slots_picker_sheet.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:flutter_application_1/services/sap_lipasam.dart';
 import 'package:flutter_application_1/hooks/format_date.dart';
+import 'package:flutter_application_1/hooks/pickup_image.dart';
 import 'package:flutter_application_1/pages/sga_order_lipasam_logic.dart';
 
 /// Pantalla principal del flujo de recepción de pedidos SAP (Lipasam).
@@ -72,6 +75,8 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
   bool _loadingSap = false;
   bool _loadingSubmit = false;
   List<Map<String, dynamic>> _itemsSeleccionados = [];
+  dynamic _selectedSlotId;
+  final List<File> _albaranPhotos = [];
 
   bool _exceedsPending(Map<String, dynamic> sel) =>
       SgaOrderLipasamLogic.exceedsPending(sel);
@@ -79,15 +84,31 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
   bool _hasUnreportedExcesses() =>
       SgaOrderLipasamLogic.hasUnreportedExcesses(_itemsSeleccionados);
 
+  final Set<String> _cantidadOkKeys = {};
+  final Set<String> _precioOkKeys = {};
+
+  String _itemKey(Map<String, dynamic> item) => item['BNFPO']?.toString() ?? '';
+
+  bool _canValidate(Map<String, dynamic> item) {
+    final key = _itemKey(item);
+    return _cantidadOkKeys.contains(key) && _precioOkKeys.contains(key);
+  }
+
   void _showRecibirDialog(Map<String, dynamic> item) {
-    final maxQty =
-        num.tryParse((item['MENGE_PDTE'] ?? '0').toString())?.toInt() ?? 0;
-    int currentQty = maxQty;
-    final ctrl = TextEditingController(text: maxQty.toString());
+    final existing = _itemsSeleccionados.firstWhere(
+      (s) => s['n_position_order'] == item['BNFPO'],
+      orElse: () => {},
+    );
+    int currentQty = existing.isNotEmpty
+        ? num.tryParse((existing['quantity'] ?? '0').toString())?.toInt() ?? 0
+        : 0;
+    final ctrl = TextEditingController(text: currentQty.toString());
     final formKey = GlobalKey<FormState>();
     final primary = Theme.of(context).colorScheme.primary;
     final code = item['MATNR']?.toString() ?? '';
     final desc = item['TXZ01']?.toString() ?? '';
+    final maxQty =
+        num.tryParse((item['MENGE_PDTE'] ?? '0').toString())?.toInt() ?? 0;
 
     showDialog(
       context: context,
@@ -205,6 +226,9 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                         validator: (v) {
                           final n = int.tryParse((v ?? '').trim());
                           if (n == null || n < 0) return 'Número inválido';
+                          if (n == 0) {
+                            return 'La cantidad debe ser mayor a 0';
+                          }
                           return null;
                         },
                       ),
@@ -255,7 +279,9 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () {
-                      if (formKey.currentState?.validate() != true) return;
+                      if (formKey.currentState?.validate() != true) {
+                        return;
+                      }
                       final qty = ctrl.text.trim();
                       setState(() {
                         final entry = {
@@ -266,6 +292,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                           'n_position_order': item['BNFPO'],
                           'cantidad_pendiente': item['MENGE_PDTE'],
                           'preis': item['PREIS'],
+                          'kntp': item['KNTTP'],
                         };
                         final idx = _itemsSeleccionados.indexWhere(
                           (s) => s['n_position_order'] == item['BNFPO'],
@@ -284,10 +311,11 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primary,
                       foregroundColor: Colors.white,
+                      disabledBackgroundColor: Colors.grey.shade300,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8)),
                     ),
-                    child: const Text('Agregar'),
+                    child: const Text('Validar cantidad'),
                   ),
                 ),
               ],
@@ -310,6 +338,22 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
           '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
       setState(() {});
     }
+  }
+
+  Future<dynamic> _pickTemporarySlot() async {
+    final picked = await showModalBottomSheet<Map>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => SgaSlotsPickerSheet(
+        warehouseId: _selectedWarehouse,
+        fetchingSlots:
+            'api/v1/sga/location/slots/dependency/reception?warehouse_id=$_selectedWarehouse',
+      ),
+    );
+    return picked?['id'];
   }
 
   Future<void> _fetchWarehouseOptions() async {
@@ -370,7 +414,8 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
         }
         return;
       }
-      final products = SgaOrderLipasamLogic.buildProductsPayload(pos);
+      final products =
+          SgaOrderLipasamLogic.buildProductsPayload(pos, _selectedSlotId);
       await handleSubmitForProduct(products,
           {'id_albaran': codeAlbaran, 'n_pedido': _orderNumberController.text});
       if (mounted) {
@@ -391,19 +436,35 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
     }
   }
 
+  Future<List<String>> _uploadAlbaranPhotos() async {
+    if (_albaranPhotos.isEmpty) return [];
+    final uploadData = FormData();
+    await multipleFiles(
+        images: _albaranPhotos, formData: uploadData, label: 'files[]');
+    final Response upRes = await GetHttpClientCustom().postDio(
+      context: context,
+      urlPath: 'api/v1/sga/upload/locationsv2',
+      jsonData: uploadData,
+    );
+    final List dataRes = jsonDecode(upRes.data)['data'];
+    return dataRes.map((e) => e.toString()).toList();
+  }
+
   Future<void> handleSubmitForProduct(
       List<Map<String, dynamic>> products, Map<String, dynamic> albaran) async {
     try {
+      final uploadedPaths = await _uploadAlbaranPhotos();
       final formData = FormData.fromMap({
         'date': DateTime.now().toIso8601String(),
         'check_albaran': 1,
         'check_price': 0,
-        'images_report': jsonEncode([]),
+        'images_report': jsonEncode(uploadedPaths),
         'products': jsonEncode(products),
         'warehouse_current_id': _selectedWarehouse,
         'n_pedido': _orderNumberController.text,
         'n_proveedor': _providerNumberController.text,
         'id_albaran': albaran['id_albaran'],
+        'slot_id': _selectedSlotId,
       });
       await GetHttpClientCustom().postDio(
         context: context,
@@ -676,6 +737,18 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                 );
                 return;
               }
+              final slotId = await _pickTemporarySlot();
+              if (slotId == null) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                        content: Text(
+                            'Debe seleccionar la ubicación temporal de los artículos')),
+                  );
+                }
+                return;
+              }
+              _selectedSlotId = slotId;
               await handleSubmitSap();
             }
           },
@@ -903,13 +976,68 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                             _InfoChip(label: 'Base precio', value: peinh),
                         ],
                       ),
+                      const SizedBox(height: 6),
+                      Builder(builder: (_) {
+                        final kntp = item['KNTTP']?.toString().trim() ?? '';
+                        return kntp.isEmpty
+                            ? Text('No tiene centro de costo',
+                                style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontStyle: FontStyle.italic,
+                                    color: Colors.grey.shade500))
+                            : Text('Centro de costo: $kntp',
+                                style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: primary));
+                      }),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _ValidationChip(
+                              label: 'Cantidad correcta',
+                              icon: Icons.scale_outlined,
+                              checked: _cantidadOkKeys.contains(_itemKey(item)),
+                              color: primary,
+                              onChanged: (v) => setState(() {
+                                final key = _itemKey(item);
+                                if (v) {
+                                  _cantidadOkKeys.add(key);
+                                } else {
+                                  _cantidadOkKeys.remove(key);
+                                }
+                              }),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _ValidationChip(
+                              label: 'Precio correcto',
+                              icon: Icons.sell_outlined,
+                              checked: _precioOkKeys.contains(_itemKey(item)),
+                              color: primary,
+                              onChanged: (v) => setState(() {
+                                final key = _itemKey(item);
+                                if (v) {
+                                  _precioOkKeys.add(key);
+                                } else {
+                                  _precioOkKeys.remove(key);
+                                }
+                              }),
+                            ),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 10),
                       const Divider(height: 1),
                       const SizedBox(height: 8),
                       Align(
                         alignment: Alignment.centerRight,
                         child: ElevatedButton.icon(
-                          onPressed: () => _showRecibirDialog(item),
+                          onPressed: _canValidate(item)
+                              ? () => _showRecibirDialog(item)
+                              : null,
                           icon: Icon(
                               isAdded
                                   ? Icons.edit_outlined
@@ -921,6 +1049,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                             backgroundColor:
                                 isAdded ? Colors.grey.shade600 : primary,
                             foregroundColor: Colors.white,
+                            disabledBackgroundColor: Colors.grey.shade300,
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(8)),
                           ),
@@ -1026,6 +1155,73 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
           ),
           const SizedBox(height: 16),
 
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade50,
+              border: Border.all(color: Colors.grey.shade200),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.camera_alt_outlined,
+                        color: Colors.grey.shade700, size: 18),
+                    const SizedBox(width: 8),
+                    Text('Fotografías del albarán',
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.grey.shade800)),
+                    const Spacer(),
+                    Text('${_albaranPhotos.length} foto(s)',
+                        style: TextStyle(
+                            fontSize: 11.5, color: Colors.grey.shade600)),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final File? img = await imageCamera();
+                      if (img != null) {
+                        setState(() => _albaranPhotos.add(img));
+                      }
+                    },
+                    icon: const Icon(Icons.add_a_photo, size: 18),
+                    label: const Text('Tomar foto'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: primary,
+                      side: BorderSide(color: primary.withOpacity(0.4)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
+                ),
+                if (_albaranPhotos.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _albaranPhotos
+                        .map((f) => _PhotoThumb(
+                              child: Image.file(f,
+                                  width: 90, height: 90, fit: BoxFit.cover),
+                              onRemove: () =>
+                                  setState(() => _albaranPhotos.remove(f)),
+                            ))
+                        .toList(),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
           if (_itemsSeleccionados.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
@@ -1044,6 +1240,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
               final pendingNum = num.tryParse(pending) ?? 0;
               final exceeds = qtyNum > pendingNum;
               final reported = sel['reported_excess'] == true;
+              final kntp = sel['kntp']?.toString().trim() ?? '';
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -1097,6 +1294,18 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                         _InfoChip(label: 'Pendiente', value: pending),
                       ],
                     ),
+                    const SizedBox(height: 6),
+                    kntp.isEmpty
+                        ? Text('No tiene centro de costo',
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                fontStyle: FontStyle.italic,
+                                color: Colors.grey.shade500))
+                        : Text('Centro de costo: $kntp',
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: primary)),
                     if (exceeds && !reported)
                       Container(
                         margin: const EdgeInsets.only(top: 8),
@@ -1187,6 +1396,103 @@ class _InfoChip extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ValidationChip extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool checked;
+  final Color color;
+  final ValueChanged<bool> onChanged;
+
+  const _ValidationChip({
+    required this.label,
+    required this.icon,
+    required this.checked,
+    required this.color,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => onChanged(!checked),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        decoration: BoxDecoration(
+          color: checked ? color.withOpacity(0.10) : Colors.grey.shade50,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: checked ? color : Colors.grey.shade300,
+            width: checked ? 1.3 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 160),
+              child: checked
+                  ? Icon(Icons.check_circle,
+                      key: const ValueKey('on'), size: 17, color: color)
+                  : Icon(icon,
+                      key: const ValueKey('off'),
+                      size: 17,
+                      color: Colors.grey.shade500),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: checked ? FontWeight.w700 : FontWeight.w500,
+                  color: checked ? color : Colors.grey.shade600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PhotoThumb extends StatelessWidget {
+  final Widget child;
+  final VoidCallback onRemove;
+
+  const _PhotoThumb({required this.child, required this.onRemove});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: SizedBox(width: 90, height: 90, child: child),
+        ),
+        Positioned(
+          right: 2,
+          top: 2,
+          child: GestureDetector(
+            onTap: onRemove,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.55),
+                shape: BoxShape.circle,
+              ),
+              padding: const EdgeInsets.all(3),
+              child: const Icon(Icons.close, size: 14, color: Colors.white),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

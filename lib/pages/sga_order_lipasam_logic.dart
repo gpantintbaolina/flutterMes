@@ -35,9 +35,8 @@ class SgaOrderLipasamLogic {
       String label;
       if (o is Map) {
         val = o['id'] ?? o['value'] ?? o['code'] ?? o;
-        label =
-            (o['name'] ?? o['label'] ?? o['description'] ?? o['title'] ?? o)
-                .toString();
+        label = (o['name'] ?? o['label'] ?? o['description'] ?? o['title'] ?? o)
+            .toString();
       } else {
         val = o;
         label = o.toString();
@@ -55,8 +54,9 @@ class SgaOrderLipasamLogic {
       List<Map<String, dynamic>> items) {
     return items.map((e) {
       final num? parsed = num.tryParse(e['quantity'].toString());
-      final int qty =
-          parsed == null ? 0 : (parsed is double ? parsed.round() : parsed.toInt());
+      final int qty = parsed == null
+          ? 0
+          : (parsed is double ? parsed.round() : parsed.toInt());
       return {
         'posicion': e['n_position_order'],
         'cantidad': qty,
@@ -64,6 +64,7 @@ class SgaOrderLipasamLogic {
         'codigoArticulo': e['codeSku'],
         'short_desc': e['short_desc'],
         'preis': e['preis'],
+        'kntp': e['kntp'],
       };
     }).toList();
   }
@@ -83,7 +84,7 @@ class SgaOrderLipasamLogic {
   /// Extracts the products payload sent to the backend after a successful
   /// albaran creation.
   static List<Map<String, dynamic>> buildProductsPayload(
-      List<Map<String, dynamic>> positions) {
+      List<Map<String, dynamic>> positions, dynamic slotId) {
     return positions.map((e) {
       return {
         'code_sku': e['codigoArticulo'],
@@ -91,6 +92,8 @@ class SgaOrderLipasamLogic {
         'unit_measure': e['unidadMedida'],
         'short_desc': e['short_desc'],
         'unit_price': double.tryParse(e['preis']?.toString() ?? '0') ?? 0.0,
+        'cost_center': e['kntp'],
+        'slot_id': slotId,
       };
     }).toList();
   }
