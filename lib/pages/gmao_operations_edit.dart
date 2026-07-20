@@ -40,16 +40,21 @@ import 'package:flutter_application_1/provider/tenant_client.dart';
 import 'package:flutter_application_1/repository/gmao_offline_repository.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class GmaoOperationsEditPage extends StatefulWidget {
   final int id;
+  final int idIndividualAsset;
 
   /// Claves de campos habilitados por el config del servidor (ej. 'description',
   /// 'asset', 'technician'…). Lista vacía = mostrar todos (comportamiento anterior).
   final List<String> enabledFields;
 
   const GmaoOperationsEditPage(
-      {super.key, required this.id, this.enabledFields = const []});
+      {super.key,
+      required this.id,
+      required this.idIndividualAsset,
+      this.enabledFields = const []});
 
   @override
   State<GmaoOperationsEditPage> createState() => _GmaoOperationsEditPageState();
@@ -80,6 +85,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   TextEditingController requestPerson = TextEditingController();
   TextEditingController level = TextEditingController();
   TextEditingController dateRequest = TextEditingController();
+  TextEditingController createdAtController = TextEditingController();
   TextEditingController description = TextEditingController();
   TextEditingController notes = TextEditingController();
   // Campos adicionales controlados por config
@@ -128,6 +134,30 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         Provider.of<TenantClientProvider>(context, listen: false);
     return tenantClientProvider.hasToHideComponent(componentKey, subKey);
   }
+
+  /// Tenants para los que se ocultan botones específicos.
+  /// Para ocultar un botón a otro tenant, agrega su nombre (en minúsculas)
+  /// a la lista correspondiente.
+  static const List<String> _hideFinDeJornadaTenants = ['pumsa'];
+  static const List<String> _hideFaltaRecambioTenants = ['pumsa'];
+  static const List<String> _hideSolicitarRecambiosTenants = ['pumsa'];
+  static const List<String> _hideListRecambiosTenants = ['pumsa'];
+  static const List<String> _hideAssetDocButtonsTenants = ['pumsa'];
+
+  /// Whitelist: tenants que SÍ pueden ver la geolocalización ("Cómo llegar").
+  /// Por defecto nadie la ve; solo los tenants de esta lista. Para habilitarla
+  /// a otro tenant, agrega su nombre (en minúsculas).
+  static const List<String> _showGeolocationTenants = ['pumsa'];
+
+  /// Devuelve true si el tenant actual está en [tenants].
+  bool _isTenantHidden(List<String> tenants) {
+    final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
+    final tenancy = user.justTenant.toString().toLowerCase();
+    return tenants.contains(tenancy);
+  }
+
+  /// Whitelist: true si el tenant actual está habilitado (pertenece a [tenants]).
+  bool _isTenantAllowed(List<String> tenants) => _isTenantHidden(tenants);
 
   int? dynamicToInt(dynamic value) {
     if (value == null) {
@@ -241,41 +271,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     }
   }
 
-  Future<void> handleLoadGeolocation(Map register) async {
-    if (register['monitor'] is Map) {
-      if (mounted) {
-        setState(() {
-          latitudeAsset = null;
-          longitudeAsset = null;
-        });
-      }
-      return;
-    }
-
-    final int? individualAssetId = dynamicToInt(
-      register['individual_asset_id'] ?? register['individual']?['id'],
-    );
-    if (individualAssetId == null) {
-      if (mounted) {
-        setState(() {
-          latitudeAsset = null;
-          longitudeAsset = null;
-        });
-      }
-      return;
-    }
-
-    await handleGetGeolocationConfig();
-    if (!(geoAsset2Enabled || geoBuildingEnabled)) {
-      if (mounted) {
-        setState(() {
-          latitudeAsset = null;
-          longitudeAsset = null;
-        });
-      }
-      return;
-    }
-
+  Future<void> handleLoadGeolocation() async {
+    final int individualAssetId = widget.idIndividualAsset;
     try {
       final infoResponse = await GetHttpClientCustom()
           .getDio(
@@ -299,11 +296,11 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           info['location']?['building']?['id'] ?? info['building_id']);
 
       Map<String, dynamic>? geolocation;
-      if (geoAsset2Enabled && asset2Id != null) {
+      if (asset2Id != null) {
         geolocation = await getGeolocationByPath(
             'api/v1/gmao/asset2/$asset2Id/geolocation');
       }
-      if (geolocation == null && geoBuildingEnabled && buildingId != null) {
+      if (geolocation == null && buildingId != null) {
         geolocation = await getGeolocationByPath(
             'api/v1/gmao/building/$buildingId/geolocation');
       }
@@ -325,60 +322,60 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   }
 
   bool canShowGeolocationButton() {
-    if (shouldHideComponent('gmao_operations_edit', 'btn_geolocation')) {
-      return false;
-    }
-    if (!(geoAsset2Enabled || geoBuildingEnabled)) {
-      return false;
-    }
+    // Whitelist por tenant: por defecto nadie ve la geolocalización.
+    print(
+        'canShowGeolocationButton: latitudeAsset=$latitudeAsset, longitudeAsset=$longitudeAsset');
     return latitudeAsset != null && longitudeAsset != null;
   }
 
-  // Future<void> openGoogleMaps() async {
-  //   final lat = latitudeAsset;
-  //   final lng = longitudeAsset;
-  //   if (lat == null || lng == null) {
-  //     snackBarFinalErrorFull(
-  //         context: context, e: 'No hay geolocalización válida para esta orden');
-  //     return;
-  //   }
-  //   try {
-  //     final intent = AndroidIntent(
-  //       action: 'action_view',
-  //       package: 'com.google.android.apps.maps',
-  //       data: 'google.navigation:q=$lat,$lng',
-  //     );
-  //     await intent.launch();
-  //   } catch (e) {
-  //     if (mounted) {
-  //       ScaffoldMessenger.of(context)
-  //           .showSnackBar(snackBarFinalError(e.toString()));
-  //     }
-  //   }
-  // }
+  Future<void> openGoogleMaps() async {
+    final lat = latitudeAsset;
+    final lng = longitudeAsset;
+    if (lat == null || lng == null) {
+      snackBarFinalErrorFull(
+          context: context, e: 'No hay geolocalización válida para esta orden');
+      return;
+    }
+    try {
+      // URL universal oficial de Google Maps: muestra la ubicación exacta en el
+      // mapa (sin iniciar navegación). Abre la app nativa si está instalada, o
+      // el navegador como fallback. El usuario decide si pide la ruta.
+      final Uri mapsUri = Uri.parse(
+          'https://www.google.com/maps/search/?api=1&query=$lat,$lng');
+      await launchUrl(mapsUri, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.toString()));
+      }
+    }
+  }
 
-  // Future<void> openWaze() async {
-  //   final lat = latitudeAsset;
-  //   final lng = longitudeAsset;
-  //   if (lat == null || lng == null) {
-  //     snackBarFinalErrorFull(
-  //         context: context, e: 'No hay geolocalización válida para esta orden');
-  //     return;
-  //   }
-  //   try {
-  //     final intent = AndroidIntent(
-  //       action: 'action_view',
-  //       package: 'com.waze',
-  //       data: 'waze://?ll=$lat,$lng&navigate=yes',
-  //     );
-  //     await intent.launch();
-  //   } catch (e) {
-  //     if (mounted) {
-  //       ScaffoldMessenger.of(context)
-  //           .showSnackBar(snackBarFinalError(e.toString()));
-  //     }
-  //   }
-  // }
+  Future<void> openWaze() async {
+    final lat = latitudeAsset;
+    final lng = longitudeAsset;
+    if (lat == null || lng == null) {
+      snackBarFinalErrorFull(
+          context: context, e: 'No hay geolocalización válida para esta orden');
+      return;
+    }
+    try {
+      // Solo centra el mapa en la ubicación (sin navigate=yes); el usuario
+      // decide si inicia la navegación desde Waze.
+      final Uri wazeUri = Uri.parse('waze://?ll=$lat,$lng');
+      final Uri fallbackUri = Uri.parse('https://waze.com/ul?ll=$lat,$lng');
+      if (await canLaunchUrl(wazeUri)) {
+        await launchUrl(wazeUri, mode: LaunchMode.externalApplication);
+      } else {
+        await launchUrl(fallbackUri, mode: LaunchMode.externalApplication);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(e.toString()));
+      }
+    }
+  }
 
   Future<void> openMapPicker() async {
     if (!mounted) {
@@ -392,23 +389,23 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // ButtonElevatorComponent(
-              //   colorString: Theme.of(context).colorScheme.surface,
-              //   onPressed: () async {
-              //     Navigator.pop(dialogContext);
-              //     await openGoogleMaps();
-              //   },
-              //   child: 'Google Maps',
-              // ),
-              // ButtonElevatorComponent(
-              //   colorBg: Theme.of(context).colorScheme.onSurface,
-              //   colorString: Theme.of(context).colorScheme.surface,
-              //   onPressed: () async {
-              //     Navigator.pop(dialogContext);
-              //     await openWaze();
-              //   },
-              //   child: 'Waze',
-              // ),
+              ButtonElevatorComponent(
+                colorString: Theme.of(context).colorScheme.surface,
+                onPressed: () async {
+                  Navigator.pop(dialogContext);
+                  await openGoogleMaps();
+                },
+                child: 'Google Maps',
+              ),
+              ButtonElevatorComponent(
+                colorBg: Theme.of(context).colorScheme.onSurface,
+                colorString: Theme.of(context).colorScheme.surface,
+                onPressed: () async {
+                  Navigator.pop(dialogContext);
+                  await openWaze();
+                },
+                child: 'Waze',
+              ),
             ],
           ),
         );
@@ -461,6 +458,9 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
     final registerFuture = repo.getOrderDetail(context, widget.id);
     handleGetPriority();
     handleGetStatus();
+    if (_isTenantAllowed(_showGeolocationTenants)) {
+      handleLoadGeolocation();
+    }
     if (isOnline) {
       handleGetComments();
       await handleGetReplacement(); // necesario para marcar repuestos de la orden
@@ -695,6 +695,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
           valueState = register['status_id'];
           level.text = register['severity']?['name'] ?? '';
           dateRequest.text = register['start_date'] ?? '';
+          createdAtController.text = register['created_at']?.toString() ?? '';
           description.text = register['description_order'] ?? '';
           titleController.text = register['title']?.toString() ?? '';
           estimatedTimeController.text =
@@ -734,7 +735,6 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
 
       // Cargar geolocalización, ubicación y tipo en segundo plano (no bloquear la UI)
       if (repo.isOnline && idAssetInidivual is int) {
-        handleLoadGeolocation(register);
         handleLocation();
         handleTypeAsset();
       }
@@ -920,7 +920,8 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   }
 
   Widget btnFinDeJornada({VoidCallback? onAfterPressed}) {
-    if (shouldHideComponent('gmao_operations_edit', 'btn_fin_de_jornada')) {
+    if (_isTenantHidden(_hideFinDeJornadaTenants) ||
+        shouldHideComponent('gmao_operations_edit', 'btn_fin_de_jornada')) {
       return SizedBox.shrink();
     }
     return ButtonElevatorComponent(
@@ -966,8 +967,9 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   }
 
   Widget btnFaltaRecambio({VoidCallback? onAfterPressed}) {
-    if (shouldHideComponent(
-        'gmao_operations_edit', 'btn_no_work_by_recambios')) {
+    if (_isTenantHidden(_hideFaltaRecambioTenants) ||
+        shouldHideComponent(
+            'gmao_operations_edit', 'btn_no_work_by_recambios')) {
       return SizedBox.shrink();
     }
     return ButtonElevatorComponent(
@@ -1745,63 +1747,140 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                       onPressed: redirectMonitoreo,
                     )
                   : const SizedBox(),
-              ButtonIconComponent(
-                  color: boolColor(generalDocInterface.photo == null ||
-                      generalDocInterface.photo!.isEmpty),
-                  icon: Icons.photo,
-                  onPressed: () async {
-                    if (generalDocInterface.photo == null ||
-                        generalDocInterface.photo!.isEmpty) {
-                      snackBarFinalErrorFull(
-                          context: context, e: 'No contiene foto dicho activo');
-                    } else {
-                      if (generalDocInterface.isValidPhoto()) {
+              if (!_isTenantHidden(_hideAssetDocButtonsTenants))
+                ButtonIconComponent(
+                    color: boolColor(generalDocInterface.photo == null ||
+                        generalDocInterface.photo!.isEmpty),
+                    icon: Icons.photo,
+                    badgeCount: (generalDocInterface.photo == null ||
+                            generalDocInterface.photo!.isEmpty)
+                        ? 0
+                        : 1,
+                    onPressed: () async {
+                      if (generalDocInterface.photo == null ||
+                          generalDocInterface.photo!.isEmpty) {
+                        snackBarFinalErrorFull(
+                            context: context,
+                            e: 'No contiene foto dicho activo');
+                      } else {
+                        if (generalDocInterface.isValidPhoto()) {
+                          showDialogComponent(context,
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Image.network(urlDoc(
+                                      url: generalDocInterface.photo,
+                                      context: context)),
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 8.0),
+                                    child: ButtonElevatorComponent(
+                                        colorString: Theme.of(context)
+                                            .colorScheme
+                                            .onSecondary,
+                                        onPressed: () async {
+                                          Navigator.pop(context);
+                                          await downloadFile(
+                                              url: generalDocInterface.photo,
+                                              context: context);
+                                        },
+                                        child: 'Descargar'),
+                                  )
+                                ],
+                              ));
+                        } else {
+                          await downloadFile(
+                              url: generalDocInterface.photo, context: context);
+                        }
+                      }
+                    }),
+              if (!_isTenantHidden(_hideAssetDocButtonsTenants))
+                ButtonIconComponent(
+                    color: boolColor(generalDocInterface.docs.isEmpty),
+                    icon: Icons.description,
+                    badgeCount: generalDocInterface.docs.length,
+                    onPressed: () {
+                      if (generalDocInterface.docs.isEmpty) {
+                        snackBarFinalErrorFull(
+                            context: context,
+                            e: 'No contiene documentos dicho activo');
+                      } else {
                         showDialogComponent(context,
+                            title: TitleComponent(
+                              textContent: 'Documentos',
+                              size: 16,
+                            ),
                             content: Column(
                               mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Image.network(urlDoc(
-                                    url: generalDocInterface.photo,
-                                    context: context)),
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 8.0),
-                                  child: ButtonElevatorComponent(
+                              children: generalDocInterface.docs.map(
+                                (e) {
+                                  return ButtonElevatorComponent(
                                       colorString: Theme.of(context)
                                           .colorScheme
                                           .onSecondary,
                                       onPressed: () async {
-                                        Navigator.pop(context);
                                         await downloadFile(
-                                            url: generalDocInterface.photo,
-                                            context: context);
+                                            url: e.url, context: context);
+                                        Navigator.pop(context);
                                       },
-                                      child: 'Descargar'),
-                                )
-                              ],
+                                      child: e.name);
+                                },
+                              ).toList(),
                             ));
-                      } else {
-                        await downloadFile(
-                            url: generalDocInterface.photo, context: context);
                       }
-                    }
-                  }),
+                    }),
+              if (!_isTenantHidden(_hideAssetDocButtonsTenants))
+                ButtonIconComponent(
+                    color: boolColor(generalDocInterface.manuals.isEmpty),
+                    icon: Icons.book,
+                    badgeCount: generalDocInterface.manuals.length,
+                    onPressed: () {
+                      if (generalDocInterface.manuals.isEmpty) {
+                        snackBarFinalErrorFull(
+                            context: context,
+                            e: 'No contiene manuales dicho activo');
+                      } else {
+                        showDialogComponent(context,
+                            title: TitleComponent(
+                              textContent: 'Manuales',
+                              size: 16,
+                            ),
+                            content: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: generalDocInterface.manuals.map(
+                                (e) {
+                                  return ButtonElevatorComponent(
+                                      colorString: Theme.of(context)
+                                          .colorScheme
+                                          .onSecondary,
+                                      onPressed: () async {
+                                        await downloadFile(
+                                            url: e.url, context: context);
+                                        Navigator.pop(context);
+                                      },
+                                      child: e.name);
+                                },
+                              ).toList(),
+                            ));
+                      }
+                    }),
               ButtonIconComponent(
-                  color: boolColor(generalDocInterface.docs.isEmpty),
-                  icon: Icons.description,
+                  color: boolColor(files.isEmpty),
+                  icon: Icons.attach_file,
+                  badgeCount: files.length,
                   onPressed: () {
-                    if (generalDocInterface.docs.isEmpty) {
+                    if (files.isEmpty) {
                       snackBarFinalErrorFull(
                           context: context,
-                          e: 'No contiene documentos dicho activo');
+                          e: 'No contiene documentos dicha orden');
                     } else {
                       showDialogComponent(context,
                           title: TitleComponent(
-                            textContent: 'Documentos',
+                            textContent: 'Documentos de la orden',
                             size: 16,
                           ),
                           content: Column(
                             mainAxisSize: MainAxisSize.min,
-                            children: generalDocInterface.docs.map(
+                            children: files.map(
                               (e) {
                                 return ButtonElevatorComponent(
                                     colorString: Theme.of(context)
@@ -1809,43 +1888,10 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                                         .onSecondary,
                                     onPressed: () async {
                                       await downloadFile(
-                                          url: e.url, context: context);
+                                          url: e['url'], context: context);
                                       Navigator.pop(context);
                                     },
-                                    child: e.name);
-                              },
-                            ).toList(),
-                          ));
-                    }
-                  }),
-              ButtonIconComponent(
-                  color: boolColor(generalDocInterface.manuals.isEmpty),
-                  icon: Icons.book,
-                  onPressed: () {
-                    if (generalDocInterface.manuals.isEmpty) {
-                      snackBarFinalErrorFull(
-                          context: context,
-                          e: 'No contiene manuales dicho activo');
-                    } else {
-                      showDialogComponent(context,
-                          title: TitleComponent(
-                            textContent: 'Manuales',
-                            size: 16,
-                          ),
-                          content: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: generalDocInterface.manuals.map(
-                              (e) {
-                                return ButtonElevatorComponent(
-                                    colorString: Theme.of(context)
-                                        .colorScheme
-                                        .onSecondary,
-                                    onPressed: () async {
-                                      await downloadFile(
-                                          url: e.url, context: context);
-                                      Navigator.pop(context);
-                                    },
-                                    child: e.name);
+                                    child: (e['name'] ?? '').toString());
                               },
                             ).toList(),
                           ));
@@ -1954,6 +2000,15 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                   enabled: false,
                   controller: dateRequest,
                   label: 'gp_request_date'),
+            ),
+          // ── Fecha de creación ───────────────────────────────────────────
+          if (_isFieldEnabled('created_at'))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: TextFieldComponent(
+                  enabled: false,
+                  controller: createdAtController,
+                  label: 'Fecha de creación'),
             ),
           // ── Descripción ─────────────────────────────────────────────────
           if (_isFieldEnabled('description'))
@@ -2084,6 +2139,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                         onChanged: (a) {},
                       ),
                 monitoreoInterface == null &&
+                        !_isTenantHidden(_hideSolicitarRecambiosTenants) &&
                         !shouldHideComponent(
                             'gmao_operations_edit', 'btn_request_recambios')
                     ? ReplacementListComponentGmaoOperations(
@@ -2095,6 +2151,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                       )
                     : SizedBox.shrink(),
                 monitoreoInterface == null &&
+                        !_isTenantHidden(_hideListRecambiosTenants) &&
                         !shouldHideComponent(
                             'gmao_operations_edit', 'btn_list_recambios')
                     ? Padding(

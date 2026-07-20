@@ -204,6 +204,30 @@ class GetHttpClientCustom {
     }
   }
 
+  /// Variante de [postDio] que no depende de `context`/`Provider.of`.
+  /// Pensada para llamadas de "fire and forget" desde `dispose()` u otros
+  /// lugares donde el widget ya puede estar desmontado y el árbol de
+  /// elementos ya no es seguro de consultar (token/tenant deben venir
+  /// precacheados). No muestra loader ni maneja 401 (no hay context para
+  /// redirigir al login de forma segura).
+  Future<Response?> postDioWithToken({
+    required String token,
+    required String tenant,
+    required urlPath,
+    required jsonData,
+  }) async {
+    dio.options.contentType = 'multipart/form-data';
+    dio.options.headers = {
+      'authorization': 'Bearer $token',
+    };
+    try {
+      return await dio.post(tenant + urlPath, data: jsonData);
+    } on DioException catch (e) {
+      print('Error al persistir (sin contexto): $e');
+      return null;
+    }
+  }
+
   putDio(
       {required BuildContext context,
       required urlPath,

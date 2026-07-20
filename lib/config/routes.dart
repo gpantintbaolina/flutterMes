@@ -238,6 +238,7 @@ class RoutesV2 {
   gmaoViewTechnicalTimers(
       {required BuildContext context,
       required int id,
+      required int idIndividualAsset,
       List<String> enabledFields = const []}) async {
     await Navigator.push(
         context,
@@ -245,6 +246,7 @@ class RoutesV2 {
             builder: (context) => GmaoOperationsEditPage(
                   id: id,
                   enabledFields: enabledFields,
+                  idIndividualAsset: idIndividualAsset,
                 )));
   }
 
@@ -544,19 +546,6 @@ final router = GoRouter(
                         path: 'list',
                         builder: (context, state) => pageBuilder(
                             context, state, const GmaoOperationsPage()),
-                      ),
-                      GoRoute(
-                        path: 'edit/:id',
-                        builder: (context, state) {
-                          final int id =
-                              int.parse(state.pathParameters['id'] ?? '0');
-                          return pageBuilder(
-                              context,
-                              state,
-                              GmaoOperationsEditPage(
-                                id: id,
-                              ));
-                        },
                       ),
                       GoRoute(
                         path: 'list/replacements/:id/order/:idOrder',

@@ -57,6 +57,11 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
   bool justRequired = false;
   bool _sentOnExit = false;
   bool _changingGroup = false;
+  // Se marca en dispose(): durante dispose() `mounted` sigue siendo true
+  // (solo pasa a false después, en unmount()), así que no sirve para saber
+  // si el árbol ya se está desmontando. Con esta bandera evitamos usar
+  // Provider.of(context) cuando la persistencia se dispara desde dispose().
+  bool _isDisposing = false;
   String _cachedToken = '';
   String _cachedTenant = '';
   handleInit() async {
@@ -220,14 +225,31 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
   Future<void> _persistMonitoringData([BuildContext? ctx]) async {
     final form = _buildFormData();
     if (form == null) return;
+    // Si no hay context vivo (p.ej. llamado desde dispose()), no se puede
+    // usar Provider.of(context): el árbol de elementos ya se está
+    // desmontando y la búsqueda de ancestro no es segura. En ese caso se usa
+    // el token/tenant cacheados en handleInit() para no depender de context.
+    // OJO: `mounted` sigue siendo true durante dispose(), por eso se usa
+    // además la bandera `_isDisposing`.
+    final bool hasLiveContext = !_isDisposing && (ctx != null || mounted);
     try {
-      final a = await GetHttpClientCustom().postDio(
-        context: ctx ?? context,
-        loader: false,
-        urlPath: 'api/v1/gmao/monitoring/log/update',
-        jsonData: FormData.fromMap(form),
-      );
-      print('Monitoreo persistido: $a');
+      if (hasLiveContext) {
+        final a = await GetHttpClientCustom().postDio(
+          context: ctx ?? context,
+          loader: false,
+          urlPath: 'api/v1/gmao/monitoring/log/update',
+          jsonData: FormData.fromMap(form),
+        );
+        print('Monitoreo persistido: $a');
+      } else {
+        final a = await GetHttpClientCustom().postDioWithToken(
+          token: _cachedToken,
+          tenant: _cachedTenant,
+          urlPath: 'api/v1/gmao/monitoring/log/update',
+          jsonData: FormData.fromMap(form),
+        );
+        print('Monitoreo persistido (sin contexto): $a');
+      }
     } on DioException catch (e) {
       print('Error al persistir monitoreo: $e');
     }
@@ -616,6 +638,8 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
 
   @override
   void dispose() {
+    print('dispose gmaoMonitoreoShow');
+    _isDisposing = true;
     _sendMonitoringDataOnExit();
     super.dispose();
   }
@@ -626,7 +650,7 @@ class _GmaoMonitoreoShowState extends State<GmaoMonitoreoShow> {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
-        await _sendMonitoringDataOnExit(context);
+        await _sendMonitoringDataOnExit();
         if (context.mounted) Navigator.pop(context);
       },
       child: ScaffoldGetAssetsComponent(

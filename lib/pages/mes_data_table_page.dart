@@ -50,12 +50,17 @@ class MesDataTablePage extends StatefulWidget {
   final ColorsCards? coloring;
   final List? updateList;
 
+  /// Si se define, la leyenda de colores (coloringHistory) se vuelve táctil e
+  /// invoca este callback al pulsarla (p. ej. abrir un filtro por estado).
+  final VoidCallback? onColoringTap;
+
   /// Se invoca con la lista cruda del API tras cargar (para caché offline).
   final void Function(List<Map>)? onListLoaded;
   const MesDataTablePage(
       {super.key,
       this.onClick,
       this.onListLoaded,
+      this.onColoringTap,
       this.widgetsAppbar,
       this.reload,
       this.simpleFilter,
@@ -499,15 +504,32 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
       },
     );
 
+    final Widget legend = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: widget.onColoringTap != null
+          ? [
+              ...mapper,
+              Icon(Icons.filter_list,
+                  size: 18, color: Theme.of(context).colorScheme.primary),
+            ]
+          : mapper,
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: mapper,
-      ),
+      child: widget.onColoringTap != null
+          ? InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: widget.onColoringTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4.0),
+                child: legend,
+              ),
+            )
+          : legend,
     );
   }
 
