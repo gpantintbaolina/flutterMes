@@ -25,6 +25,7 @@ class _ArticleCodeSearchSheetState extends State<ArticleCodeSearchSheet>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final TextEditingController _manualCtrl = TextEditingController();
+  final FocusNode _manualFocus = FocusNode();
 
   bool _searching = false;
   bool _noResults = false;
@@ -43,6 +44,11 @@ class _ArticleCodeSearchSheetState extends State<ArticleCodeSearchSheet>
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _tabController.addListener(_onTabChanged);
+    // Enfoca el campo manual al abrir el sheet (la pestaña Manual es la inicial)
+    // para que el usuario pueda escribir/escanear sin un toque extra.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _manualFocus.requestFocus();
+    });
   }
 
   void _onTabChanged() {
@@ -67,6 +73,7 @@ class _ArticleCodeSearchSheetState extends State<ArticleCodeSearchSheet>
     _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _manualCtrl.dispose();
+    _manualFocus.dispose();
     _qrController?.dispose();
     super.dispose();
   }
@@ -216,6 +223,8 @@ class _ArticleCodeSearchSheetState extends State<ArticleCodeSearchSheet>
           Expanded(
             child: TextField(
               controller: _manualCtrl,
+              focusNode: _manualFocus,
+              autofocus: true,
               onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
                 hintText: 'Introduce SKU o código escaneado…',

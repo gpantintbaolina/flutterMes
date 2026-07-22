@@ -17,12 +17,13 @@ class SgaInventoryTasks extends StatefulWidget {
 class _SgaInventoryTasksState extends State<SgaInventoryTasks> {
   final List<String> labels = ['Activas', 'Completadas'];
   String _activeFilter = 'Activas';
-  String _moreFilters = '&status=pending,in_progress';
+  String _moreFilters = '&status=pending,in_progress,paused';
   bool reloader = true;
 
   static const _statusLabels = {
     'pending': 'Pendiente',
     'in_progress': 'En progreso',
+    'paused': 'Pausada',
     'completed': 'Completada',
   };
 
@@ -42,6 +43,9 @@ class _SgaInventoryTasksState extends State<SgaInventoryTasks> {
     final rawMySubmittedAt = element['my_submitted_at'];
     return {
       'gp_id': element['id'] ?? '',
+      // Clave oculta (el listado ignora las que llevan '#'): permite al onClick
+      // saber si YA envié mis conteos para bloquear la reentrada de edición.
+      '#my_submitted_at': rawMySubmittedAt,
       'Estado': _statusLabels[rawStatus] ?? rawStatus,
       'Almacén': element['warehouse']?['name'] ?? '',
       'Modo': element['mode'] == 'blind' ? 'Ciego' : 'Informado',
@@ -83,10 +87,12 @@ class _SgaInventoryTasksState extends State<SgaInventoryTasks> {
           coloring: ColorsCards(key: 'Estado', colors: {
             'Pendiente': Colors.orange,
             'En progreso': Theme.of(context).colorScheme.primary,
+            'Pausada': Colors.blueGrey,
             'Completada': Colors.green,
           }),
           onClick: (element) async {
-            if (element['_my_submitted_at'] != null) {
+            final mySubmittedAt = element['#my_submitted_at'];
+            if (mySubmittedAt != null && mySubmittedAt.toString().isNotEmpty) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                     content: Text('Ya enviaste tus conteos para esta tarea.')),

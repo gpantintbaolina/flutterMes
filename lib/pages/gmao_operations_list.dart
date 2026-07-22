@@ -71,11 +71,19 @@ class _StatusFilter {
     required this.value, // valor para &status=
     required this.color, // color de la tarjeta
     this.subKey, // subKey opcional para hasToHideComponent
+    this.aliases = const [], // otros nombres del back para el MISMO estado
   });
   final String label;
   final String value;
   final Color color;
   final String? subKey;
+
+  /// Otros nombres que el backend puede enviar para este mismo estado
+  /// (p. ej. "Ejecutada" == "Completada"). Todos comparten color y filtro.
+  final List<String> aliases;
+
+  /// Conjunto de nombres del back que corresponden a este estado.
+  Set<String> get allLabels => {label, ...aliases};
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────────
@@ -130,6 +138,11 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
   /// a esta lista.
   static const List<String> _hideFinDeJornadaTenants = ['pumsa'];
 
+  /// Tenants cuyo backend envía "Ejecutada" en lugar de "Completada" para el
+  /// estado `finished`. Ambos nombres comparten color y filtro; solo cambia el
+  /// texto visible del chip/leyenda. Para añadir otro tenant, agrégalo aquí.
+  static const List<String> _ejecutadaLabelTenants = ['pumsa'];
+
   /// Devuelve true si el tenant actual está en [tenants].
   bool _isTenantHidden(List<String> tenants) {
     final user = Provider.of<SharedPreferencesProvider>(context, listen: false);
@@ -137,18 +150,43 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
     return tenants.contains(tenancy);
   }
 
+  /// Nombres que el back usa (indistintamente) para el estado `finished`.
+  /// El back puede enviar cualquiera de estos, incluso mezclados en el mismo
+  /// listado (p. ej. europastry). Se normalizan a un único texto por tenant.
+  static const Set<String> _finishedAliases = {'Ejecutada', 'Completada'};
+
+  /// Texto canónico del estado `finished` según el tenant.
+  /// Regla: pumsa → "Ejecutada"; el resto → "Completada".
+  String _finishedLabel() =>
+      _isTenantHidden(_ejecutadaLabelTenants) ? 'Ejecutada' : 'Completada';
+
+  /// Normaliza el texto de estado que muestra la tarjeta: colapsa los alias de
+  /// `finished` ("Ejecutada"/"Completada") al texto canónico del tenant. El
+  /// resto de estados se dejan tal cual.
+  String _normalizeStatus(String raw) =>
+      _finishedAliases.contains(raw) ? _finishedLabel() : raw;
+
   /// Única fuente de la verdad de los estados: alimenta color de tarjeta,
   /// chips de filtro y valor de query. Respeta el blacklist por tenant.
   List<_StatusFilter> _statusFilters(
       BuildContext context, TenantClientProvider t) {
     final scheme = Theme.of(context).colorScheme;
+    // El back envía "Ejecutada" para unos tenants y "Completada" para otros,
+    // pero es el MISMO estado. Elegimos el texto visible según el tenant y
+    // registramos el otro nombre como alias (mismo color y mismo filtro).
+    final finishedIsEjecutada = _isTenantHidden(_ejecutadaLabelTenants);
     final all = <_StatusFilter>[
       _StatusFilter(
           label: 'Por iniciar', value: 'start', color: scheme.primary),
       _StatusFilter(
           label: 'En Ejecución', value: 'in_progress', color: Colors.orange),
       _StatusFilter(label: 'En Pausa', value: 'pause', color: Colors.purple),
-      _StatusFilter(label: 'Completada', value: 'finished', color: Colors.teal),
+      _StatusFilter(
+          label: finishedIsEjecutada ? 'Ejecutada' : 'Completada',
+          value: 'finished',
+          color: Colors.teal,
+          aliases:
+              finishedIsEjecutada ? const ['Completada'] : const ['Ejecutada']),
       _StatusFilter(
           label: 'Fin de Jornada',
           value: 'end_of_day',
@@ -168,14 +206,19 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
   }
 
   /// Deriva el mapa de colores (nombre → color) desde [_statusFilters].
+  /// Solo se registra el label canónico (uno por estado) para que la leyenda
+  /// no muestre alias duplicados ("Completada" y "Ejecutada"). El color acierta
+  /// igualmente porque `_normalizeStatus` colapsa los alias al label canónico
+  /// antes de pintar (`#gp_state`).
   Map<String, Color> _statusColors(List<_StatusFilter> filters) =>
       {for (final f in filters) f.label: f.color};
 
-  /// Devuelve el label visible del estado seleccionado (para filtrar offline).
-  String? _selectedStatusLabel(List<_StatusFilter> filters) {
+  /// Devuelve el estado seleccionado (para filtrar offline). Se usa el filtro
+  /// completo para poder comparar contra todos sus nombres (label + aliases).
+  _StatusFilter? _selectedStatusFilter(List<_StatusFilter> filters) {
     if (_selectedStatusValue == null) return null;
     for (final f in filters) {
-      if (f.value == _selectedStatusValue) return f.label;
+      if (f.value == _selectedStatusValue) return f;
     }
     return null;
   }
@@ -358,9 +401,12 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
 
   Map _formatElement(dynamic element) {
     final e = element is Map ? element : <String, dynamic>{};
-    final statusValue = e['status'] is Map
+    final rawStatus = e['status'] is Map
         ? (e['status']['name_status']?.toString() ?? '')
         : e['status']?.toString() ?? '';
+    // Normaliza "Ejecutada"/"Completada" al texto canónico del tenant para que
+    // el listado no mezcle ambos nombres del mismo estado.
+    final statusValue = _normalizeStatus(rawStatus);
 
     // Claves de metadatos: el listado las oculta porque listFlex ignora las
     // que contienen '#'. '#gp_state' solo alimenta el color de la tarjeta;
@@ -370,7 +416,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
     final result = <String, dynamic>{
       'gp_id': e['id'] ?? '',
       '#gp_state': statusValue,
-      '#gp_id_assetindividual': e['individual_asset_id'] ?? '',
+      '#gp_id_assetindividual': e['individual_asset_id'] ?? -1,
     };
 
     if (_enabledFields.isEmpty) {
@@ -391,7 +437,9 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
       // que define el back, incluido 'status' si está habilitado.
       for (final field in _enabledFields) {
         final extractor = _kFieldExtractors[field.key];
-        result[field.label] = extractor != null ? extractor(e) : '';
+        final value = extractor != null ? extractor(e) : '';
+        result[field.label] =
+            field.key == 'status' ? _normalizeStatus(value) : value;
       }
     }
     return result;
@@ -532,7 +580,8 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                       await RoutesV2().gmaoViewTechnicalTimers(
                           id: element['gp_id'],
                           context: context,
-                          idIndividualAsset: element['#gp_id_assetindividual'],
+                          idIndividualAsset:
+                              element['#gp_id_assetindividual'] ?? -1,
                           enabledFields:
                               _enabledFields.map((f) => f.key).toList());
                       setState(() => reloader = !reloader);
@@ -544,7 +593,7 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                     statusFilterHeader: showStatusFilters
                         ? _buildColoringLegend(statusFilters)
                         : null,
-                    selectedStatusLabel: _selectedStatusLabel(statusFilters),
+                    selectedStatus: _selectedStatusFilter(statusFilters),
                   );
                 }
                 return PopScope(
@@ -572,7 +621,8 @@ class _GmaoOperationsPageState extends State<GmaoOperationsPage> {
                       await RoutesV2().gmaoViewTechnicalTimers(
                           id: element['gp_id'],
                           context: context,
-                          idIndividualAsset: element['#gp_id_assetindividual'],
+                          idIndividualAsset:
+                              element['#gp_id_assetindividual'] ?? -1,
                           enabledFields:
                               _enabledFields.map((f) => f.key).toList());
                       setState(() => reloader = !reloader);
@@ -609,7 +659,7 @@ class _OfflineOperationsList extends StatelessWidget {
     required this.statusColors,
     this.enabledFields = const [],
     this.statusFilterHeader,
-    this.selectedStatusLabel,
+    this.selectedStatus,
   });
 
   final Map Function(dynamic) format;
@@ -622,15 +672,21 @@ class _OfflineOperationsList extends StatelessWidget {
   /// Fila de chips de filtro (mismos que online). null = no mostrar.
   final Widget? statusFilterHeader;
 
-  /// Label del estado seleccionado; si no es null, filtra la lista en cliente.
-  final String? selectedStatusLabel;
+  /// Estado seleccionado; si no es null, filtra la lista en cliente comparando
+  /// contra todos sus nombres (label + aliases).
+  final _StatusFilter? selectedStatus;
 
-  String _statusFrom(Map raw, Map formatted) =>
-      (raw['status'] is Map
-          ? (raw['status'] as Map)['name_status']?.toString()
-          : raw['status']?.toString()) ??
-      formatted['#gp_state']?.toString() ??
-      '';
+  /// Estado a mostrar. Se prefiere '#gp_state' del mapa formateado porque ya
+  /// viene normalizado (alias "Ejecutada"/"Completada" colapsados por tenant);
+  /// el crudo solo se usa como fallback.
+  String _statusFrom(Map raw, Map formatted) {
+    final normalized = formatted['#gp_state']?.toString() ?? '';
+    if (normalized.isNotEmpty) return normalized;
+    return (raw['status'] is Map
+            ? (raw['status'] as Map)['name_status']?.toString()
+            : raw['status']?.toString()) ??
+        '';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -660,18 +716,19 @@ class _OfflineOperationsList extends StatelessWidget {
                 }
                 final allCached = snapshot.data ?? [];
                 // Filtrado en cliente por estado seleccionado (offline).
-                final list = selectedStatusLabel == null
+                // Se compara contra label + aliases para tolerar los distintos
+                // nombres que el back envía para un mismo estado.
+                final list = selectedStatus == null
                     ? allCached
                     : allCached
-                        .where((raw) =>
-                            _statusFrom(raw, format(raw)) ==
-                            selectedStatusLabel)
+                        .where((raw) => selectedStatus!.allLabels
+                            .contains(_statusFrom(raw, format(raw))))
                         .toList();
                 if (list.isEmpty) {
                   return Center(
                     child: Text(
-                      selectedStatusLabel != null
-                          ? 'No hay órdenes en caché para el estado "$selectedStatusLabel".'
+                      selectedStatus != null
+                          ? 'No hay órdenes en caché para el estado "${selectedStatus!.label}".'
                           : 'No hay órdenes en caché. Conecta a internet y abre esta pantalla para descargarlas.',
                       textAlign: TextAlign.center,
                     ),
@@ -707,9 +764,11 @@ class _OfflineOperationsList extends StatelessWidget {
                       // Dynamic layout: build rows from enabled fields in sort_order
                       final rows = enabledFields
                           .map((f) {
+                            // Se lee del mapa formateado para heredar la
+                            // normalización de estado (alias por tenant).
                             final extractor = _kFieldExtractors[f.key];
-                            final value =
-                                extractor != null ? extractor(raw) : '';
+                            final value = formatted[f.label]?.toString() ??
+                                (extractor != null ? extractor(raw) : '');
                             return value.isNotEmpty
                                 ? '${f.label}: $value'
                                 : null;

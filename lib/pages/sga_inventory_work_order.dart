@@ -31,6 +31,9 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
   String? _error;
   WorkOrderResponse? _response;
   bool _submitting = false;
+  bool _pausing = false;
+  // Permite que el PopScope deje salir una vez hemos hecho flush de lo pendiente.
+  bool _canPop = false;
   InventoryEntriesController? _controller;
   final ValueNotifier<int?> _highlightSlotId = ValueNotifier(null);
 
@@ -150,6 +153,40 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
           .showSnackBar(snackBarFinalError(e.toString()));
     } finally {
       if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  /// Pausa la tarea: guarda lo pendiente y pide al backend cambiar el estado a
+  /// `paused` (no es terminal — se puede reanudar reabriendo la tarea). Los
+  /// conteos ya están persistidos vía POST /results; el body va vacío.
+  Future<void> _pause() async {
+    if (_controller == null) return;
+    setState(() => _pausing = true);
+    try {
+      await _controller!.flushPending();
+      if (!mounted) return;
+
+      await GetHttpClientCustom().postJsonDio(
+        context: context,
+        urlPath: 'api/v1/sga/inventory-tasks/${widget.taskId}/pause',
+        jsonData: {},
+        loader: true,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(snackBarFinalSuccessful(
+          'Tarea pausada. Puedes continuar más tarde.'));
+      _canPop = true;
+      Navigator.pop(context, true);
+    } on DioException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalError(errorMessage(e)?.toString() ?? 'Error de red'));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(snackBarFinalError(e.toString()));
+    } finally {
+      if (mounted) setState(() => _pausing = false);
     }
   }
 
@@ -406,117 +443,170 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
         !isReadOnly &&
         isOnline;
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
-      appBar: BaseAppBar(
-        titleCode: 'Orden de trabajo',
-        goBackBool: true,
-        widgets: showQrButton
-            ? [
-                IconButton(
-                  icon: const Icon(Icons.search, color: Colors.white),
-                  tooltip: 'Buscar ubicación',
-                  onPressed: _openSlotSearchDialog,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.qr_code_scanner, color: Colors.white),
-                  tooltip: 'Escanear ubicación',
-                  onPressed: _openInventoryQrScanner,
-                ),
-              ]
-            : null,
+    return PopScope(
+      // Al salir por atrás/sistema no perdemos lo tecleado: drenamos el debounce
+      // (dispose() lo cancelaría sin dispararlo). Salir por atrás NO pausa la
+      // tarea (sigue in_progress); pausar es una acción explícita del botón.
+      canPop: _canPop,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        final navigator = Navigator.of(context);
+        await _controller?.flushPending();
+        if (!mounted) return;
+        setState(() => _canPop = true);
+        navigator.pop(result);
+      },
+      child: Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+        appBar: BaseAppBar(
+          titleCode: 'Orden de trabajo',
+          goBackBool: true,
+          widgets: showQrButton
+              ? [
+                  IconButton(
+                    icon: const Icon(Icons.search, color: Colors.white),
+                    tooltip: 'Buscar ubicación',
+                    onPressed: _openSlotSearchDialog,
+                  ),
+                  IconButton(
+                    icon:
+                        const Icon(Icons.qr_code_scanner, color: Colors.white),
+                    tooltip: 'Escanear ubicación',
+                    onPressed: _openInventoryQrScanner,
+                  ),
+                ]
+              : null,
+        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(_error!, textAlign: TextAlign.center),
+                    ),
+                  )
+                : _response == null
+                    ? const Center(child: Text('Sin datos.'))
+                    : ChangeNotifierProvider<InventoryEntriesController>.value(
+                        value: _controller!,
+                        child: Consumer<InventoryEntriesController>(
+                          builder: (context, _, __) => _buildBody(),
+                        ),
+                      ),
+        floatingActionButton:
+            (_loading || _error != null || _response == null || isReadOnly)
+                ? null
+                : Tooltip(
+                    message: isOnline
+                        ? ''
+                        : 'Sin conexión — restaura la red para añadir hallazgos',
+                    child: FloatingActionButton.extended(
+                      icon: const Icon(Icons.add_location_alt_outlined),
+                      label: const Text('Añadir artículo encontrado'),
+                      onPressed: isOnline ? _openUnexpectedDialog : null,
+                      backgroundColor: isOnline
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).disabledColor,
+                    ),
+                  ),
+        bottomNavigationBar: (_loading || _error != null || _response == null)
+            ? null
+            : isReadOnly
+                ? SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        'Ya enviaste tus conteos para esta tarea.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.outline,
+                            fontSize: 12),
+                      ),
+                    ),
+                  )
+                : SafeArea(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surface,
+                        border: Border(
+                          top: BorderSide(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .outline
+                                .withValues(alpha: 0.18),
+                          ),
+                        ),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: Row(
+                        children: [
+                          // Pausar: guarda lo pendiente y deja la tarea en `paused`
+                          // (no terminal). Deshabilitado sin conexión.
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: (_submitting || _pausing || !isOnline)
+                                  ? null
+                                  : _pause,
+                              icon: _pausing
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2))
+                                  : const Icon(Icons.pause_rounded),
+                              label: Text(
+                                _pausing ? 'Pausando…' : 'Pausar',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700, fontSize: 14),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor:
+                                    Theme.of(context).colorScheme.primary,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 14),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 2,
+                            child: ElevatedButton.icon(
+                              onPressed:
+                                  (_submitting || _pausing) ? null : _submitAll,
+                              icon: _submitting
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2, color: Colors.white))
+                                  : const Icon(Icons.send_rounded),
+                              label: Text(
+                                _submitting
+                                    ? 'Enviando…'
+                                    : 'Enviar mis conteos',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700, fontSize: 14),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor:
+                                    Theme.of(context).colorScheme.primary,
+                                foregroundColor:
+                                    Theme.of(context).colorScheme.onPrimary,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 14),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(_error!, textAlign: TextAlign.center),
-                  ),
-                )
-              : _response == null
-                  ? const Center(child: Text('Sin datos.'))
-                  : ChangeNotifierProvider<InventoryEntriesController>.value(
-                      value: _controller!,
-                      child: Consumer<InventoryEntriesController>(
-                        builder: (context, _, __) => _buildBody(),
-                      ),
-                    ),
-      floatingActionButton:
-          (_loading || _error != null || _response == null || isReadOnly)
-              ? null
-              : Tooltip(
-                  message: isOnline
-                      ? ''
-                      : 'Sin conexión — restaura la red para añadir hallazgos',
-                  child: FloatingActionButton.extended(
-                    icon: const Icon(Icons.add_location_alt_outlined),
-                    label: const Text('Añadir artículo encontrado'),
-                    onPressed: isOnline ? _openUnexpectedDialog : null,
-                    backgroundColor: isOnline
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).disabledColor,
-                  ),
-                ),
-      bottomNavigationBar: (_loading || _error != null || _response == null)
-          ? null
-          : isReadOnly
-              ? SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(
-                      'Ya enviaste tus conteos para esta tarea.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.outline,
-                          fontSize: 12),
-                    ),
-                  ),
-                )
-              : SafeArea(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surface,
-                      border: Border(
-                        top: BorderSide(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .outline
-                              .withValues(alpha: 0.18),
-                        ),
-                      ),
-                    ),
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: _submitting ? null : _submitAll,
-                        icon: _submitting
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: Colors.white))
-                            : const Icon(Icons.send_rounded),
-                        label: Text(
-                          _submitting ? 'Enviando…' : 'Enviar mis conteos',
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 14),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor:
-                              Theme.of(context).colorScheme.primary,
-                          foregroundColor:
-                              Theme.of(context).colorScheme.onPrimary,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
     );
   }
 }

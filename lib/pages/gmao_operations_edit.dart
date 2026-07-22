@@ -70,6 +70,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   List<DropdownMenuItem> priority = [];
 
   int? valueState;
+  String statusName = ''; // name_status del back (p. ej. "Ejecutada")
   List<DropdownMenuItem> state = [];
   int? valueReplacement;
   List<Map> replacement = [];
@@ -158,6 +159,18 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
 
   /// Whitelist: true si el tenant actual está habilitado (pertenece a [tenants]).
   bool _isTenantAllowed(List<String> tenants) => _isTenantHidden(tenants);
+
+  /// Nombres con los que el back marca una orden ya finalizada. Puede llegar
+  /// como "Ejecutada" (p. ej. pumsa) o "Completada" (resto de tenants). En
+  /// cualquiera de estos estados la orden es terminal.
+  static const Set<String> _finishedStatusNames = {'ejecutada', 'completada'};
+
+  /// True si la orden está finalizada según el NOMBRE de estado del back.
+  /// Salvaguarda de front: algunos tenants devuelven la orden finalizada con
+  /// un status_id que la app no trata como terminal, por lo que las acciones
+  /// seguirían visibles. Al detectar el nombre finalizado, se ocultan todas.
+  bool get _isFinishedByName =>
+      _finishedStatusNames.contains(statusName.trim().toLowerCase());
 
   int? dynamicToInt(dynamic value) {
     if (value == null) {
@@ -693,6 +706,9 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
                   '';
           valuePriority = register['priority_id'];
           valueState = register['status_id'];
+          statusName = register['status'] is Map
+              ? (register['status']['name_status']?.toString() ?? '')
+              : register['status']?.toString() ?? '';
           level.text = register['severity']?['name'] ?? '';
           dateRequest.text = register['start_date'] ?? '';
           createdAtController.text = register['created_at']?.toString() ?? '';
@@ -1057,8 +1073,11 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
       },
       'finalizar',
       onSuccess: () {
+        // Cierra el diálogo de notas; _submitOrderUpdate hace el pop de la
+        // página (popAfter) para volver al listado tras finalizar.
         if (mounted) closeDialog(context);
       },
+      popAfter: true,
     );
   }
 
@@ -1602,7 +1621,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   }
 
   Widget? handleFixedBtnWidget() {
-    if (valueState == null) {
+    if (valueState == null || _isFinishedByName) {
       return null;
     } else {
       final isPause = valueState == 6;
@@ -1640,7 +1659,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   }
 
   List<Widget> buildAccionesOrdenSheetChildren(BuildContext sheetContext) {
-    if (valueState == null) return [];
+    if (valueState == null || _isFinishedByName) return [];
     if (valueState == 5 ||
         valueState == 3 ||
         valueState == 9 ||
@@ -1682,7 +1701,7 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
   }
 
   void openAccionesOrdenBottomSheet() {
-    if (valueState == 4 || valueState == null) return;
+    if (valueState == 4 || valueState == null || _isFinishedByName) return;
     final hasActions = buildAccionesOrdenSheetChildren(context).isNotEmpty;
     if (!hasActions) return;
     showModalBottomSheet(
@@ -2209,7 +2228,9 @@ class _GmaoOperationsEditPageState extends State<GmaoOperationsEditPage> {
         goBack: true,
         codeTitle: 'Órdenes pendientes',
         floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-        floatingActionButton: valueState == 4 || valueState == null
+        floatingActionButton: valueState == 4 ||
+                valueState == null ||
+                _isFinishedByName
             ? const SizedBox.shrink()
             : Container(
                 padding:

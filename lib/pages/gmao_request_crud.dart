@@ -331,7 +331,9 @@ class _GmaoRequestCrudState extends State<GmaoRequestCrud> {
       }
       setState(() {
         type = listRaw;
-        valueType = 8;
+        if (widget.formUpdate == -1) {
+          valueType = listRaw.any((e) => e.value == 8) ? 8 : null;
+        }
       });
     } on DioException catch (e) {
       if (mounted) {
