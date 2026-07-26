@@ -292,7 +292,10 @@ class GetHttpClientCustom {
       return a;
     } on DioException catch (e) {
       if (loader == true) closeDialog(context);
-      final int statusCode = e.response!.statusCode ?? 500;
+      // e.response puede ser null en fallos de red/timeout (el interceptor
+      // rechaza sin cuerpo). Usar acceso seguro para no lanzar un TypeError
+      // que enmascare el DioException original.
+      final int statusCode = e.response?.statusCode ?? 0;
       if (statusCode == 401 || statusCode == 302) {
         await urlDioDie(context: context, requestOptions: e.requestOptions);
       } else {

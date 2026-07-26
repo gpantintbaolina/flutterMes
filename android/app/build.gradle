@@ -23,8 +23,6 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
-apply plugin: 'kotlin-android'
-
 def keystoreProperties = new Properties()
 def keystorePropertiesFile = rootProject.file('key.properties')
 if (keystorePropertiesFile.exists()) {
@@ -33,8 +31,11 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace "com.example.flutter_application_1"
+    // Fijado a 36 a proposito: no revertir a flutter.compileSdkVersion tras un
+    // flutter upgrade, targetSdkVersion 36 necesita compilar contra 36.
     compileSdk 36
-    ndkVersion flutter.ndkVersion
+    // NDK 28: alinea las .so a paginas de 16 KB (requisito de Play para targetSdk >= 35).
+    ndkVersion "28.2.13676358"
 
     compileOptions {
         // Habilita el soporte para las nuevas APIs de lenguaje.
@@ -58,7 +59,9 @@ android {
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
         minSdkVersion 24
         multiDexEnabled true
-        targetSdkVersion flutter.targetSdkVersion
+        // Fijado a 36 (Android 16): obligatorio en Google Play desde el 31/08/2026.
+        // flutter.targetSdkVersion vale 35 con el SDK de Flutter actual (3.32.5).
+        targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
     }
@@ -88,8 +91,11 @@ flutter {
 }
 
 dependencies {
-    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     implementation 'androidx.multidex:multidex:2.0.1'
-    implementation platform('com.google.firebase:firebase-bom:33.1.1')
+    // Se mantiene en la linea 33.x: los plugins firebase_core/firebase_messaging
+    // de este proyecto (3.8.x / 15.1.x) se compilaron contra ella. Subir a 34.x
+    // debe hacerse junto con la actualizacion de Flutter y de los plugins.
+    implementation platform('com.google.firebase:firebase-bom:33.16.0')
     implementation 'com.google.firebase:firebase-analytics'
 }

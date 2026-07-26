@@ -8,16 +8,22 @@
 ///   y permite validar la cantidad recibida por línea mediante un diálogo.
 /// - **Paso 2 – Confirmar recepción**: resume los artículos seleccionados,
 ///   permite añadir fechas de documento / contabilización y referencia del
-///   proveedor, y genera el albarán en SAP + registra la recepción en el
-///   backend propio.
+///   proveedor, y solicita al backend que genere el albarán en SAP y registre
+///   la recepción de forma transaccional.
 ///
 /// ### Flujo de datos
 /// ```
 /// SapLipasamService.login()
-///   → SapLipasamService.consultarPedidos()   (paso 0→1)
-///   → SapLipasamService.generarAlbaran()     (paso 2, submit)
-///   → GetHttpClientCustom.postDio(albaran/receptions/create)
+///   → SapLipasamService.consultarPedidos()             (paso 0→1)
+///   → GetHttpClientCustom.postJsonDio(                  (paso 2, submit)
+///        albaran/receptions/generate)  ── el backend orquesta
+///        login SAP + generar_albaran + persistencia (ver SPEC-069)
 /// ```
+///
+/// La app ya NO llama a SAP para mutar: el paso 2 envía una intención de
+/// recepción con una `idempotency_key` (ver [handleSubmitSap]) y el backend
+/// genera el albarán en SAP dentro de una transacción idempotente. Los errores
+/// de SAP llegan normalizados en `errors.description` (rotulados `SAP: …`).
 ///
 /// Si alguna cantidad supera la cantidad pendiente del pedido, el ítem queda
 /// marcado como exceso. Antes de enviar debe reportarse la incidencia a través
@@ -41,6 +47,7 @@ import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:flutter_application_1/services/sap_lipasam.dart';
 import 'package:flutter_application_1/hooks/format_date.dart';
 import 'package:flutter_application_1/hooks/pickup_image.dart';
+import 'package:flutter_application_1/hooks/uuid.dart';
 import 'package:flutter_application_1/pages/sga_order_lipasam_logic.dart';
 
 /// Pantalla principal del flujo de recepción de pedidos SAP (Lipasam).
@@ -373,62 +380,79 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
     }
   }
 
+  /// Clave de idempotencia del intento de recepción en curso. Se genera una
+  /// sola vez por intento y se reutiliza en los reintentos tras un fallo de red
+  /// para que el backend no genere un segundo albarán en SAP. Se limpia (a
+  /// null) tras un éxito, de modo que la siguiente recepción use una clave
+  /// nueva.
+  String? _idempotencyKey;
+
+  /// Genera el albarán en SAP + registra la recepción en el backend a través
+  /// del endpoint transaccional e idempotente
+  /// `api/v1/sga/albaran/receptions/generate` (ver SPEC-069).
+  ///
+  /// La app ya NO habla directo con SAP: envía la intención de recepción
+  /// (posiciones, fechas, referencia, fotos y una `idempotency_key`) y el
+  /// backend orquesta login + `generar_albaran` + persistencia en una sola
+  /// transacción. Los errores de SAP llegan normalizados en
+  /// `errors.description` (rotulados `SAP: …`) y se muestran con
+  /// [errorMessageLipasam].
   Future<void> handleSubmitSap() async {
     setState(() => _loadingSubmit = true);
+    // Reutilizar la misma clave en reintentos; solo se renueva tras éxito.
+    _idempotencyKey ??= uuidV4();
     try {
+      final uploadedPaths = await _uploadAlbaranPhotos();
+      final positions =
+          SgaOrderLipasamLogic.buildSapPositions(_itemsSeleccionados);
       final fechaDocumento = formatDateYmd(
           DateTime.tryParse(_fechaDocumentoController.text) ?? DateTime.now());
       final fechaContabilizacion = formatDateYmd(
           DateTime.tryParse(_fechaContabilizacionController.text) ??
               DateTime.now());
 
-      final pos = SgaOrderLipasamLogic.buildSapPositions(_itemsSeleccionados);
+      final payload = {
+        'idempotency_key': _idempotencyKey,
+        'n_pedido': _orderNumberController.text,
+        'fecha_documento': fechaDocumento,
+        'fecha_contabilizacion': fechaContabilizacion,
+        'referencia_proveedor': _referenciaProveedorController.text,
+        'n_proveedor': _providerNumberController.text,
+        'warehouse_current_id': _selectedWarehouse,
+        'slot_id': _selectedSlotId,
+        'positions': positions,
+        'images_report': uploadedPaths,
+      };
 
-      final filterPosCantidad = pos.map((e) {
-        return {
-          "posicion": e['posicion'],
-          "cantidad": e['cantidad'],
-        };
-      }).toList();
-      final loginRes = await SapLipasamService().login();
-      _sapToken = loginRes['token'];
-      final consultar = await SapLipasamService().generarAlbaran(
-        token: _sapToken!,
-        fechaDeDocumento: fechaDocumento,
-        fechaDeContabilizacion: fechaContabilizacion,
-        numeroPedido: _orderNumberController.text,
-        posiciones: filterPosCantidad,
-        referenciaProveedor: _referenciaProveedorController.text,
+      await GetHttpClientCustom().postJsonDio(
+        context: context,
+        urlPath: 'api/v1/sga/albaran/receptions/generate',
+        jsonData: payload,
       );
-      final codeAlbaran = consultar['albaran'];
-      if (codeAlbaran == null) {
-        if (consultar['log'] is Map && mounted) {
-          final errorNoKnown = {"MESSAGE": "Error desconocido desde SAP"};
-          final List logList = consultar['log']['item'] is List
-              ? consultar['log']['item'] as List
-              : [];
-          final first = logList.isNotEmpty ? logList[0] : errorNoKnown;
-          final message = first['MESSAGE'] ?? 'Error desconocido desde SAP';
-          snackBarFinalErrorFull(
-              context: context, e: 'ERROR SAP: ${message.toString()}');
-        }
-        return;
-      }
-      final products =
-          SgaOrderLipasamLogic.buildProductsPayload(pos, _selectedSlotId);
-      await handleSubmitForProduct(products,
-          {'id_albaran': codeAlbaran, 'n_pedido': _orderNumberController.text});
+
+      // Éxito (o respuesta idempotente 200): la clave queda consumida.
+      _idempotencyKey = null;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalSuccessful('Item guardado'),
+          snackBarFinalSuccessful('Albarán generado y recepción registrada'),
         );
         Navigator.of(context).pop();
       }
-      setState(() => _loadingSubmit = false);
     } on DioException catch (e) {
+      // Se conserva _idempotencyKey para que un reintento no duplique el
+      // albarán en SAP.
       if (mounted) {
+        final status = e.response?.statusCode;
+        // 502/504: SAP inalcanzable/timeout. El interceptor global reemplaza
+        // el cuerpo de los 5xx por un mensaje genérico, así que fijamos aquí
+        // el mensaje del contrato (SPEC-069). El resto (400/422 con
+        // errors.description "SAP: …", o sin conexión) lo resuelve
+        // errorMessageLipasam.
+        final msg = (status == 502 || status == 504)
+            ? 'SAP no disponible, reintente en unos minutos'
+            : errorMessageLipasam(e);
         ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalError(errorMessageLipasam(e)),
+          snackBarFinalError(msg),
         );
       }
     } finally {
@@ -448,41 +472,6 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
     );
     final List dataRes = jsonDecode(upRes.data)['data'];
     return dataRes.map((e) => e.toString()).toList();
-  }
-
-  Future<void> handleSubmitForProduct(
-      List<Map<String, dynamic>> products, Map<String, dynamic> albaran) async {
-    try {
-      final uploadedPaths = await _uploadAlbaranPhotos();
-      final formData = FormData.fromMap({
-        'date': DateTime.now().toIso8601String(),
-        'check_albaran': 1,
-        'check_price': 0,
-        'images_report': jsonEncode(uploadedPaths),
-        'products': jsonEncode(products),
-        'warehouse_current_id': _selectedWarehouse,
-        'n_pedido': _orderNumberController.text,
-        'n_proveedor': _providerNumberController.text,
-        'id_albaran': albaran['id_albaran'],
-        'slot_id': _selectedSlotId,
-      });
-      await GetHttpClientCustom().postDio(
-        context: context,
-        urlPath: 'api/v1/sga/albaran/receptions/create',
-        jsonData: formData,
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalSuccessful('Item guardado'),
-        );
-      }
-    } on DioException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalError(errorMessage(e)),
-        );
-      }
-    }
   }
 
   isAnArticle(e) async {
@@ -688,16 +677,19 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
               if (_formKey.currentState!.validate()) {
                 setState(() => _loadingSap = true);
                 try {
-                  final loginRes = await SapLipasamService().login();
+                  final loginRes = await SapLipasamService().login(context);
                   _sapToken = loginRes['token'];
                   final consultar = await SapLipasamService().consultarPedidos(
+                    context: context,
                     token: _sapToken!,
                     desde: _desdeController.text,
                     hasta: _hastaController.text,
                     numeroPedido: _orderNumberController.text,
                     numeroProveedor: _providerNumberController.text,
                   );
-                  final raw = consultar['posiciones']?['item'];
+                  // El proxy del backend normaliza `posiciones` a lista plana
+                  // (ya sin el envoltorio `.item` de SAP).
+                  final raw = consultar['posiciones'];
                   final pedidosMap = SgaOrderLipasamLogic.parsePedidosRaw(raw);
                   setState(() {
                     _itemsSeleccionados = [];
