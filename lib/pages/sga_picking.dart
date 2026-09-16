@@ -1683,8 +1683,9 @@ class _ReportIncidentSheetState extends State<_ReportIncidentSheet> {
               onChanged: (_) => setState(() => _touched = true),
               decoration: InputDecoration(
                 hintText: 'Escribe el detalle de la incidencia...',
-                errorText:
-                    (_touched && !valid) ? 'El comentario es obligatorio' : null,
+                errorText: (_touched && !valid)
+                    ? 'El comentario es obligatorio'
+                    : null,
                 border:
                     OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                 contentPadding: const EdgeInsets.all(12),
