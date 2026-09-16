@@ -600,6 +600,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
     _desdeController.text = _formatDate(lastMonday);
     _hastaController.text = _formatDate(now);
     _fechaDocumentoController.text = _formatDate(now);
+    _fechaContabilizacionController.text = _formatDate(now);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _fetchWarehouseOptions();
     });
