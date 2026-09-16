@@ -139,41 +139,22 @@ class _SgaReceptionDistributionListState
     if (mounted) _fetchPending();
   }
 
-  /// Imprime el mismo QR (`articleId|nPedido`) que se imprime en el detalle
-  /// de recepción de albarán, para poder identificar físicamente la línea
+  /// Imprime la etiqueta QR de la línea para poder identificarla físicamente
   /// antes de distribuirla. Requerido antes de habilitar "Distribuir".
+  ///
+  /// Desde SPEC-070 el contenido y la maquetación los resuelve el backend a
+  /// partir del id de la línea: aquí solo se elige el nº de copias.
   Future<void> _printQrForLine(Map<String, dynamic> line) async {
     final desc = line['short_desc']?.toString() ?? '';
     final copies = await SgaQrCopiesDialog.show(context, desc: desc);
     if (copies == null || copies <= 0) return;
-
-    final articleRaw = line['article'];
-    final articleId =
-        (articleRaw is Map ? articleRaw['id'] : null)?.toString() ??
-            line['article_id']?.toString() ??
-            line['sku_code']?.toString() ??
-            line['id']?.toString() ??
-            '';
-    final receptionRaw = line['reception'];
-    final nPedido = (receptionRaw is Map
-                ? (receptionRaw['n_pedido'] ?? receptionRaw['id_albaran'])
-                : null)
-            ?.toString() ??
-        '';
-    final idAlbaran =
-        (receptionRaw is Map ? receptionRaw['id_albaran'] : null)?.toString() ??
-            '–';
-    final slotRaw = line['slot'];
-    final slotCode =
-        (slotRaw is Map ? slotRaw['code'] : null)?.toString() ?? '–';
+    if (!mounted) return;
 
     await printSgaQrLabel(
-      articleId: articleId,
-      desc: desc,
-      nPedido: nPedido,
+      context: context,
+      type: SgaQrLabelType.distributionLine,
+      id: line['id'],
       copies: copies,
-      idAlbaran: idAlbaran,
-      slot: slotCode,
     );
 
     if (mounted) {

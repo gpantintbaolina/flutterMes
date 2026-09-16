@@ -15,6 +15,7 @@ import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter_application_1/components/min_stock_inventory_sheet.dart';
 import 'package:flutter_application_1/components/sga_slots_picker_sheet.dart';
+import 'package:flutter_application_1/pages/sga_location_success.dart';
 import 'package:flutter_application_1/pages/sga_location_unified_logic.dart';
 
 class SgaLocationUnifiedForm extends StatefulWidget {
@@ -52,6 +53,12 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
   bool _qrConfirmed = false;
   Set<dynamic> _dueArticleIds = {};
   bool _loadingDueArticles = false;
+
+  /// Movimientos internos guardados en esta sesión. El traslado interno se
+  /// confirma artículo a artículo, así que hay que acumularlos para poder
+  /// resumirlos al finalizar.
+  int _internalMoves = 0;
+  int _internalUnits = 0;
 
   @override
   void initState() {
@@ -91,6 +98,8 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       _qrData = null;
       _qrConfirmed = false;
       _dueArticleIds = {};
+      _internalMoves = 0;
+      _internalUnits = 0;
       _plateController.clear();
       _dateTimeController.clear();
       _observationsController.clear();
@@ -216,10 +225,11 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
     required String quantity,
     required Map<String, dynamic> stock,
     required num saved,
-    required dynamic slotId,
+    required Map destSlot,
   }) async {
     final quantityNum = double.tryParse(quantity.trim()) ?? 0.0;
     final originSlot = stock['slot_id'];
+    final slotId = destSlot['id'];
     try {
       await GetHttpClientCustom().postDio(
         context: context,
@@ -232,6 +242,8 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       );
       if (mounted) {
         setState(() {
+          _internalMoves++;
+          _internalUnits += quantityNum.toInt();
           final stockId = stock['id'] as int;
           final newSaved = saved - quantityNum;
           _qtyControllers[stockId]?.text = newSaved.toInt().toString();
@@ -246,8 +258,17 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
             _selectedQuantities[stockId] = newSaved.toInt();
           }
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalSuccessful('Traslado realizado'),
+        final article = stock['article'] as Map?;
+        final originSlotMap = stock['slot'] as Map?;
+        await SgaLocationMoveDialog.show(
+          context,
+          details: [
+            MapEntry('Artículo', article?['short_desc']?.toString() ?? ''),
+            MapEntry('Código', article?['sku_code']?.toString() ?? ''),
+            MapEntry('Cantidad', '${quantityNum.toInt()}'),
+            MapEntry('Origen', originSlotMap?['code']?.toString() ?? ''),
+            MapEntry('Destino', destSlot['code']?.toString() ?? ''),
+          ],
         );
       }
     } on DioException catch (e) {
@@ -270,8 +291,8 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       'slot_id': slotId,
       'observations': _observationsController.text.trim(),
       'articles': _selectedQuantities.entries.map((entry) {
-        final stock = _stocks.firstWhere((s) => s['id'] == entry.key,
-            orElse: () => {});
+        final stock =
+            _stocks.firstWhere((s) => s['id'] == entry.key, orElse: () => {});
         final costCenter =
             (stock['slot'] as Map?)?['cost_center']?.toString().trim() ?? '';
         return {
@@ -289,10 +310,27 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
         jsonData: form,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          snackBarFinalSuccessful('Crossdocking creado'),
+        // Se apaga el loader antes de apilar la pantalla de éxito: si no, el
+        // formulario queda debajo en estado "cargando" hasta que se cierra.
+        setState(() => _loadingSubmit = false);
+        final articles = _selectedQuantities.length;
+        final units =
+            _selectedQuantities.values.fold<int>(0, (sum, qty) => sum + qty);
+        await _showSuccess(
+          title: 'Cross docking creado',
+          message: 'La orden pasará a estado Recibido cuando el almacén de '
+              'destino confirme la entrega.',
+          details: [
+            MapEntry('Origen', _warehouseName(_selectedWarehouse)),
+            MapEntry('Destino', _warehouseName(_selectedDestWarehouse)),
+            MapEntry('Artículos', '$articles'),
+            MapEntry('Unidades', '$units'),
+            MapEntry('Matrícula', _plateController.text.trim()),
+            MapEntry('Salida', _dateTimeController.text.trim()),
+            MapEntry('ID de transferencia', _qrData ?? ''),
+          ],
+          newOperationLabel: 'Nuevo cross docking',
         );
-        _resetFlow();
       }
     } on DioException catch (e) {
       if (mounted) {
@@ -302,6 +340,38 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       }
     } finally {
       if (mounted) setState(() => _loadingSubmit = false);
+    }
+  }
+
+  String _warehouseName(dynamic id) {
+    if (id == null) return '';
+    final w = _warehouses.cast<Map?>().firstWhere(
+          (e) => e?['id'] == id,
+          orElse: () => null,
+        );
+    return w?['name']?.toString() ?? '';
+  }
+
+  /// Muestra la pantalla de finalizado y aplica lo que elija el operario:
+  /// encadenar otra operación (deja el formulario limpio) o salir.
+  Future<void> _showSuccess({
+    required String title,
+    required String message,
+    required List<MapEntry<String, String>> details,
+    required String newOperationLabel,
+  }) async {
+    final action = await SgaLocationSuccessPage.show(
+      context,
+      title: title,
+      message: message,
+      details: details,
+      newOperationLabel: newOperationLabel,
+    );
+    if (!mounted) return;
+    if (action == SgaLocationSuccessAction.newOperation) {
+      _resetFlow();
+    } else {
+      Navigator.of(context).pop();
     }
   }
 
@@ -427,7 +497,25 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
         if (slot == null || !mounted) return;
         await _handleSubmitCrossDocking(slotId: slot['id']);
       } else {
-        if (mounted) Navigator.of(context).pop();
+        if (!mounted) return;
+        // Sin ningún traslado guardado no hay nada que celebrar: se sale sin
+        // pantalla de confirmación.
+        if (_internalMoves == 0) {
+          Navigator.of(context).pop();
+          return;
+        }
+        await _showSuccess(
+          title: 'Traslado interno completado',
+          message: _internalMoves == 1
+              ? 'Se ha registrado 1 movimiento de ubicación.'
+              : 'Se han registrado $_internalMoves movimientos de ubicación.',
+          details: [
+            MapEntry('Almacén', _warehouseName(_selectedWarehouse)),
+            MapEntry('Movimientos', '$_internalMoves'),
+            MapEntry('Unidades trasladadas', '$_internalUnits'),
+          ],
+          newOperationLabel: 'Nuevo movimiento',
+        );
       }
     }
   }
@@ -1105,7 +1193,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
                         quantity: ctrl.text,
                         stock: stock,
                         saved: saved.toDouble(),
-                        slotId: slot['id'],
+                        destSlot: slot,
                       );
                     },
                     style: ElevatedButton.styleFrom(

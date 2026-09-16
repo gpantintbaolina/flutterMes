@@ -162,6 +162,55 @@ class GetHttpClientCustom {
     }
   }
 
+  /// Variante de [getDio] para endpoints que devuelven un documento (HTML)
+  /// en vez de JSON: devuelve el cuerpo como String sin pasarlo por
+  /// [isJSON] (que devolvería `null`/`[]` al no ser JSON válido).
+  ///
+  /// Los errores siguen llegando como JSON: el interceptor los convierte en
+  /// `DioException` con el cuerpo en `message`, así que un 422 nunca se
+  /// trata como documento.
+  Future<String> getHtmlDio({
+    required BuildContext context,
+    required String urlPath,
+    Map<String, dynamic>? queryParameters,
+    bool loader = true,
+  }) async {
+    final tokenUser =
+        Provider.of<SharedPreferencesProvider>(context, listen: false)
+            .tokenUser;
+    final tenant =
+        Provider.of<SharedPreferencesProvider>(context, listen: false).tenant;
+
+    dio.options.headers = {
+      'authorization': 'Bearer $tokenUser',
+    };
+    if (loader == true) {
+      showLoaderComponent(context);
+    }
+    try {
+      final Response a = await dio.get(
+        tenant + urlPath,
+        queryParameters: queryParameters,
+      );
+      if (loader == true) {
+        // ignore: use_build_context_synchronously
+        closeDialog(context);
+      }
+      return a.data as String;
+    } on DioException catch (e) {
+      if (loader == true) {
+        // ignore: use_build_context_synchronously
+        closeDialog(context);
+      }
+      final int statusCode = e.response?.statusCode ?? 0;
+      if (statusCode == 401 || statusCode == 302) {
+        // ignore: use_build_context_synchronously
+        await urlDioDie(context: context, requestOptions: e.requestOptions);
+      }
+      rethrow;
+    }
+  }
+
   postDio(
       {required BuildContext context,
       required urlPath,

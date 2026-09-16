@@ -457,9 +457,6 @@ class _SgaAlbaranReceptionDetailState extends State<SgaAlbaranReceptionDetail> {
         : slotRaw?.toString() ?? '–';
     final lineStatus = line['status']?.toString();
     final obs = line['observations']?.toString() ?? '–';
-    final longDesc = line['long_desc']?.toString() ?? '';
-    final receptionDate = _detail!['reception_date']?.toString() ?? '–';
-    final idAlbaran = _detail!['id_albaran']?.toString() ?? '–';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -498,11 +495,7 @@ class _SgaAlbaranReceptionDetailState extends State<SgaAlbaranReceptionDetail> {
                             size: 18,
                             color: Theme.of(context).colorScheme.primary),
                         tooltip: 'Imprimir etiqueta QR',
-                        onPressed: () => _showPrintQrDialog(line, nPedido, desc,
-                            longDesc: longDesc,
-                            receptionDate: receptionDate,
-                            idAlbaran: idAlbaran,
-                            slot: slot),
+                        onPressed: () => _showPrintQrDialog(line, desc),
                       ),
                     ),
                   ],
@@ -528,31 +521,18 @@ class _SgaAlbaranReceptionDetailState extends State<SgaAlbaranReceptionDetail> {
     );
   }
 
-  Future<void> _showPrintQrDialog(
-    dynamic line,
-    String nPedido,
-    String desc, {
-    String longDesc = '',
-    String receptionDate = '–',
-    String idAlbaran = '–',
-    String slot = '–',
-  }) async {
+  /// Los datos de la etiqueta (artículo, nº de pedido, fecha, slot y el
+  /// propio contenido del QR) los resuelve el backend a partir del id de la
+  /// línea — aquí solo se elige el nº de copias. Ver SPEC-070.
+  Future<void> _showPrintQrDialog(dynamic line, String desc) async {
     final copies = await SgaQrCopiesDialog.show(context, desc: desc);
     if (copies == null || copies <= 0) return;
-    final articleId = line['article_id']?.toString() ??
-        line['product_code']?.toString() ??
-        line['sku']?.toString() ??
-        line['id']?.toString() ??
-        '';
+    if (!mounted) return;
     await printSgaQrLabel(
-      articleId: articleId,
-      desc: desc,
-      nPedido: nPedido,
+      context: context,
+      type: SgaQrLabelType.receptionLine,
+      id: line['id'],
       copies: copies,
-      longDesc: longDesc,
-      receptionDate: receptionDate,
-      idAlbaran: idAlbaran,
-      slot: slot,
     );
   }
 
