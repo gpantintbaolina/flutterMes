@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_application_1/config/app_navigator.dart';
 import 'package:flutter_application_1/database/app_database.dart';
 import 'package:flutter_application_1/firebase_options.dart';
@@ -58,6 +59,19 @@ class MyApp extends StatelessWidget {
             '/': (context) => const IntroApp(),
           },
           theme: theme.themeData,
+          // Español por defecto: traduce los widgets Material (p. ej. el
+          // calendario de showDatePicker) y hace que la semana empiece en lunes.
+          locale: const Locale('es', 'ES'),
+          supportedLocales: const [
+            Locale('es', 'ES'),
+            Locale('en', 'US'),
+            Locale('ca', 'ES'),
+          ],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
         ),
       ),
     );

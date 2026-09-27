@@ -10,6 +10,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/scaffold_getassets_component.dart';
 import 'package:flutter_application_1/components/select_component.dart';
+import 'package:flutter_application_1/components/sga_article_providers_sheet.dart';
 import 'package:flutter_application_1/components/sga_qr_label_printer.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
@@ -167,7 +168,7 @@ class _SgaReceptionDistributionListState
     final primary = Theme.of(context).colorScheme.primary;
 
     return ScaffoldGetAssetsComponent(
-      codeTitle: 'Distribuir recepciones',
+      codeTitle: 'Finalizar recepción',
       goBack: true,
       crossAxisAlignment: CrossAxisAlignment.start,
       widgetList: [
@@ -342,6 +343,21 @@ class _SgaReceptionDistributionListState
           ),
           const SizedBox(height: 10),
           const Divider(height: 1),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => SgaArticleProvidersSheet.show(context, line),
+              icon: const Icon(Icons.local_shipping_outlined, size: 16),
+              label: const Text('Proveedores, códigos y fotos'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: primary,
+                side: BorderSide(color: primary.withOpacity(0.4)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+              ),
+            ),
+          ),
           const SizedBox(height: 8),
           if (done)
             Align(

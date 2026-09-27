@@ -60,7 +60,7 @@ class _SgaAlbaranReceptionListState extends State<SgaAlbaranReceptionList> {
   @override
   Widget build(BuildContext context) {
     return MesDataTablePage(
-      codeTitle: 'Recepciones de Albarán',
+      codeTitle: 'Visualización Albarán',
       urlGet: 'api/v1/sga/albaran/receptions/list',
       widgetsAppbar: const [],
       longstring: 50,

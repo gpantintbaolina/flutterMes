@@ -46,7 +46,7 @@ class _SgaReceptionListState extends State<SgaReceptionList> {
       widgetsAppbar: [
         IconButton(
           icon: const Icon(Icons.call_split, color: Colors.white),
-          tooltip: 'Distribuir recepciones',
+          tooltip: 'Finalizar recepción',
           onPressed: () =>
               RoutesV2().sgaReceptionDistributionList(context: context),
         ),

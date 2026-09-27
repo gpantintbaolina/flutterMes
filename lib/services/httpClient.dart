@@ -427,7 +427,10 @@ class GetHttpClientCustom {
   }
 
   deleteDio(
-      {required BuildContext context, required urlPath, loader = true}) async {
+      {required BuildContext context,
+      required urlPath,
+      loader = true,
+      jsonData}) async {
     final tokenUser =
         Provider.of<SharedPreferencesProvider>(context, listen: false)
             .tokenUser;
@@ -441,7 +444,7 @@ class GetHttpClientCustom {
 
     if (loader == true) showLoaderComponent(context);
     try {
-      final Response a = await dio.delete(tenant + urlPath);
+      final Response a = await dio.delete(tenant + urlPath, data: jsonData);
       if (loader == true) closeDialog(context);
       return a;
     } on DioException catch (e) {

@@ -10,10 +10,10 @@ import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/services/sga_min_stock_inventory.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
-import 'package:flutter_application_1/components/min_stock_inventory_sheet.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 class SgaPicking extends StatefulWidget {
@@ -100,16 +100,9 @@ class _SgaPickingState extends State<SgaPicking> {
     }
     setState(() => _loadingDueArticles = true);
     try {
-      final res = await GetHttpClientCustom().getDio(
-        context: context,
-        urlPath: 'api/v1/sga/inventory/due?warehouse_id=$_selectedWarehouse',
-        loader: false,
-      );
-      final List data = (res is Map && res['data'] is List) ? res['data'] : [];
-      if (mounted) {
-        setState(
-            () => _dueArticleIds = data.map((e) => (e as Map)['id']).toSet());
-      }
+      final ids = await SgaMinStockInventory.fetchDueArticleIds(
+          context, _selectedWarehouse);
+      if (mounted) setState(() => _dueArticleIds = ids);
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loadingDueArticles = false);
@@ -256,57 +249,32 @@ class _SgaPickingState extends State<SgaPicking> {
     }
   }
 
-  List<Map<String, dynamic>> _getBelowMinStockItemsFromLines() {
-    if (_orderDetail == null || _dueArticleIds.isEmpty) return [];
-    final lines = (_orderDetail!['lines'] as List?) ?? [];
-    final active = lines.where((l) => l['status'] != 'cancelled').toList();
+  List<SgaMinStockEntry> _minStockEntriesFromLines() {
+    final lines = (_orderDetail?['lines'] as List?) ?? [];
+    return [
+      for (final line in lines)
+        if (line['status'] != 'cancelled' &&
+            (line['line_type']?.toString() ?? 'article') != 'kit')
+          _minStockEntry(line),
+    ];
+  }
 
-    final Map<dynamic, Map<String, dynamic>> byArticle = {};
-    for (final line in active) {
-      if ((line['line_type']?.toString() ?? 'article') == 'kit') continue;
-      final lineId = line['id'] as int;
-      final article = line['article'] as Map?;
-      final slot = line['slot'] as Map?;
-      final articleId =
-          line['article_id'] ?? article?['id'] ?? lineId.toString();
-
-      if (!_dueArticleIds.contains(articleId)) continue;
-
-      final stockQty = (line['available_stock'] as num?)?.toDouble() ?? 0.0;
-      final pickedQty =
-          double.tryParse(_lineControllers[lineId]?.text ?? '0') ?? 0.0;
-      final minStock = slot?['article']?['min_stock'] ?? article?['min_stock'];
-
-      if (!byArticle.containsKey(articleId)) {
-        byArticle[articleId] = {
-          'articleId': articleId,
-          'name': article?['short_desc']?.toString() ?? articleId.toString(),
-          'code': article?['sku_code']?.toString() ?? '',
-          'systemQty': 0.0,
-          'remainingQty': 0.0,
-          'minStock': minStock,
-          'warehouseId': _selectedWarehouse,
-          'slots': <Map<String, dynamic>>[],
-        };
-      }
-      byArticle[articleId]!['systemQty'] =
-          (byArticle[articleId]!['systemQty'] as double) + stockQty;
-      byArticle[articleId]!['remainingQty'] =
-          (byArticle[articleId]!['remainingQty'] as double) +
-              (stockQty - pickedQty);
-      (byArticle[articleId]!['slots'] as List<Map<String, dynamic>>).add({
-        'slotCode': slot?['code']?.toString() ?? '',
-        'slotId': slot?['id'],
-        'stockQty': stockQty,
-        'selectedQty': pickedQty,
-      });
-    }
-
-    return byArticle.values.where((e) {
-      final min = e['minStock'];
-      if (min == null) return false;
-      return (e['remainingQty'] as double) <= (min as num).toDouble();
-    }).toList();
+  SgaMinStockEntry _minStockEntry(Map line) {
+    final lineId = line['id'] as int;
+    final article = line['article'] as Map?;
+    final slot = line['slot'] as Map?;
+    final articleId = line['article_id'] ?? article?['id'] ?? lineId.toString();
+    return SgaMinStockEntry(
+      articleId: articleId,
+      name: article?['short_desc']?.toString() ?? articleId.toString(),
+      code: article?['sku_code']?.toString() ?? '',
+      minStock: slot?['article']?['min_stock'] ?? article?['min_stock'],
+      slotId: slot?['id'],
+      slotCode: slot?['code']?.toString() ?? '',
+      stockQty: (line['available_stock'] as num?)?.toDouble() ?? 0.0,
+      selectedQty:
+          double.tryParse(_lineControllers[lineId]?.text ?? '0') ?? 0.0,
+    );
   }
 
   Future<void> _refreshOrderDetail() async {
@@ -328,15 +296,14 @@ class _SgaPickingState extends State<SgaPicking> {
   Future<void> _completeOrder() async {
     if (_orderDetail == null) return;
 
-    final belowMin = _getBelowMinStockItemsFromLines();
-    if (belowMin.isNotEmpty && mounted) {
-      final saved = await showModalBottomSheet<bool>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (ctx) => MinStockInventorySheet(items: belowMin),
-      );
-      if (!mounted) return;
+    final saved = await SgaMinStockInventory.promptIfNeeded(
+      context,
+      entries: _minStockEntriesFromLines(),
+      dueArticleIds: _dueArticleIds,
+      warehouseId: _selectedWarehouse,
+    );
+    if (!mounted) return;
+    if (saved != null) {
       if (saved == true) await _refreshOrderDetail();
       if (!mounted) return;
       await _fetchDueArticles();
