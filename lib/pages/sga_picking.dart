@@ -9,6 +9,8 @@ import 'package:flutter_application_1/components/scaffold_getassets_component.da
 import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
+import 'package:flutter_application_1/pages/sga_direct_consumption_form.dart';
+import 'package:flutter_application_1/pages/sga_direct_consumption_logic.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:flutter_application_1/services/sga_min_stock_inventory.dart';
 import 'package:pdf/pdf.dart';
@@ -25,7 +27,14 @@ class SgaPicking extends StatefulWidget {
 
 class _SgaPickingState extends State<SgaPicking> {
   int _currentStep = 0;
+
+  /// 'consumption' | 'transfer' (órdenes de picking) | 'direct' (consumo
+  /// inmediato por OT o CECO, sin orden previa).
   String _filterType = 'consumption';
+
+  /// Permiso de consumo inmediato. Hasta que responde el servidor (o si
+  /// falla) la opción «Consumo» no se muestra.
+  SgaConsumptionPermissions _consumption = SgaConsumptionPermissions.none;
 
   List<dynamic> _warehouses = [];
   bool _loadingWarehouses = false;
@@ -68,7 +77,10 @@ class _SgaPickingState extends State<SgaPicking> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _fetchWarehouses());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _fetchWarehouses();
+      _fetchConsumptionPermissions();
+    });
   }
 
   @override
@@ -92,6 +104,21 @@ class _SgaPickingState extends State<SgaPicking> {
   }
 
   // ── API ──────────────────────────────────────────────────────────────────
+
+  Future<void> _fetchConsumptionPermissions() async {
+    try {
+      // Un 401 lo gestiona getDio devolviendo al login.
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: 'api/v1/sga/warehouses/users/my-permissions',
+        loader: false,
+      );
+      if (mounted) {
+        setState(() =>
+            _consumption = SgaDirectConsumptionLogic.parsePermissions(res));
+      }
+    } catch (_) {}
+  }
 
   Future<void> _fetchDueArticles() async {
     if (_selectedWarehouse == null) {
@@ -627,148 +654,169 @@ class _SgaPickingState extends State<SgaPicking> {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
+    final isDirect = _filterType == 'direct' && _consumption.isUsable;
 
     return ScaffoldGetAssetsComponent(
       goBack: true,
-      codeTitle: 'Picking SGA',
+      codeTitle: isDirect ? 'Consumo SGA' : 'Picking SGA',
       widgetList: [
-        if (_loadingWarehouses ||
-            _loadingOrders ||
-            _loadingDetail ||
-            _loadingComplete ||
-            _loadingReport ||
-            _loadingDueArticles)
+        if (!isDirect &&
+            (_loadingWarehouses ||
+                _loadingOrders ||
+                _loadingDetail ||
+                _loadingComplete ||
+                _loadingReport ||
+                _loadingDueArticles))
           const LinearProgressIndicator(),
 
         // ── Type filter ──────────────────────────────────────
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: _TypeCard(
-                  title: 'Consumo interno',
-                  subtitle: 'Retirar del almacén',
-                  icon: Icons.inventory_2_outlined,
-                  selected: _filterType == 'consumption',
-                  primary: primary,
-                  onTap: () {
-                    if (_filterType != 'consumption' && _currentStep == 0) {
-                      setState(() => _filterType = 'consumption');
-                    }
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _TypeCard(
-                  title: 'Traslado',
-                  subtitle: 'Entre almacenes',
-                  icon: Icons.swap_horiz,
-                  selected: _filterType == 'transfer',
-                  primary: primary,
-                  onTap: () {
-                    if (_filterType != 'transfer' && _currentStep == 0) {
-                      setState(() => _filterType = 'transfer');
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
+        _buildTypeSwitcher(primary),
 
-        // ── Stepper ───────────────────────────────────────────
-        Stepper(
-          currentStep: _currentStep,
-          physics: const NeverScrollableScrollPhysics(),
-          controlsBuilder: (ctx, details) {
-            if (_currentStep == 0) {
+        if (isDirect)
+          SgaDirectConsumptionForm(
+            allowedWarehouseIds: _consumption.warehouseIds,
+          )
+        else
+          // ── Stepper ───────────────────────────────────────────
+          Stepper(
+            currentStep: _currentStep,
+            physics: const NeverScrollableScrollPhysics(),
+            controlsBuilder: (ctx, details) {
+              if (_currentStep == 0) {
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: OutlinedButton.icon(
+                    onPressed: (_loadingOrders || _selectedWarehouse == null)
+                        ? null
+                        : _fetchOrders,
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: const Text('Actualizar'),
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
+                );
+              }
               return Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: OutlinedButton.icon(
-                  onPressed: (_loadingOrders || _selectedWarehouse == null)
-                      ? null
-                      : _fetchOrders,
-                  icon: const Icon(Icons.refresh, size: 16),
-                  label: const Text('Actualizar'),
-                  style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ElevatedButton(
+                      onPressed: (_canComplete &&
+                              !_loadingComplete &&
+                              !_loadingDueArticles)
+                          ? _completeOrder
+                          : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                      child: _loadingComplete
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Text('Completar orden'),
+                    ),
+                    const SizedBox(height: 6),
+                    OutlinedButton.icon(
+                      onPressed: (_loadingComplete ||
+                              _loadingReport ||
+                              _loadingDetail ||
+                              _loadingDueArticles)
+                          ? null
+                          : _reportIncident,
+                      icon: const Icon(Icons.report_problem_outlined, size: 16),
+                      label: const Text('Reportar incidencia'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.deepOrange.shade700,
+                        side: BorderSide(color: Colors.deepOrange.shade300),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    OutlinedButton(
+                      onPressed: _loadingComplete ||
+                              _loadingReport ||
+                              _loadingDetail ||
+                              _loadingDueArticles
+                          ? null
+                          : _reset,
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                      child: const Text('Volver'),
+                    ),
+                  ],
                 ),
               );
-            }
-            return Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ElevatedButton(
-                    onPressed: (_canComplete &&
-                            !_loadingComplete &&
-                            !_loadingDueArticles)
-                        ? _completeOrder
-                        : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                    ),
-                    child: _loadingComplete
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Text('Completar orden'),
-                  ),
-                  const SizedBox(height: 6),
-                  OutlinedButton.icon(
-                    onPressed: (_loadingComplete ||
-                            _loadingReport ||
-                            _loadingDetail ||
-                            _loadingDueArticles)
-                        ? null
-                        : _reportIncident,
-                    icon: const Icon(Icons.report_problem_outlined, size: 16),
-                    label: const Text('Reportar incidencia'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.deepOrange.shade700,
-                      side: BorderSide(color: Colors.deepOrange.shade300),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  OutlinedButton(
-                    onPressed: _loadingComplete ||
-                            _loadingReport ||
-                            _loadingDetail ||
-                            _loadingDueArticles
-                        ? null
-                        : _reset,
-                    style: OutlinedButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                    ),
-                    child: const Text('Volver'),
-                  ),
-                ],
-              ),
-            );
-          },
-          onStepContinue: null,
-          onStepCancel: null,
-          steps: [
-            _buildStep0(primary),
-            _buildStep1(primary),
-          ],
-        ),
+            },
+            onStepContinue: null,
+            onStepCancel: null,
+            steps: [
+              _buildStep0(primary),
+              _buildStep1(primary),
+            ],
+          ),
       ],
     );
+  }
+
+  /// Con el permiso de consumo inmediato hay tres opciones y se desplazan en
+  /// horizontal; sin él quedan las dos de siempre repartiendo el ancho. Solo
+  /// se cambia de tipo con la lista de órdenes a la vista (paso 0).
+  Widget _buildTypeSwitcher(Color primary) {
+    final types = [
+      (
+        'consumption',
+        'Consumo interno',
+        'Retirar del almacén',
+        Icons.inventory_2_outlined
+      ),
+      ('transfer', 'Traslado', 'Entre almacenes', Icons.swap_horiz),
+      if (_consumption.isUsable)
+        ('direct', 'Consumo', 'Por OT o CECO', Icons.shopping_cart_checkout),
+    ];
+    final scrollable = types.length > 2;
+
+    Widget card((String, String, String, IconData) t) => _TypeCard(
+          title: t.$2,
+          subtitle: t.$3,
+          icon: t.$4,
+          selected: _filterType == t.$1,
+          primary: primary,
+          onTap: () {
+            if (_filterType != t.$1 && _currentStep == 0) {
+              setState(() => _filterType = t.$1);
+            }
+          },
+        );
+
+    final children = <Widget>[
+      for (var i = 0; i < types.length; i++) ...[
+        if (i > 0) const SizedBox(width: 10),
+        scrollable
+            ? SizedBox(width: 190, child: card(types[i]))
+            : Expanded(child: card(types[i])),
+      ],
+    ];
+
+    const padding = EdgeInsets.fromLTRB(16, 16, 16, 4);
+    return scrollable
+        ? SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: padding,
+            child: Row(children: children),
+          )
+        : Padding(padding: padding, child: Row(children: children));
   }
 
   // ── Step 0: Order list ────────────────────────────────────────────────────

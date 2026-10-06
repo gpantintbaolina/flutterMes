@@ -73,6 +73,15 @@ void main() {
       final line = {'quantity_validated': '20', 'distributed_quantity': '5'};
       expect(SgaReceptionDistributionLogic.pendingToDistribute(line), 15);
     });
+
+    test('descuenta lo devuelto a proveedor al recalcular', () {
+      final line = {
+        'quantity_validated': 20,
+        'distributed_quantity': 5,
+        'returned_quantity': 4,
+      };
+      expect(SgaReceptionDistributionLogic.pendingToDistribute(line), 11);
+    });
   });
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -197,6 +206,43 @@ void main() {
 
     test('cantidad igual al pendiente es válida', () {
       expect(SgaReceptionDistributionLogic.validateQuantity('10', 10), isNull);
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // parseSuggestedSlot
+  // ─────────────────────────────────────────────────────────────────────────
+  group('SgaReceptionDistributionLogic.parseSuggestedSlot', () {
+    test('devuelve el slot cuando hay sugerencia', () {
+      final res = {
+        'success': true,
+        'data': {
+          'slot': {'id': 7, 'code': 'ACN000013'},
+          'reason': 'same_article',
+          'last_used_at': '2026-09-28T10:15:00Z',
+        },
+      };
+      expect(SgaReceptionDistributionLogic.parseSuggestedSlot(res),
+          {'id': 7, 'code': 'ACN000013'});
+    });
+
+    test('null cuando data es null', () {
+      expect(
+          SgaReceptionDistributionLogic.parseSuggestedSlot(
+              {'success': true, 'data': null}),
+          isNull);
+    });
+
+    test('null si el slot no trae id o la respuesta no es un Map', () {
+      expect(
+          SgaReceptionDistributionLogic.parseSuggestedSlot({
+            'data': {
+              'slot': {'code': 'X'}
+            }
+          }),
+          isNull);
+      expect(SgaReceptionDistributionLogic.parseSuggestedSlot([]), isNull);
+      expect(SgaReceptionDistributionLogic.parseSuggestedSlot(null), isNull);
     });
   });
 

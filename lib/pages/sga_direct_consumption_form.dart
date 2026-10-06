@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_application_1/components/select_component.dart';
+import 'package:flutter_application_1/components/sga_slots_picker_sheet.dart';
 import 'package:flutter_application_1/pages/sga_direct_consumption_logic.dart';
 import 'package:flutter_application_1/pages/sga_location_success.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
@@ -240,7 +241,8 @@ class _SgaDirectConsumptionFormState extends State<SgaDirectConsumptionForm> {
     setState(() => _submitting = true);
     Set<dynamic> due = {};
     try {
-      due = await SgaMinStockInventory.fetchDueArticleIds(context, _warehouseId);
+      due =
+          await SgaMinStockInventory.fetchDueArticleIds(context, _warehouseId);
     } catch (_) {
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -934,6 +936,8 @@ class _AddConsumptionLineSheetState extends State<_AddConsumptionLineSheet> {
   List<dynamic> _items = [];
   bool _loadingItems = false;
   String _query = '';
+  bool _resolvingScan = false;
+  String? _scanError;
 
   Map? _selectedItem;
   List<dynamic> _slots = [];
@@ -1003,6 +1007,60 @@ class _AddConsumptionLineSheetState extends State<_AddConsumptionLineSheet> {
     }
   }
 
+  /// Escanea la etiqueta QR (o el código) de un artículo/kit y salta
+  /// directamente a elegir ubicación. Si el código no es de la etiqueta SGA
+  /// (EAN, código de proveedor...), se resuelve con `search-by-code`.
+  Future<void> _scanItem() async {
+    final scanned = await showDialog<String>(
+      context: context,
+      builder: (_) => const SgaQrScanDialog(),
+    );
+    if (scanned == null || scanned.trim().isEmpty || !mounted) return;
+    setState(() => _scanError = null);
+
+    final local = SgaDirectConsumptionLogic.matchScannedItem(_items, scanned);
+    if (local != null) {
+      _selectItem(local);
+      return;
+    }
+    if (_isKit) {
+      setState(
+          () => _scanError = 'No hay ningún kit con stock para este código');
+      return;
+    }
+
+    setState(() => _resolvingScan = true);
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath:
+            'api/v1/sga/articles/search-by-code?code=${Uri.encodeComponent(scanned.trim())}',
+        loader: false,
+      );
+      if (!mounted) return;
+      final found = SgaDirectConsumptionLogic.dataList(res).whereType<Map>();
+      final ids = found
+          .map((r) =>
+              (r['article'] is Map ? r['article']['id'] : r['id'])?.toString())
+          .whereType<String>()
+          .toSet();
+      final match = _items.whereType<Map>().cast<Map?>().firstWhere(
+          (i) => ids.contains(i!['id']?.toString()),
+          orElse: () => null);
+      if (match != null) {
+        _selectItem(match);
+      } else {
+        setState(() => _scanError = found.isEmpty
+            ? 'Código no reconocido'
+            : 'El artículo no tiene stock en este almacén');
+      }
+    } catch (_) {
+      if (mounted) setState(() => _scanError = 'Código no reconocido');
+    } finally {
+      if (mounted) setState(() => _resolvingScan = false);
+    }
+  }
+
   String _itemName(Map item) =>
       (_isKit ? item['name'] : item['short_desc'])?.toString() ?? '';
 
@@ -1023,9 +1081,8 @@ class _AddConsumptionLineSheetState extends State<_AddConsumptionLineSheet> {
       lotCostCenter:
           _isKit ? (stock['cost_center'] ?? '').toString().trim() : '',
       available: (stock['quantity'] as num?) ?? 0,
-      minStock: _isKit
-          ? null
-          : num.tryParse('${_selectedItem!['min_stock'] ?? ''}'),
+      minStock:
+          _isKit ? null : num.tryParse('${_selectedItem!['min_stock'] ?? ''}'),
       quantity: qty,
     );
   }
@@ -1140,11 +1197,34 @@ class _AddConsumptionLineSheetState extends State<_AddConsumptionLineSheet> {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _SearchField(
-            hint: _isKit ? 'Buscar kit' : 'Buscar artículo o código',
-            onChanged: (v) => setState(() => _query = v),
+          child: Row(
+            children: [
+              Expanded(
+                child: _SearchField(
+                  hint: _isKit ? 'Buscar kit' : 'Buscar artículo o código',
+                  onChanged: (v) => setState(() => _query = v),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                tooltip: 'Escanear QR',
+                onPressed: (_loadingItems || _resolvingScan) ? null : _scanItem,
+                icon: _resolvingScan
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.qr_code_scanner),
+              ),
+            ],
           ),
         ),
+        if (_scanError != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            child: Text(_scanError!,
+                style: TextStyle(fontSize: 12, color: Colors.red.shade700)),
+          ),
         const SizedBox(height: 8),
         Expanded(
           child: _loadingItems

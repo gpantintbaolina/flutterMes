@@ -67,7 +67,7 @@ class _SgaSlotsPickerSheetState extends State<SgaSlotsPickerSheet> {
   Future<void> _openQrScanner() async {
     final scanned = await showDialog<String>(
       context: context,
-      builder: (_) => const _QrScanDialog(),
+      builder: (_) => const SgaQrScanDialog(),
     );
     if (scanned != null && scanned.trim().isNotEmpty) {
       _searchCtrl.text = scanned.trim();
@@ -252,14 +252,16 @@ class _SgaSlotsPickerSheetState extends State<SgaSlotsPickerSheet> {
   }
 }
 
-class _QrScanDialog extends StatefulWidget {
-  const _QrScanDialog();
+/// Diálogo de cámara que devuelve el primer código QR leído (o null si se
+/// cierra). Lo usan el picker de slots y el alta de consumo directo.
+class SgaQrScanDialog extends StatefulWidget {
+  const SgaQrScanDialog({super.key});
 
   @override
-  State<_QrScanDialog> createState() => _QrScanDialogState();
+  State<SgaQrScanDialog> createState() => _SgaQrScanDialogState();
 }
 
-class _QrScanDialogState extends State<_QrScanDialog> {
+class _SgaQrScanDialogState extends State<SgaQrScanDialog> {
   final GlobalKey _qrKey = GlobalKey(debugLabel: 'slotQR');
   QRViewController? _ctrl;
   bool _scanned = false;

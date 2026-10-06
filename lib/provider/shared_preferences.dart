@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_1/interfaces_frontend/dashboard_section.dart';
 import 'package:flutter_application_1/interfaces_frontend/user_interface.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/services/telemetry/telemetry_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SharedPreferencesProvider extends ChangeNotifier {
@@ -112,6 +113,9 @@ class SharedPreferencesProvider extends ChangeNotifier {
   }
 
   close() async {
+    // Cierra la sesión de trazabilidad antes de borrar el token (no-op si ya
+    // se cerró, p. ej. por sesión expirada).
+    await TelemetryService.instance.endSession();
     final pref = await SharedPreferences.getInstance();
     pref.remove('tokenUser');
     pref.remove('user');

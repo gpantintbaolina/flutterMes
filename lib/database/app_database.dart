@@ -63,18 +63,55 @@ class SyncQueue extends Table {
   IntColumn get retryCount => integer().withDefault(const Constant(0))();
 }
 
+/// Eventos de trazabilidad (sesiones, pantallas, foreground/background)
+/// pendientes de enviar a api/v1/telemetry/events. Se borran al enviarse.
+class TelemetryEvents extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// UUID del evento: el backend deduplica por él cuando un lote se reenvía
+  /// (p. ej. se guardó pero la respuesta no llegó). Nullable solo por las
+  /// filas creadas antes de la versión 3; `flush` les asigna uno al enviar.
+  TextColumn get eventId => text().nullable()();
+  TextColumn get eventType => text()();
+  TextColumn get sessionId => text().nullable()();
+  IntColumn get userId => integer().nullable()();
+
+  /// Tenant (URL base) al que pertenece el evento: solo se envía con un
+  /// token de ese mismo tenant.
+  TextColumn get tenant => text()();
+  TextColumn get payloadJson => text()();
+  DateTimeColumn get occurredAt => dateTime()();
+}
+
 @DriftDatabase(tables: [
   GmaoOrdersList,
   GmaoOrderDetail,
   GmaoStatus,
   GmaoPriority,
   SyncQueue,
+  TelemetryEvents,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
+  /// Para tests: p. ej. `AppDatabase.forTesting(NativeDatabase.memory())`.
+  AppDatabase.forTesting(super.executor);
+
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 3;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            // Se crea ya con todas las columnas actuales (incluida eventId).
+            await m.createTable(telemetryEvents);
+          } else if (from < 3) {
+            await m.addColumn(telemetryEvents, telemetryEvents.eventId);
+          }
+        },
+      );
 }
 
 LazyDatabase _openConnection() {

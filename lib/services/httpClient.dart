@@ -13,6 +13,7 @@ import 'package:flutter_application_1/hooks/is_json.dart';
 import 'package:flutter_application_1/hooks/loader.dart';
 import 'package:flutter_application_1/pages/login_page.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
+import 'package:flutter_application_1/services/telemetry/telemetry_service.dart';
 
 import 'package:provider/provider.dart';
 
@@ -27,6 +28,7 @@ bool isHandlingSessionExpired = false;
 Future<void> redirectToLoginOnSessionExpired(BuildContext context) async {
   if (isHandlingSessionExpired) return;
   isHandlingSessionExpired = true;
+  await TelemetryService.instance.endSession(reason: 'expired');
   await Provider.of<SharedPreferencesProvider>(context, listen: false).close();
   final nav = navigatorKey.currentState;
   if (nav == null) {
@@ -75,6 +77,11 @@ class GetHttpClientCustom {
         message: 'Tu sesión ha expirado', requestOptions: requestOptions);
   }
 
+  void _setTelemetryHeaders(HttpClientRequest request) {
+    TelemetryService.instance.requestHeaders
+        .forEach((key, value) => request.headers.set(key, value));
+  }
+
   // ignore: empty_constructor_bodies
   GetHttpClientCustom() {
     dio.options.responseType = ResponseType.bytes;
@@ -84,6 +91,12 @@ class GetHttpClientCustom {
     }
     dio.interceptors.add(
       InterceptorsWrapper(
+        // Trazabilidad: identifica teléfono y sesión en cada petición. Se
+        // añade aquí porque cada método reemplaza dio.options.headers.
+        onRequest: (options, handler) {
+          options.headers.addAll(TelemetryService.instance.requestHeaders);
+          return handler.next(options);
+        },
         onResponse: (options, handler) {
           return handler.resolve(Response(
               requestOptions: options.requestOptions,
@@ -479,6 +492,7 @@ class GetHttpClientCustom {
     request.headers.set('content-type', 'application/json');
     request.headers.set('accept', '*/*');
     request.headers.set('authorization', 'Bearer $tokenUser');
+    _setTelemetryHeaders(request);
     HttpClientResponse response = await request.close();
 
     if (loader == true && mounted == true) {
@@ -526,6 +540,7 @@ class GetHttpClientCustom {
     request.headers.set('content-type', 'application/json');
     request.headers.set('accept', '*/*');
     request.headers.set('authorization', 'Bearer $tokenUser');
+    _setTelemetryHeaders(request);
     HttpClientResponse response = await request.close();
 
     if (loader == true && mounted == true) {
@@ -574,6 +589,7 @@ class GetHttpClientCustom {
     request.headers.set('content-type', 'application/json');
     request.headers.set('accept', '*/*');
     request.headers.set('authorization', 'Bearer $tokenUser');
+    _setTelemetryHeaders(request);
     request.write(json.encode(jsonData));
     HttpClientResponse response = await request.close();
     if (loader == true) {
@@ -618,6 +634,7 @@ class GetHttpClientCustom {
     request.headers.set('content-type', 'application/json');
     request.headers.set('accept', '*/*');
     request.headers.set('authorization', 'Bearer $tokenUser');
+    _setTelemetryHeaders(request);
     request.write(json.encode(jsonData));
     // request.addStream(stream!);
     HttpClientResponse response = await request.close();

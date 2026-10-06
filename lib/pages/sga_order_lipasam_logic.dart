@@ -81,6 +81,38 @@ class SgaOrderLipasamLogic {
     return [];
   }
 
+  /// Normaliza una fecha de SAP a `yyyy-MM-dd` para poder compararla como
+  /// string. Acepta `yyyy-MM-dd`, `yyyyMMdd` y `dd.MM.yyyy`; devuelve `''`
+  /// si no la reconoce. Igual que `normalizeSapDate` en la web.
+  static String normalizeSapDate(dynamic value) {
+    final s = (value ?? '').toString().trim();
+    var m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(s);
+    if (m != null) return '${m[1]}-${m[2]}-${m[3]}';
+    m = RegExp(r'^(\d{4})(\d{2})(\d{2})$').firstMatch(s);
+    if (m != null) return '${m[1]}-${m[2]}-${m[3]}';
+    m = RegExp(r'^(\d{2})\.(\d{2})\.(\d{4})$').firstMatch(s);
+    if (m != null) return '${m[3]}-${m[2]}-${m[1]}';
+    return '';
+  }
+
+  /// SAP ignora desde/hasta en `consultar_pedidos`, así que el rango se
+  /// aplica aquí sobre la fecha de entrega (`LFDAT`), igual que la web
+  /// (`filterByLfdat`). [desde] y [hasta] van en `yyyy-MM-dd`; vacíos no
+  /// filtran. Las posiciones sin `LFDAT` reconocible se mantienen para no
+  /// ocultar líneas del pedido.
+  static List<Map<String, dynamic>> filterByLfdat(
+      List<Map<String, dynamic>> posiciones, String desde, String hasta) {
+    final from = desde.trim();
+    final to = hasta.trim();
+    return posiciones.where((p) {
+      final fecha = normalizeSapDate(p['LFDAT'] ?? p['lfdat']);
+      if (fecha.isEmpty) return true;
+      if (from.isNotEmpty && fecha.compareTo(from) < 0) return false;
+      if (to.isNotEmpty && fecha.compareTo(to) > 0) return false;
+      return true;
+    }).toList();
+  }
+
   /// Extracts the products payload sent to the backend after a successful
   /// albaran creation.
   static List<Map<String, dynamic>> buildProductsPayload(

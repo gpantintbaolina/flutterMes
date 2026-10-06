@@ -1437,6 +1437,438 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueData> {
   }
 }
 
+class $TelemetryEventsTable extends TelemetryEvents
+    with TableInfo<$TelemetryEventsTable, TelemetryEvent> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TelemetryEventsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _eventIdMeta =
+      const VerificationMeta('eventId');
+  @override
+  late final GeneratedColumn<String> eventId = GeneratedColumn<String>(
+      'event_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _eventTypeMeta =
+      const VerificationMeta('eventType');
+  @override
+  late final GeneratedColumn<String> eventType = GeneratedColumn<String>(
+      'event_type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sessionIdMeta =
+      const VerificationMeta('sessionId');
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+      'session_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+      'user_id', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _tenantMeta = const VerificationMeta('tenant');
+  @override
+  late final GeneratedColumn<String> tenant = GeneratedColumn<String>(
+      'tenant', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _payloadJsonMeta =
+      const VerificationMeta('payloadJson');
+  @override
+  late final GeneratedColumn<String> payloadJson = GeneratedColumn<String>(
+      'payload_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _occurredAtMeta =
+      const VerificationMeta('occurredAt');
+  @override
+  late final GeneratedColumn<DateTime> occurredAt = GeneratedColumn<DateTime>(
+      'occurred_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        eventId,
+        eventType,
+        sessionId,
+        userId,
+        tenant,
+        payloadJson,
+        occurredAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'telemetry_events';
+  @override
+  VerificationContext validateIntegrity(Insertable<TelemetryEvent> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('event_id')) {
+      context.handle(_eventIdMeta,
+          eventId.isAcceptableOrUnknown(data['event_id']!, _eventIdMeta));
+    }
+    if (data.containsKey('event_type')) {
+      context.handle(_eventTypeMeta,
+          eventType.isAcceptableOrUnknown(data['event_type']!, _eventTypeMeta));
+    } else if (isInserting) {
+      context.missing(_eventTypeMeta);
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(_sessionIdMeta,
+          sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta));
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(_userIdMeta,
+          userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta));
+    }
+    if (data.containsKey('tenant')) {
+      context.handle(_tenantMeta,
+          tenant.isAcceptableOrUnknown(data['tenant']!, _tenantMeta));
+    } else if (isInserting) {
+      context.missing(_tenantMeta);
+    }
+    if (data.containsKey('payload_json')) {
+      context.handle(
+          _payloadJsonMeta,
+          payloadJson.isAcceptableOrUnknown(
+              data['payload_json']!, _payloadJsonMeta));
+    } else if (isInserting) {
+      context.missing(_payloadJsonMeta);
+    }
+    if (data.containsKey('occurred_at')) {
+      context.handle(
+          _occurredAtMeta,
+          occurredAt.isAcceptableOrUnknown(
+              data['occurred_at']!, _occurredAtMeta));
+    } else if (isInserting) {
+      context.missing(_occurredAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TelemetryEvent map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TelemetryEvent(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      eventId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}event_id']),
+      eventType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}event_type'])!,
+      sessionId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}session_id']),
+      userId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}user_id']),
+      tenant: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}tenant'])!,
+      payloadJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}payload_json'])!,
+      occurredAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}occurred_at'])!,
+    );
+  }
+
+  @override
+  $TelemetryEventsTable createAlias(String alias) {
+    return $TelemetryEventsTable(attachedDatabase, alias);
+  }
+}
+
+class TelemetryEvent extends DataClass implements Insertable<TelemetryEvent> {
+  final int id;
+
+  /// UUID del evento: el backend deduplica por él cuando un lote se reenvía
+  /// (p. ej. se guardó pero la respuesta no llegó). Nullable solo por las
+  /// filas creadas antes de la versión 3; `flush` les asigna uno al enviar.
+  final String? eventId;
+  final String eventType;
+  final String? sessionId;
+  final int? userId;
+
+  /// Tenant (URL base) al que pertenece el evento: solo se envía con un
+  /// token de ese mismo tenant.
+  final String tenant;
+  final String payloadJson;
+  final DateTime occurredAt;
+  const TelemetryEvent(
+      {required this.id,
+      this.eventId,
+      required this.eventType,
+      this.sessionId,
+      this.userId,
+      required this.tenant,
+      required this.payloadJson,
+      required this.occurredAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    if (!nullToAbsent || eventId != null) {
+      map['event_id'] = Variable<String>(eventId);
+    }
+    map['event_type'] = Variable<String>(eventType);
+    if (!nullToAbsent || sessionId != null) {
+      map['session_id'] = Variable<String>(sessionId);
+    }
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<int>(userId);
+    }
+    map['tenant'] = Variable<String>(tenant);
+    map['payload_json'] = Variable<String>(payloadJson);
+    map['occurred_at'] = Variable<DateTime>(occurredAt);
+    return map;
+  }
+
+  TelemetryEventsCompanion toCompanion(bool nullToAbsent) {
+    return TelemetryEventsCompanion(
+      id: Value(id),
+      eventId: eventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(eventId),
+      eventType: Value(eventType),
+      sessionId: sessionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sessionId),
+      userId:
+          userId == null && nullToAbsent ? const Value.absent() : Value(userId),
+      tenant: Value(tenant),
+      payloadJson: Value(payloadJson),
+      occurredAt: Value(occurredAt),
+    );
+  }
+
+  factory TelemetryEvent.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TelemetryEvent(
+      id: serializer.fromJson<int>(json['id']),
+      eventId: serializer.fromJson<String?>(json['eventId']),
+      eventType: serializer.fromJson<String>(json['eventType']),
+      sessionId: serializer.fromJson<String?>(json['sessionId']),
+      userId: serializer.fromJson<int?>(json['userId']),
+      tenant: serializer.fromJson<String>(json['tenant']),
+      payloadJson: serializer.fromJson<String>(json['payloadJson']),
+      occurredAt: serializer.fromJson<DateTime>(json['occurredAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'eventId': serializer.toJson<String?>(eventId),
+      'eventType': serializer.toJson<String>(eventType),
+      'sessionId': serializer.toJson<String?>(sessionId),
+      'userId': serializer.toJson<int?>(userId),
+      'tenant': serializer.toJson<String>(tenant),
+      'payloadJson': serializer.toJson<String>(payloadJson),
+      'occurredAt': serializer.toJson<DateTime>(occurredAt),
+    };
+  }
+
+  TelemetryEvent copyWith(
+          {int? id,
+          Value<String?> eventId = const Value.absent(),
+          String? eventType,
+          Value<String?> sessionId = const Value.absent(),
+          Value<int?> userId = const Value.absent(),
+          String? tenant,
+          String? payloadJson,
+          DateTime? occurredAt}) =>
+      TelemetryEvent(
+        id: id ?? this.id,
+        eventId: eventId.present ? eventId.value : this.eventId,
+        eventType: eventType ?? this.eventType,
+        sessionId: sessionId.present ? sessionId.value : this.sessionId,
+        userId: userId.present ? userId.value : this.userId,
+        tenant: tenant ?? this.tenant,
+        payloadJson: payloadJson ?? this.payloadJson,
+        occurredAt: occurredAt ?? this.occurredAt,
+      );
+  TelemetryEvent copyWithCompanion(TelemetryEventsCompanion data) {
+    return TelemetryEvent(
+      id: data.id.present ? data.id.value : this.id,
+      eventId: data.eventId.present ? data.eventId.value : this.eventId,
+      eventType: data.eventType.present ? data.eventType.value : this.eventType,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      tenant: data.tenant.present ? data.tenant.value : this.tenant,
+      payloadJson:
+          data.payloadJson.present ? data.payloadJson.value : this.payloadJson,
+      occurredAt:
+          data.occurredAt.present ? data.occurredAt.value : this.occurredAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TelemetryEvent(')
+          ..write('id: $id, ')
+          ..write('eventId: $eventId, ')
+          ..write('eventType: $eventType, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('userId: $userId, ')
+          ..write('tenant: $tenant, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('occurredAt: $occurredAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, eventId, eventType, sessionId, userId,
+      tenant, payloadJson, occurredAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TelemetryEvent &&
+          other.id == this.id &&
+          other.eventId == this.eventId &&
+          other.eventType == this.eventType &&
+          other.sessionId == this.sessionId &&
+          other.userId == this.userId &&
+          other.tenant == this.tenant &&
+          other.payloadJson == this.payloadJson &&
+          other.occurredAt == this.occurredAt);
+}
+
+class TelemetryEventsCompanion extends UpdateCompanion<TelemetryEvent> {
+  final Value<int> id;
+  final Value<String?> eventId;
+  final Value<String> eventType;
+  final Value<String?> sessionId;
+  final Value<int?> userId;
+  final Value<String> tenant;
+  final Value<String> payloadJson;
+  final Value<DateTime> occurredAt;
+  const TelemetryEventsCompanion({
+    this.id = const Value.absent(),
+    this.eventId = const Value.absent(),
+    this.eventType = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.tenant = const Value.absent(),
+    this.payloadJson = const Value.absent(),
+    this.occurredAt = const Value.absent(),
+  });
+  TelemetryEventsCompanion.insert({
+    this.id = const Value.absent(),
+    this.eventId = const Value.absent(),
+    required String eventType,
+    this.sessionId = const Value.absent(),
+    this.userId = const Value.absent(),
+    required String tenant,
+    required String payloadJson,
+    required DateTime occurredAt,
+  })  : eventType = Value(eventType),
+        tenant = Value(tenant),
+        payloadJson = Value(payloadJson),
+        occurredAt = Value(occurredAt);
+  static Insertable<TelemetryEvent> custom({
+    Expression<int>? id,
+    Expression<String>? eventId,
+    Expression<String>? eventType,
+    Expression<String>? sessionId,
+    Expression<int>? userId,
+    Expression<String>? tenant,
+    Expression<String>? payloadJson,
+    Expression<DateTime>? occurredAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (eventId != null) 'event_id': eventId,
+      if (eventType != null) 'event_type': eventType,
+      if (sessionId != null) 'session_id': sessionId,
+      if (userId != null) 'user_id': userId,
+      if (tenant != null) 'tenant': tenant,
+      if (payloadJson != null) 'payload_json': payloadJson,
+      if (occurredAt != null) 'occurred_at': occurredAt,
+    });
+  }
+
+  TelemetryEventsCompanion copyWith(
+      {Value<int>? id,
+      Value<String?>? eventId,
+      Value<String>? eventType,
+      Value<String?>? sessionId,
+      Value<int?>? userId,
+      Value<String>? tenant,
+      Value<String>? payloadJson,
+      Value<DateTime>? occurredAt}) {
+    return TelemetryEventsCompanion(
+      id: id ?? this.id,
+      eventId: eventId ?? this.eventId,
+      eventType: eventType ?? this.eventType,
+      sessionId: sessionId ?? this.sessionId,
+      userId: userId ?? this.userId,
+      tenant: tenant ?? this.tenant,
+      payloadJson: payloadJson ?? this.payloadJson,
+      occurredAt: occurredAt ?? this.occurredAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (eventId.present) {
+      map['event_id'] = Variable<String>(eventId.value);
+    }
+    if (eventType.present) {
+      map['event_type'] = Variable<String>(eventType.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
+    if (tenant.present) {
+      map['tenant'] = Variable<String>(tenant.value);
+    }
+    if (payloadJson.present) {
+      map['payload_json'] = Variable<String>(payloadJson.value);
+    }
+    if (occurredAt.present) {
+      map['occurred_at'] = Variable<DateTime>(occurredAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TelemetryEventsCompanion(')
+          ..write('id: $id, ')
+          ..write('eventId: $eventId, ')
+          ..write('eventType: $eventType, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('userId: $userId, ')
+          ..write('tenant: $tenant, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('occurredAt: $occurredAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1446,12 +1878,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $GmaoStatusTable gmaoStatus = $GmaoStatusTable(this);
   late final $GmaoPriorityTable gmaoPriority = $GmaoPriorityTable(this);
   late final $SyncQueueTable syncQueue = $SyncQueueTable(this);
+  late final $TelemetryEventsTable telemetryEvents =
+      $TelemetryEventsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [gmaoOrdersList, gmaoOrderDetail, gmaoStatus, gmaoPriority, syncQueue];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+        gmaoOrdersList,
+        gmaoOrderDetail,
+        gmaoStatus,
+        gmaoPriority,
+        syncQueue,
+        telemetryEvents
+      ];
 }
 
 typedef $$GmaoOrdersListTableCreateCompanionBuilder = GmaoOrdersListCompanion
@@ -2260,6 +2700,219 @@ typedef $$SyncQueueTableProcessedTableManager = ProcessedTableManager<
     ),
     SyncQueueData,
     PrefetchHooks Function()>;
+typedef $$TelemetryEventsTableCreateCompanionBuilder = TelemetryEventsCompanion
+    Function({
+  Value<int> id,
+  Value<String?> eventId,
+  required String eventType,
+  Value<String?> sessionId,
+  Value<int?> userId,
+  required String tenant,
+  required String payloadJson,
+  required DateTime occurredAt,
+});
+typedef $$TelemetryEventsTableUpdateCompanionBuilder = TelemetryEventsCompanion
+    Function({
+  Value<int> id,
+  Value<String?> eventId,
+  Value<String> eventType,
+  Value<String?> sessionId,
+  Value<int?> userId,
+  Value<String> tenant,
+  Value<String> payloadJson,
+  Value<DateTime> occurredAt,
+});
+
+class $$TelemetryEventsTableFilterComposer
+    extends Composer<_$AppDatabase, $TelemetryEventsTable> {
+  $$TelemetryEventsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get eventId => $composableBuilder(
+      column: $table.eventId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get eventType => $composableBuilder(
+      column: $table.eventType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get tenant => $composableBuilder(
+      column: $table.tenant, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get occurredAt => $composableBuilder(
+      column: $table.occurredAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$TelemetryEventsTableOrderingComposer
+    extends Composer<_$AppDatabase, $TelemetryEventsTable> {
+  $$TelemetryEventsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get eventId => $composableBuilder(
+      column: $table.eventId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get eventType => $composableBuilder(
+      column: $table.eventType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get tenant => $composableBuilder(
+      column: $table.tenant, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get occurredAt => $composableBuilder(
+      column: $table.occurredAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$TelemetryEventsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TelemetryEventsTable> {
+  $$TelemetryEventsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get eventId =>
+      $composableBuilder(column: $table.eventId, builder: (column) => column);
+
+  GeneratedColumn<String> get eventType =>
+      $composableBuilder(column: $table.eventType, builder: (column) => column);
+
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<int> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get tenant =>
+      $composableBuilder(column: $table.tenant, builder: (column) => column);
+
+  GeneratedColumn<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get occurredAt => $composableBuilder(
+      column: $table.occurredAt, builder: (column) => column);
+}
+
+class $$TelemetryEventsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $TelemetryEventsTable,
+    TelemetryEvent,
+    $$TelemetryEventsTableFilterComposer,
+    $$TelemetryEventsTableOrderingComposer,
+    $$TelemetryEventsTableAnnotationComposer,
+    $$TelemetryEventsTableCreateCompanionBuilder,
+    $$TelemetryEventsTableUpdateCompanionBuilder,
+    (
+      TelemetryEvent,
+      BaseReferences<_$AppDatabase, $TelemetryEventsTable, TelemetryEvent>
+    ),
+    TelemetryEvent,
+    PrefetchHooks Function()> {
+  $$TelemetryEventsTableTableManager(
+      _$AppDatabase db, $TelemetryEventsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TelemetryEventsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TelemetryEventsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TelemetryEventsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String?> eventId = const Value.absent(),
+            Value<String> eventType = const Value.absent(),
+            Value<String?> sessionId = const Value.absent(),
+            Value<int?> userId = const Value.absent(),
+            Value<String> tenant = const Value.absent(),
+            Value<String> payloadJson = const Value.absent(),
+            Value<DateTime> occurredAt = const Value.absent(),
+          }) =>
+              TelemetryEventsCompanion(
+            id: id,
+            eventId: eventId,
+            eventType: eventType,
+            sessionId: sessionId,
+            userId: userId,
+            tenant: tenant,
+            payloadJson: payloadJson,
+            occurredAt: occurredAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String?> eventId = const Value.absent(),
+            required String eventType,
+            Value<String?> sessionId = const Value.absent(),
+            Value<int?> userId = const Value.absent(),
+            required String tenant,
+            required String payloadJson,
+            required DateTime occurredAt,
+          }) =>
+              TelemetryEventsCompanion.insert(
+            id: id,
+            eventId: eventId,
+            eventType: eventType,
+            sessionId: sessionId,
+            userId: userId,
+            tenant: tenant,
+            payloadJson: payloadJson,
+            occurredAt: occurredAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$TelemetryEventsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $TelemetryEventsTable,
+    TelemetryEvent,
+    $$TelemetryEventsTableFilterComposer,
+    $$TelemetryEventsTableOrderingComposer,
+    $$TelemetryEventsTableAnnotationComposer,
+    $$TelemetryEventsTableCreateCompanionBuilder,
+    $$TelemetryEventsTableUpdateCompanionBuilder,
+    (
+      TelemetryEvent,
+      BaseReferences<_$AppDatabase, $TelemetryEventsTable, TelemetryEvent>
+    ),
+    TelemetryEvent,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2274,4 +2927,6 @@ class $AppDatabaseManager {
       $$GmaoPriorityTableTableManager(_db, _db.gmaoPriority);
   $$SyncQueueTableTableManager get syncQueue =>
       $$SyncQueueTableTableManager(_db, _db.syncQueue);
+  $$TelemetryEventsTableTableManager get telemetryEvents =>
+      $$TelemetryEventsTableTableManager(_db, _db.telemetryEvents);
 }

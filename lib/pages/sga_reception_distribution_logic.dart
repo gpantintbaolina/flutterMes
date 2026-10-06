@@ -30,7 +30,7 @@ class SgaReceptionDistributionLogic {
 
   /// Cantidad pendiente de distribuir. Usa el accessor del backend si viene
   /// informado; si no, lo recalcula como `quantity_validated -
-  /// distributed_quantity` (nunca negativo).
+  /// distributed_quantity - returned_quantity` (nunca negativo).
   static num pendingToDistribute(Map<String, dynamic> line) {
     final rawPending = line['pending_to_distribute'];
     if (rawPending != null) {
@@ -41,7 +41,9 @@ class SgaReceptionDistributionLogic {
         num.tryParse((line['quantity_validated'] ?? '0').toString()) ?? 0;
     final distributed =
         num.tryParse((line['distributed_quantity'] ?? '0').toString()) ?? 0;
-    final remaining = total - distributed;
+    final returned =
+        num.tryParse((line['returned_quantity'] ?? '0').toString()) ?? 0;
+    final remaining = total - distributed - returned;
     return remaining < 0 ? 0 : remaining;
   }
 
@@ -67,8 +69,19 @@ class SgaReceptionDistributionLogic {
   static String costCenter(Map<String, dynamic> line) =>
       line['cost_center']?.toString().trim() ?? '';
 
-  /// Body para `POST lines/{line}/distribute`. `observations` se omite si
-  /// viene vacío.
+  /// Extrae el slot de la respuesta de `GET lines/{line}/suggested-slot`
+  /// (`{"data": {"slot": {...}, "reason": ..., "last_used_at": ...}}`).
+  /// Devuelve `null` si no hay sugerencia (`data: null`) o el slot no trae
+  /// `id`. El slot tiene el mismo formato que un item de `slots/list`.
+  static Map<String, dynamic>? parseSuggestedSlot(dynamic res) {
+    final data = res is Map ? res['data'] : null;
+    final slot = data is Map ? data['slot'] : null;
+    if (slot is! Map || slot['id'] == null) return null;
+    return Map<String, dynamic>.from(slot);
+  }
+
+  /// Body para `POST lines/{line}/distribute` y `lines/{line}/return-to-provider`
+  /// (mismo formato). `observations` se omite si viene vacío.
   static Map<String, dynamic> buildDistributePayload({
     required dynamic toSlotId,
     required num quantity,

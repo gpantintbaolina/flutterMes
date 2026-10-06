@@ -4,6 +4,10 @@
 /// una línea con cantidad pendiente de distribuir desde la zona de
 /// recepción común hacia un slot final asociado a su centro de coste. Al
 /// distribuir con éxito, cierra el sheet para que la lista se refresque.
+///
+/// Con [isReturn] el mismo formulario sirve para "Reportar: devolver a
+/// proveedor" (igual que en la web): mueve la cantidad a un slot de
+/// devoluciones y la descuenta de lo pendiente de la línea.
 library;
 
 import 'package:dio/dio.dart';
@@ -16,8 +20,10 @@ import 'package:flutter_application_1/pages/sga_reception_distribution_logic.dar
 
 class SgaReceptionDistributionDetail extends StatefulWidget {
   final Map<String, dynamic> line;
+  final bool isReturn;
 
-  const SgaReceptionDistributionDetail({super.key, required this.line});
+  const SgaReceptionDistributionDetail(
+      {super.key, required this.line, this.isReturn = false});
 
   @override
   State<SgaReceptionDistributionDetail> createState() =>
@@ -28,6 +34,10 @@ class _SgaReceptionDistributionDetailState
     extends State<SgaReceptionDistributionDetail> {
   late Map<String, dynamic> _line;
   Map? _selectedSlot;
+
+  /// `true` mientras [_selectedSlot] sea la sugerencia del backend (último
+  /// slot al que se distribuyó el artículo) y no una elección manual.
+  bool _slotIsSuggested = false;
   num _qty = 0;
   final TextEditingController _qtyController = TextEditingController();
   final TextEditingController _obsController = TextEditingController();
@@ -40,6 +50,32 @@ class _SgaReceptionDistributionDetailState
     _line = Map<String, dynamic>.from(widget.line);
     _qty = SgaReceptionDistributionLogic.pendingToDistribute(_line);
     _qtyController.text = _qty.toString();
+    if (!widget.isReturn &&
+        !SgaReceptionDistributionLogic.isFullyDistributed(_line)) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _fetchSuggestedSlot());
+    }
+  }
+
+  /// Preselecciona como destino el último slot al que se distribuyó el mismo
+  /// artículo. Sin sugerencia o con error no hace nada: el operario elige
+  /// el slot a mano como siempre.
+  Future<void> _fetchSuggestedSlot() async {
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath:
+            'api/v1/sga/albaran/receptions/lines/${_line['id']}/suggested-slot',
+        loader: false,
+      );
+      final slot = SgaReceptionDistributionLogic.parseSuggestedSlot(res);
+      // No pisar un slot que el operario ya haya elegido mientras cargaba.
+      if (!mounted || slot == null || _selectedSlot != null) return;
+      setState(() {
+        _selectedSlot = slot;
+        _slotIsSuggested = true;
+      });
+    } catch (_) {}
   }
 
   void _setQty(num value, num maxPending) {
@@ -63,10 +99,15 @@ class _SgaReceptionDistributionDetailState
     final warehouseId = SgaReceptionDistributionLogic.warehouseId(_line);
     final costCenter = SgaReceptionDistributionLogic.costCenter(_line);
     final excludeSlotId = SgaReceptionDistributionLogic.currentSlotId(_line);
-    final fetchingSlots =
-        StringBuffer('api/v1/sga/location/slots/list?warehouse_id=$warehouseId'
+    // Devoluciones: solo slots de la dependencia 'return', sin centro de
+    // coste (son comunes). El backend lo vuelve a validar.
+    final fetchingSlots = widget.isReturn
+        ? StringBuffer('api/v1/sga/location/slots/dependency/return'
+            '?warehouse_id=$warehouseId')
+        : StringBuffer(
+            'api/v1/sga/location/slots/list?warehouse_id=$warehouseId'
             '&exclude_dependency_keys=reception,quarantine,crossdocking');
-    if (costCenter.isNotEmpty) {
+    if (!widget.isReturn && costCenter.isNotEmpty) {
       fetchingSlots
           .write('&cost_center=${Uri.encodeQueryComponent(costCenter)}');
     }
@@ -82,14 +123,21 @@ class _SgaReceptionDistributionDetailState
         excludeSlotId: excludeSlotId,
       ),
     );
-    if (picked != null) setState(() => _selectedSlot = picked);
+    if (picked != null) {
+      setState(() {
+        _selectedSlot = picked;
+        _slotIsSuggested = false;
+      });
+    }
   }
 
   Future<void> _submit() async {
     if (_formKey.currentState?.validate() != true) return;
     if (_selectedSlot == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(snackBarFinalError('Seleccione el slot destino'));
+      ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(
+          widget.isReturn
+              ? 'Seleccione el slot de devoluciones'
+              : 'Seleccione el slot destino'));
       return;
     }
     final qty = num.tryParse(_qtyController.text.trim()) ?? 0;
@@ -104,12 +152,16 @@ class _SgaReceptionDistributionDetailState
       );
       await GetHttpClientCustom().postDio(
         context: context,
-        urlPath: 'api/v1/sga/albaran/receptions/lines/$lineId/distribute',
+        urlPath: widget.isReturn
+            ? 'api/v1/sga/albaran/receptions/lines/$lineId/return-to-provider'
+            : 'api/v1/sga/albaran/receptions/lines/$lineId/distribute',
         jsonData: FormData.fromMap(payload),
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(snackBarFinalSuccessful('Distribución registrada'));
+      ScaffoldMessenger.of(context).showSnackBar(snackBarFinalSuccessful(
+          widget.isReturn
+              ? 'Devolución a proveedor registrada'
+              : 'Distribución registrada'));
       Navigator.of(context).pop(true);
     } on DioException catch (e) {
       final decoded = isJSON(e.message ?? '');
@@ -124,7 +176,9 @@ class _SgaReceptionDistributionDetailState
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final isReturn = widget.isReturn;
+    final primary =
+        isReturn ? Colors.red.shade700 : Theme.of(context).colorScheme.primary;
     final pending = SgaReceptionDistributionLogic.pendingToDistribute(_line);
     final done = pending <= 0;
 
@@ -133,6 +187,8 @@ class _SgaReceptionDistributionDetailState
     final costCenter = SgaReceptionDistributionLogic.costCenter(_line);
     final total = _line['quantity_validated']?.toString() ?? '0';
     final distributed = _line['distributed_quantity']?.toString() ?? '0';
+    final returned =
+        num.tryParse(_line['returned_quantity']?.toString() ?? '') ?? 0;
     final slotRaw = _line['slot'];
     final commonSlotCode =
         slotRaw is Map ? (slotRaw['code']?.toString() ?? '') : '';
@@ -158,10 +214,15 @@ class _SgaReceptionDistributionDetailState
               children: [
                 Row(
                   children: [
-                    const Expanded(
-                      child: Text('Distribuir línea',
+                    Expanded(
+                      child: Text(
+                          isReturn
+                              ? 'Devolver a proveedor'
+                              : 'Distribuir línea',
                           style: TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.bold)),
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: isReturn ? primary : null)),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close),
@@ -210,6 +271,8 @@ class _SgaReceptionDistributionDetailState
                         children: [
                           _InfoChip(label: 'Validada', value: total),
                           _InfoChip(label: 'Distribuida', value: distributed),
+                          if (returned > 0)
+                            _InfoChip(label: 'Devuelta', value: '$returned'),
                           _InfoChip(label: 'Pendiente', value: '$pending'),
                           if (costCenter.isNotEmpty)
                             _InfoChip(label: 'C. Coste', value: costCenter),
@@ -245,7 +308,7 @@ class _SgaReceptionDistributionDetailState
                     ),
                   )
                 else ...[
-                  Text('Slot destino',
+                  Text(isReturn ? 'Slot de devoluciones' : 'Slot destino',
                       style:
                           TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                   const SizedBox(height: 8),
@@ -253,7 +316,9 @@ class _SgaReceptionDistributionDetailState
                     onPressed: _pickSlot,
                     icon: const Icon(Icons.place_outlined, size: 18),
                     label: Text(_selectedSlot == null
-                        ? 'Elegir slot destino'
+                        ? (isReturn
+                            ? 'Elegir slot de devoluciones'
+                            : 'Elegir slot destino')
                         : (_selectedSlot!['denominacion']
                                     ?.toString()
                                     .isNotEmpty ==
@@ -268,8 +333,28 @@ class _SgaReceptionDistributionDetailState
                           borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
+                  if (_slotIsSuggested)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Row(
+                        children: [
+                          Icon(Icons.history,
+                              size: 13, color: Colors.grey.shade500),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                                'Sugerido: último slot usado para este artículo',
+                                style: TextStyle(
+                                    fontSize: 11, color: Colors.grey.shade500)),
+                          ),
+                        ],
+                      ),
+                    ),
                   const SizedBox(height: 16),
-                  Text('Cantidad a distribuir',
+                  Text(
+                      isReturn
+                          ? 'Cantidad a devolver'
+                          : 'Cantidad a distribuir',
                       style:
                           TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                   const SizedBox(height: 8),
@@ -361,7 +446,9 @@ class _SgaReceptionDistributionDetailState
                     controller: _obsController,
                     maxLines: 2,
                     decoration: InputDecoration(
-                      labelText: 'Observaciones (opcional)',
+                      labelText: isReturn
+                          ? 'Motivo de la devolución (opcional)'
+                          : 'Observaciones (opcional)',
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8)),
                       contentPadding: const EdgeInsets.symmetric(
@@ -386,7 +473,8 @@ class _SgaReceptionDistributionDetailState
                             child: CircularProgressIndicator(
                                 strokeWidth: 2, color: Colors.white),
                           )
-                        : const Text('Distribuir'),
+                        : Text(
+                            isReturn ? 'Devolver a proveedor' : 'Distribuir'),
                   ),
                 ],
                 const SizedBox(height: 16),

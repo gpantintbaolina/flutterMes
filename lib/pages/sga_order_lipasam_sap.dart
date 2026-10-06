@@ -611,7 +611,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
     final primary = Theme.of(context).colorScheme.primary;
 
     return ScaffoldGetAssetsComponent(
-      codeTitle: 'Lipasam SAP',
+      codeTitle: 'Verificación de Pedidos',
       keyForm: _formKey,
       goBack: true,
       widgetList: [
@@ -691,7 +691,11 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                   // El proxy del backend normaliza `posiciones` a lista plana
                   // (ya sin el envoltorio `.item` de SAP).
                   final raw = consultar['posiciones'];
-                  final pedidosMap = SgaOrderLipasamLogic.parsePedidosRaw(raw);
+                  final pedidosMap = SgaOrderLipasamLogic.filterByLfdat(
+                    SgaOrderLipasamLogic.parsePedidosRaw(raw),
+                    _desdeController.text,
+                    _hastaController.text,
+                  );
                   setState(() {
                     _itemsSeleccionados = [];
                     _pedidosMap = pedidosMap;

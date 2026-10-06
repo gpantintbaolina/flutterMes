@@ -68,6 +68,7 @@ class RoutesV2 {
     Navigator.push(
         context,
         CupertinoPageRoute(
+            settings: const RouteSettings(name: '/trainingApprovals'),
             builder: (context) => const StaffTrainingApprovals()));
   }
 
@@ -99,7 +100,10 @@ class RoutesV2 {
 
   logIn({required BuildContext context}) async {
     await Navigator.push(
-        context, CupertinoPageRoute(builder: (context) => const LoginPage()));
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/logIn'),
+            builder: (context) => const LoginPage()));
   }
 
   gmaoList({required BuildContext context}) {
@@ -114,6 +118,7 @@ class RoutesV2 {
     Navigator.push(
         context,
         CupertinoPageRoute(
+            settings: const RouteSettings(name: '/gmaoMaintenanceOrders'),
             builder: (context) => const GmaoMaintenanceOrderList()));
   }
 
@@ -122,6 +127,7 @@ class RoutesV2 {
     await Navigator.push(
         context,
         CupertinoPageRoute(
+            settings: const RouteSettings(name: '/gmaoMaintenanceOrdersForm'),
             builder: (context) => GmaoMaintenanceOrderForm(
                   id: id,
                 )));
@@ -131,6 +137,8 @@ class RoutesV2 {
     await Navigator.push(
         context,
         CupertinoPageRoute(
+            settings:
+                const RouteSettings(name: '/gmaoMaintenanceOrdersFormCreate'),
             builder: (context) => const GmaoMaintenanceOrderFormCreate()));
   }
   // GmaoMmaintenanceOrderFormCreate
@@ -139,17 +147,24 @@ class RoutesV2 {
     Navigator.push(
         context,
         CupertinoPageRoute(
+            settings: const RouteSettings(name: '/gmaoSpecialOperationCreate'),
             builder: (context) => const GmaoSpecialsOrderCrudPage()));
   }
 
   caeWorkerList({required BuildContext context}) {
-    Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const CaeWorkersList()));
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/caeWorkerList'),
+            builder: (context) => const CaeWorkersList()));
   }
 
   gmaoReportMerma({required BuildContext context}) {
-    Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const GmaoReportMermaList()));
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/gmaoReportMerma'),
+            builder: (context) => const GmaoReportMermaList()));
   }
 
   gmaoRequestsCrud(
@@ -159,6 +174,7 @@ class RoutesV2 {
     await Navigator.push(
         context,
         CupertinoPageRoute(
+            settings: const RouteSettings(name: '/gmaoRequestsCrud'),
             builder: (context) => GmaoRequestCrud(
                   formUpdate: idForm,
                   statusText: statusText,
@@ -167,13 +183,19 @@ class RoutesV2 {
   // GmaoRequestList
 
   gmaoRequestList({required BuildContext context}) {
-    Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const GmaoRequestList()));
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/gmaoRequestList'),
+            builder: (context) => const GmaoRequestList()));
   }
 
   sgaInventoryTasks({required BuildContext context}) {
-    Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const SgaInventoryTasks()));
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaInventoryTasks'),
+            builder: (context) => const SgaInventoryTasks()));
   }
 
   sgaInventoryWorkOrder(
@@ -181,6 +203,7 @@ class RoutesV2 {
     await Navigator.push(
         context,
         CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaInventoryWorkOrder'),
             builder: (context) => SgaInventoryWorkOrder(taskId: taskId)));
   }
 
@@ -191,13 +214,17 @@ class RoutesV2 {
     await Navigator.push(
         context,
         CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaInventorySubmitResult'),
             builder: (context) => SgaInventorySubmitResult(
                 taskId: taskId, submitResponse: submitResponse)));
   }
 
   gmaoRequestAdminList({required BuildContext context}) {
-    Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const GmaoRequestAdminList()));
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/gmaoRequestAdminList'),
+            builder: (context) => const GmaoRequestAdminList()));
   }
 
   gmaoRequestAdminForm({
@@ -208,31 +235,42 @@ class RoutesV2 {
     await Navigator.push(
         context,
         CupertinoPageRoute(
+            settings: const RouteSettings(name: '/gmaoRequestAdminForm'),
             builder: (context) =>
                 GmaoRequestAdminForm(id: id, status: status)));
   }
 
   businessesList({required BuildContext context}) {
-    Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const CaeCompaniesList()));
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/businessesList'),
+            builder: (context) => const CaeCompaniesList()));
   }
 
   episAssignmentList({required BuildContext context}) {
     Navigator.push(
         context,
         CupertinoPageRoute(
+            settings: const RouteSettings(name: '/episAssignmentList'),
             builder: (context) => const EpisAssigmentListPage()));
   }
 
   accessFind({required BuildContext context}) {
-    Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const CaeAccessPage()));
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/accessFind'),
+            builder: (context) => const CaeAccessPage()));
   }
 
 // GmaoAsset2ListPage
   gmaoAsset2List({required BuildContext context}) {
-    Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const GmaoAsset2ListPage()));
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/gmaoAsset2List'),
+            builder: (context) => const GmaoAsset2ListPage()));
   }
 
   gmaoViewTechnicalTimers(
@@ -243,6 +281,7 @@ class RoutesV2 {
     await Navigator.push(
         context,
         CupertinoPageRoute(
+            settings: const RouteSettings(name: '/gmaoViewTechnicalTimers'),
             builder: (context) => GmaoOperationsEditPage(
                   id: id,
                   enabledFields: enabledFields,
@@ -255,6 +294,8 @@ class RoutesV2 {
     await Navigator.push(
         context,
         CupertinoPageRoute(
+            settings: const RouteSettings(
+                name: '/gmaoOperationListRequestReplamentPage'),
             builder: (context) => GmaoOperationListRequestReplamentPage(
                   id: id,
                 )));
@@ -267,6 +308,8 @@ class RoutesV2 {
     await Navigator.push(
         context,
         CupertinoPageRoute(
+            settings:
+                const RouteSettings(name: '/gmaoRemplamentForOperationPage'),
             builder: (context) => GmaoRemplamentForOperationPage(
                   id: id,
                   idOrder: idOrder,
@@ -278,69 +321,103 @@ class RoutesV2 {
       int? idForm,
       bool justPrint = false}) async {
     return await Navigator.push(
-        context, CupertinoPageRoute(builder: (context) => SgaReceptionForm()));
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaReceptions'),
+            builder: (context) => SgaReceptionForm()));
   }
 
   sgaExpeditionProviders(
       {required BuildContext context, int? idForm, bool goBack = false}) async {
-    return await Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => SgaExpeditionProviders()));
+    return await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaExpeditionProviders'),
+            builder: (context) => SgaExpeditionProviders()));
   }
 
   sgaReceptionsList({required BuildContext context}) {
-    Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const SgaReceptionList()));
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaReceptionsList'),
+            builder: (context) => const SgaReceptionList()));
   }
 
   sgaReceptionDistributionList({required BuildContext context}) {
     Navigator.push(
         context,
         CupertinoPageRoute(
+            settings:
+                const RouteSettings(name: '/sgaReceptionDistributionList'),
             builder: (context) => const SgaReceptionDistributionList()));
   }
 
   sgaLocations({required BuildContext context}) {
-    Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const SgaLocationList()));
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaLocations'),
+            builder: (context) => const SgaLocationList()));
   }
 
   sgaLocationsUnifiedForm({required BuildContext context}) async {
     return await Navigator.push(
         context,
         CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaLocationsUnifiedForm'),
             builder: (context) => const SgaLocationUnifiedForm()));
   }
 
   sgaOrderLipasamSapRoute({required BuildContext context}) async {
     return await Navigator.push(
-        context, CupertinoPageRoute(builder: (context) => SgaPedidosList()));
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaOrderLipasamSapRoute'),
+            builder: (context) => SgaPedidosList()));
   }
 
   sgaOrderCreateLipasamSapRoute({required BuildContext context}) async {
-    return await Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => SgaOrderLipasamSap()));
+    return await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings:
+                const RouteSettings(name: '/sgaOrderCreateLipasamSapRoute'),
+            builder: (context) => SgaOrderLipasamSap()));
   }
 
   sgaNfcExchangeActives({required BuildContext context}) async {
     return await Navigator.push(
-        context, CupertinoPageRoute(builder: (context) => SgaListActives()));
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaNfcExchangeActives'),
+            builder: (context) => SgaListActives()));
   }
 
   sgaPicking({required BuildContext context}) async {
     return await Navigator.push(
-        context, CupertinoPageRoute(builder: (context) => const SgaPicking()));
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaPicking'),
+            builder: (context) => const SgaPicking()));
   }
 
   sgaQuarantineSearch({required BuildContext context}) async {
-    return await Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const SgaQuarantineSearh()));
+    return await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaQuarantineSearch'),
+            builder: (context) => const SgaQuarantineSearh()));
   }
 
   sgaOrderPreparationForm({
     required BuildContext context,
   }) async {
-    return await Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => SgaOrderPreparationForm()));
+    return await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaOrderPreparationForm'),
+            builder: (context) => SgaOrderPreparationForm()));
   }
 
   sgaLocationsCrossDockingForm({
@@ -350,30 +427,42 @@ class RoutesV2 {
     return await Navigator.push(
         context,
         CupertinoPageRoute(
+            settings:
+                const RouteSettings(name: '/sgaLocationsCrossDockingForm'),
             builder: (context) => SgaLocationCrossDockingForm(
                   idForm: idForm,
                 )));
   }
 
   sgaEtiquetList({required BuildContext context}) {
-    Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const SgaEtiquetList()));
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaEtiquetList'),
+            builder: (context) => const SgaEtiquetList()));
   }
 
   sgaSendSeveralArticles({required BuildContext context}) async {
-    return await Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => SgaCrossDockingAll()));
+    return await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaSendSeveralArticles'),
+            builder: (context) => SgaCrossDockingAll()));
   }
 
   sgaAlbaranesList({required BuildContext context}) {
-    Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const SgaAlbaranList()));
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaAlbaranesList'),
+            builder: (context) => const SgaAlbaranList()));
   }
 
   sgaAlbaranReceptionList({required BuildContext context}) {
     Navigator.push(
         context,
         CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaAlbaranReceptionList'),
             builder: (context) => const SgaAlbaranReceptionList()));
   }
 
@@ -386,6 +475,7 @@ class RoutesV2 {
     return await Navigator.push(
         context,
         CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaAlbaranesForm'),
             builder: (context) => SgaAlbaranForm(
                 idAlbaran: idAlbaran,
                 products: articles,
@@ -397,22 +487,32 @@ class RoutesV2 {
     Navigator.push(
         context,
         CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaArticleTransfersList'),
             builder: (context) => const SgaArticleTransfersList()));
   }
 
   sgaTransferArticleQr({required BuildContext context}) async {
-    await Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const SgaTransferArticleQr()));
+    await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaTransferArticleQr'),
+            builder: (context) => const SgaTransferArticleQr()));
   }
 
   sgaEntryOut({required BuildContext context}) async {
-    await Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const SgaEntryOutList()));
+    await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaEntryOut'),
+            builder: (context) => const SgaEntryOutList()));
   }
 
   sgaStock({required BuildContext context}) async {
-    await Navigator.push(context,
-        CupertinoPageRoute(builder: (context) => const SgaStockList()));
+    await Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/sgaStock'),
+            builder: (context) => const SgaStockList()));
   }
 }
 

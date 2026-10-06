@@ -15,6 +15,8 @@ import 'package:flutter_application_1/provider/tenant_client.dart';
 import 'package:flutter_application_1/provider/theme_provider.dart';
 import 'package:flutter_application_1/repository/gmao_offline_repository.dart';
 import 'package:flutter_application_1/services/firebase_notifications.dart';
+import 'package:flutter_application_1/services/telemetry/telemetry_navigator_observer.dart';
+import 'package:flutter_application_1/services/telemetry/telemetry_service.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:provider/provider.dart';
 
@@ -22,11 +24,20 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   FirebaseMessaging.onBackgroundMessage(firebaseBackgroundHandler);
-  runApp(const MyApp());
+  final db = AppDatabase();
+  // La trazabilidad nunca debe bloquear el arranque de la app.
+  await TelemetryService.instance
+      .init(db)
+      .timeout(const Duration(seconds: 5))
+      .catchError((_) {});
+  runApp(MyApp(db: db));
 }
 
+final _telemetryObserver = TelemetryNavigatorObserver();
+
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, required this.db});
+  final AppDatabase db;
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
@@ -43,7 +54,7 @@ class MyApp extends StatelessWidget {
             create: (context) => SharedPreferencesProvider()),
         ChangeNotifierProvider(create: (context) => NotificationProvider()),
         ChangeNotifierProvider(create: (context) => ConnectivityProvider()),
-        Provider<AppDatabase>(create: (context) => AppDatabase()),
+        Provider<AppDatabase>.value(value: db),
         ProxyProvider2<ConnectivityProvider, AppDatabase,
             GmaoOfflineRepository>(
           update: (context, connectivity, db, previous) =>
@@ -53,6 +64,7 @@ class MyApp extends StatelessWidget {
       child: Consumer<ThemeProvider>(
         builder: (context, theme, child) => MaterialApp(
           navigatorKey: navigatorKey,
+          navigatorObservers: [_telemetryObserver],
           initialRoute: '/',
           debugShowCheckedModeBanner: false,
           routes: {

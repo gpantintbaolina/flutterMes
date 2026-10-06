@@ -342,4 +342,54 @@ void main() {
           isEmpty);
     });
   });
+
+  group('matchScannedItem', () {
+    final items = [
+      {'id': 393, 'sku_code': '000000000001214591', 'short_desc': 'Cubo'},
+      {'id': 13973, 'sku_code': '000000000000500100', 'short_desc': 'Tapa'},
+    ];
+
+    test('etiqueta SGA articleId|nPedido|KOSTL → por id', () {
+      expect(
+          SgaDirectConsumptionLogic.matchScannedItem(
+              items, '13973|4500012345|L224CUBO')?['short_desc'],
+          'Tapa');
+    });
+
+    test('etiqueta SGA con SKU en el primer segmento', () {
+      expect(
+          SgaDirectConsumptionLogic.matchScannedItem(
+              items, '000000000001214591|—')?['id'],
+          393);
+    });
+
+    test('SKU suelto con o sin ceros a la izquierda', () {
+      expect(
+          SgaDirectConsumptionLogic.matchScannedItem(items, '1214591')?['id'],
+          393);
+      expect(
+          SgaDirectConsumptionLogic.matchScannedItem(
+              items, '000000000000500100')?['id'],
+          13973);
+    });
+
+    test('JSON con article_id o sku_code', () {
+      expect(
+          SgaDirectConsumptionLogic.matchScannedItem(
+              items, '{"article_id": 393}')?['short_desc'],
+          'Cubo');
+      expect(
+          SgaDirectConsumptionLogic.matchScannedItem(
+              items, '{"sku_code": "500100"}')?['id'],
+          13973);
+    });
+
+    test('null si no casa o viene vacío', () {
+      expect(
+          SgaDirectConsumptionLogic.matchScannedItem(items, '999|x'), isNull);
+      expect(
+          SgaDirectConsumptionLogic.matchScannedItem(items, 'EAN123'), isNull);
+      expect(SgaDirectConsumptionLogic.matchScannedItem(items, '  '), isNull);
+    });
+  });
 }

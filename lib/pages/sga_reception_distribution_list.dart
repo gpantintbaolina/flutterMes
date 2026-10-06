@@ -128,14 +128,19 @@ class _SgaReceptionDistributionListState
         .toList();
   }
 
-  Future<void> _openDetail(Map<String, dynamic> line) async {
+  /// Con [isReturn] abre el formulario en modo "devolver a proveedor". Igual
+  /// que en la web, devolver no exige el QR impreso: la mercancía no se
+  /// queda en el almacén.
+  Future<void> _openDetail(Map<String, dynamic> line,
+      {bool isReturn = false}) async {
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (_) => SgaReceptionDistributionDetail(line: line),
+      builder: (_) =>
+          SgaReceptionDistributionDetail(line: line, isReturn: isReturn),
     );
     if (mounted) _fetchPending();
   }
@@ -245,12 +250,33 @@ class _SgaReceptionDistributionListState
     );
   }
 
+  Widget _skuBadge(String sku) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(sku,
+          style: const TextStyle(
+            fontFamily: 'monospace',
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            color: Colors.grey,
+            letterSpacing: 0.5,
+          )),
+    );
+  }
+
   Widget _buildLineCard(Map<String, dynamic> line, Color primary) {
     final sku = line['sku_code']?.toString() ?? '';
     final desc = line['short_desc']?.toString() ?? '';
     final costCenter = SgaReceptionDistributionLogic.costCenter(line);
     final pending = SgaReceptionDistributionLogic.pendingToDistribute(line);
     final distributed = line['distributed_quantity']?.toString() ?? '0';
+    final returned =
+        num.tryParse(line['returned_quantity']?.toString() ?? '') ?? 0;
     final total = line['quantity_validated']?.toString() ?? '0';
     final slotRaw = line['slot'];
     final slotCode = slotRaw is Map ? (slotRaw['code']?.toString() ?? '') : '';
@@ -281,23 +307,49 @@ class _SgaReceptionDistributionListState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (sku.isNotEmpty)
-            Container(
-              margin: const EdgeInsets.only(bottom: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade100,
-                borderRadius: BorderRadius.circular(4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: sku.isEmpty
+                    ? const SizedBox.shrink()
+                    : Align(
+                        alignment: Alignment.centerLeft,
+                        child: _skuBadge(sku),
+                      ),
               ),
-              child: Text(sku,
-                  style: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey,
-                    letterSpacing: 0.5,
-                  )),
-            ),
+              if (!done)
+                Tooltip(
+                  message: 'Reportar: devolver a proveedor',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () => _openDetail(line, isReturn: true),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.red.shade50,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: Colors.red.shade200),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.report_outlined,
+                              size: 14, color: Colors.red.shade700),
+                          const SizedBox(width: 4),
+                          Text('Reportar',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.red.shade700)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
           if (warehouseName.isNotEmpty)
             Container(
               margin: const EdgeInsets.only(bottom: 12, top: 8),
@@ -332,6 +384,8 @@ class _SgaReceptionDistributionListState
             children: [
               _InfoChip(label: 'Validada', value: total),
               _InfoChip(label: 'Distribuida', value: distributed),
+              if (returned > 0)
+                _InfoChip(label: 'Devuelta', value: '$returned'),
               _InfoChip(label: 'Pendiente', value: '$pending'),
               if (costCenter.isNotEmpty)
                 _InfoChip(label: 'C. Coste', value: costCenter),

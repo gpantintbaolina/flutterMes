@@ -13,6 +13,7 @@ import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/user.dart';
 import 'package:flutter_application_1/provider/shared_preferences.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/services/telemetry/telemetry_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -75,6 +76,10 @@ class _LoginPageState extends State<LoginPage> {
           await pref.setString('user', jsonEncode(response2['data']));
           await pref.setString('tokenUser', response2['data']['access_token']);
           await config.init();
+          if (config.user.id != -1) {
+            await TelemetryService.instance
+                .startSession(userId: config.user.id);
+          }
         }
       }
     } catch (e) {

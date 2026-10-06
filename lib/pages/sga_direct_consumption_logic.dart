@@ -99,6 +99,57 @@ class SgaDirectConsumptionLogic {
     return trimmed.isEmpty ? '0' : trimmed;
   }
 
+  /// Busca en [items] (artículos o kits con stock) el que corresponde a un
+  /// código escaneado. Acepta:
+  /// - la etiqueta QR de SGA, `articleId|nPedido[|KOSTL]` (se busca por id y,
+  ///   si no, por SKU: el backend usa el SKU cuando la línea no tiene id);
+  /// - un JSON con `id`/`article_id`/`kit_id` o `sku_code`/`code`;
+  /// - el SKU suelto, con o sin los ceros a la izquierda.
+  /// Devuelve null si no casa con ninguno.
+  static Map? matchScannedItem(List items, String scanned) {
+    final raw = scanned.trim();
+    if (raw.isEmpty) return null;
+
+    final ids = <String>[];
+    final skus = <String>[];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        for (final k in ['id', 'article_id', 'kit_id']) {
+          if (decoded[k] != null) ids.add(decoded[k].toString());
+        }
+        for (final k in ['sku_code', 'code']) {
+          if (decoded[k] != null) skus.add(decoded[k].toString());
+        }
+      }
+    } catch (_) {}
+    if (ids.isEmpty && skus.isEmpty) {
+      if (raw.contains('|')) {
+        final first = raw.split('|').first.trim();
+        ids.add(first);
+        skus.add(first);
+      } else {
+        skus.add(raw);
+      }
+    }
+
+    final maps = items.whereType<Map>();
+    for (final id in ids) {
+      for (final item in maps) {
+        if (item['id']?.toString() == id) return item;
+      }
+    }
+    for (final sku in skus) {
+      final wanted = displaySku(sku.trim()).toLowerCase();
+      if (wanted.isEmpty) continue;
+      for (final item in maps) {
+        final code = displaySku(item['sku_code']?.toString()).toLowerCase();
+        if (code == wanted) return item;
+      }
+    }
+    return null;
+  }
+
   /// `KOSTL` llega rellenado con espacios desde SAP y el servidor espera el
   /// código exacto.
   static String cecoCode(Map ceco) => (ceco['KOSTL'] ?? '').toString().trim();

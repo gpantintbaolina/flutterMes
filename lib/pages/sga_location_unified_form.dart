@@ -15,8 +15,6 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter_application_1/components/sga_slots_picker_sheet.dart';
-import 'package:flutter_application_1/pages/sga_direct_consumption_form.dart';
-import 'package:flutter_application_1/pages/sga_direct_consumption_logic.dart';
 import 'package:flutter_application_1/pages/sga_location_success.dart';
 import 'package:flutter_application_1/pages/sga_location_unified_logic.dart';
 
@@ -28,7 +26,7 @@ class SgaLocationUnifiedForm extends StatefulWidget {
 }
 
 class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
-  String _tipo = 'interno'; // 'interno' | 'cross' | 'consumo'
+  String _tipo = 'interno'; // 'interno' | 'cross'
   int _currentStep = 0;
 
   List<dynamic> _warehouses = [];
@@ -62,17 +60,11 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
   int _internalMoves = 0;
   int _internalUnits = 0;
 
-  /// Permiso de consumo inmediato. Hasta que responde el servidor (o si
-  /// falla) la opción «Consumo» no se muestra.
-  SgaConsumptionPermissions _consumption = SgaConsumptionPermissions.none;
-
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _fetchWarehouseOptions();
-      _fetchConsumptionPermissions();
-    });
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _fetchWarehouseOptions());
   }
 
   @override
@@ -111,21 +103,6 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       _dateTimeController.clear();
       _observationsController.clear();
     });
-  }
-
-  Future<void> _fetchConsumptionPermissions() async {
-    try {
-      // Un 401 lo gestiona getDio devolviendo al login.
-      final res = await GetHttpClientCustom().getDio(
-        context: context,
-        urlPath: 'api/v1/sga/warehouses/users/my-permissions',
-        loader: false,
-      );
-      if (mounted) {
-        setState(() =>
-            _consumption = SgaDirectConsumptionLogic.parsePermissions(res));
-      }
-    } catch (_) {}
   }
 
   Future<void> _fetchWarehouseOptions() async {
@@ -514,100 +491,89 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
     final primary = Theme.of(context).colorScheme.primary;
 
     return ScaffoldGetAssetsComponent(
-      codeTitle: switch (_tipo) {
-        'interno' => 'Ubicaciones SGA',
-        'cross' => 'Crossdocking SGA',
-        _ => 'Consumo SGA',
-      },
+      codeTitle: _tipo == 'interno' ? 'Ubicaciones SGA' : 'Crossdocking SGA',
       goBack: true,
       widgetList: [
-        if (_tipo != 'consumo' &&
-            (_loadingOptions ||
-                _loadingStocks ||
-                _loadingSubmit ||
-                _loadingDueArticles))
+        if (_loadingOptions ||
+            _loadingStocks ||
+            _loadingSubmit ||
+            _loadingDueArticles)
           const LinearProgressIndicator(),
 
         // ── Type switcher ──────────────────────────────────
         _buildTypeSwitcher(primary),
 
-        if (_tipo == 'consumo' && _consumption.isUsable)
-          SgaDirectConsumptionForm(
-            allowedWarehouseIds: _consumption.warehouseIds,
-          )
-        else
-          // ── Stepper ────────────────────────────────────────
-          Stepper(
-            currentStep: _currentStep,
-            physics: const NeverScrollableScrollPhysics(),
-            controlsBuilder: (ctx, details) {
-              final isLast = _currentStep == 2;
-              final canContinue = _canStepContinue();
-              return Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Row(
-                  children: [
-                    ElevatedButton(
-                      onPressed: (canContinue &&
-                              !_loadingSubmit &&
-                              !_loadingStocks &&
-                              !_loadingDueArticles)
-                          ? details.onStepContinue
-                          : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primary,
-                        foregroundColor: Colors.white,
+        // ── Stepper ────────────────────────────────────────
+        Stepper(
+          currentStep: _currentStep,
+          physics: const NeverScrollableScrollPhysics(),
+          controlsBuilder: (ctx, details) {
+            final isLast = _currentStep == 2;
+            final canContinue = _canStepContinue();
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  ElevatedButton(
+                    onPressed: (canContinue &&
+                            !_loadingSubmit &&
+                            !_loadingStocks &&
+                            !_loadingDueArticles)
+                        ? details.onStepContinue
+                        : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: _loadingSubmit && isLast
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white),
+                          )
+                        : Text(isLast
+                            ? (_tipo == 'cross' ? 'Crear orden' : 'Finalizar')
+                            : 'Siguiente'),
+                  ),
+                  if (_currentStep > 0) ...[
+                    const SizedBox(width: 8),
+                    OutlinedButton(
+                      onPressed: (_loadingSubmit || _loadingStocks)
+                          ? null
+                          : details.onStepCancel,
+                      style: OutlinedButton.styleFrom(
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8)),
                       ),
-                      child: _loadingSubmit && isLast
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white),
-                            )
-                          : Text(isLast
-                              ? (_tipo == 'cross' ? 'Crear orden' : 'Finalizar')
-                              : 'Siguiente'),
+                      child: const Text('Anterior'),
                     ),
-                    if (_currentStep > 0) ...[
-                      const SizedBox(width: 8),
-                      OutlinedButton(
-                        onPressed: (_loadingSubmit || _loadingStocks)
-                            ? null
-                            : details.onStepCancel,
-                        style: OutlinedButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
-                        ),
-                        child: const Text('Anterior'),
-                      ),
-                    ],
                   ],
-                ),
-              );
-            },
-            onStepContinue: _onStepContinue,
-            onStepCancel: () {
-              if (_currentStep > 0) {
-                final next = _currentStep - 1;
-                setState(() => _currentStep = next);
-                if (next == 1) _fetchStocks();
-              }
-            },
-            steps: [
-              _buildStep0(primary),
-              _buildStep1(primary),
-              _buildStep2(primary),
-            ],
-          ),
+                ],
+              ),
+            );
+          },
+          onStepContinue: _onStepContinue,
+          onStepCancel: () {
+            if (_currentStep > 0) {
+              final next = _currentStep - 1;
+              setState(() => _currentStep = next);
+              if (next == 1) _fetchStocks();
+            }
+          },
+          steps: [
+            _buildStep0(primary),
+            _buildStep1(primary),
+            _buildStep2(primary),
+          ],
+        ),
       ],
     );
   }
 
-  /// Con el permiso de consumo hay tres opciones y se desplazan en
-  /// horizontal; sin él quedan las dos de siempre repartiendo el ancho.
+  /// El consumo por OT o CECO se ha movido a Picking (`sga_picking.dart`).
   Widget _buildTypeSwitcher(Color primary) {
     final types = [
       (
@@ -617,42 +583,33 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
         Icons.list_alt_outlined
       ),
       ('cross', 'Cross Docking', 'Entre almacenes', Icons.swap_horiz),
-      if (_consumption.isUsable)
-        ('consumo', 'Consumo', 'Por OT o CECO', Icons.shopping_cart_checkout),
-    ];
-    final scrollable = types.length > 2;
-
-    Widget card((String, String, String, IconData) t) => _TypeCard(
-          title: t.$2,
-          subtitle: t.$3,
-          icon: t.$4,
-          selected: _tipo == t.$1,
-          primary: primary,
-          onTap: () {
-            if (_tipo != t.$1) {
-              setState(() => _tipo = t.$1);
-              _resetFlow();
-            }
-          },
-        );
-
-    final children = <Widget>[
-      for (var i = 0; i < types.length; i++) ...[
-        if (i > 0) const SizedBox(width: 10),
-        scrollable
-            ? SizedBox(width: 190, child: card(types[i]))
-            : Expanded(child: card(types[i])),
-      ],
     ];
 
-    const padding = EdgeInsets.fromLTRB(16, 16, 16, 4);
-    return scrollable
-        ? SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: padding,
-            child: Row(children: children),
-          )
-        : Padding(padding: padding, child: Row(children: children));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Row(
+        children: [
+          for (var i = 0; i < types.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(
+              child: _TypeCard(
+                title: types[i].$2,
+                subtitle: types[i].$3,
+                icon: types[i].$4,
+                selected: _tipo == types[i].$1,
+                primary: primary,
+                onTap: () {
+                  if (_tipo != types[i].$1) {
+                    setState(() => _tipo = types[i].$1);
+                    _resetFlow();
+                  }
+                },
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   // ── Step 0: Warehouse ──────────────────────────────────────────────────────

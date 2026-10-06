@@ -295,8 +295,7 @@ void main() {
           'preis': null,
         },
       ];
-      final result =
-          SgaOrderLipasamLogic.buildProductsPayload(positions, null);
+      final result = SgaOrderLipasamLogic.buildProductsPayload(positions, null);
       expect(result[0]['unit_price'], 0.0);
     });
 
@@ -310,9 +309,56 @@ void main() {
           'preis': 'N/A',
         },
       ];
-      final result =
-          SgaOrderLipasamLogic.buildProductsPayload(positions, null);
+      final result = SgaOrderLipasamLogic.buildProductsPayload(positions, null);
       expect(result[0]['unit_price'], 0.0);
+    });
+  });
+
+  group('normalizeSapDate', () {
+    test('acepta los tres formatos de SAP', () {
+      expect(SgaOrderLipasamLogic.normalizeSapDate('2026-10-03'), '2026-10-03');
+      expect(SgaOrderLipasamLogic.normalizeSapDate('2026-10-03T00:00:00'),
+          '2026-10-03');
+      expect(SgaOrderLipasamLogic.normalizeSapDate('20261003'), '2026-10-03');
+      expect(SgaOrderLipasamLogic.normalizeSapDate('03.10.2026'), '2026-10-03');
+    });
+
+    test('vacío si no la reconoce', () {
+      expect(SgaOrderLipasamLogic.normalizeSapDate(null), '');
+      expect(SgaOrderLipasamLogic.normalizeSapDate('0000'), '');
+      expect(SgaOrderLipasamLogic.normalizeSapDate('3/10/2026'), '');
+    });
+  });
+
+  group('filterByLfdat', () {
+    final posiciones = [
+      {'BNFPO': '10', 'LFDAT': '2026-09-28'},
+      {'BNFPO': '20', 'LFDAT': '20261001'},
+      {'BNFPO': '30', 'LFDAT': '06.10.2026'},
+      {'BNFPO': '40', 'LFDAT': ''},
+      {'BNFPO': '50', 'lfdat': '2026-10-02'},
+    ];
+    List<String> keys(List<Map<String, dynamic>> l) =>
+        l.map((p) => p['BNFPO'].toString()).toList();
+
+    test('deja solo las posiciones dentro del rango (inclusivo)', () {
+      final r = SgaOrderLipasamLogic.filterByLfdat(
+          posiciones, '2026-09-28', '2026-10-02');
+      expect(keys(r), ['10', '20', '40', '50']);
+    });
+
+    test('mantiene las posiciones sin LFDAT reconocible', () {
+      final r = SgaOrderLipasamLogic.filterByLfdat(
+          posiciones, '2026-10-05', '2026-10-05');
+      expect(keys(r), ['40']);
+    });
+
+    test('desde/hasta vacíos no filtran', () {
+      expect(SgaOrderLipasamLogic.filterByLfdat(posiciones, '', '').length, 5);
+      expect(
+          keys(
+              SgaOrderLipasamLogic.filterByLfdat(posiciones, '2026-10-02', '')),
+          ['30', '40', '50']);
     });
   });
 }
