@@ -9,6 +9,7 @@ import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/services/sga_my_warehouses.dart';
 
 class SgaExpeditionProviders extends StatefulWidget {
   const SgaExpeditionProviders({
@@ -68,7 +69,7 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
     try {
       final res = await GetHttpClientCustom().getDio(
         context: context,
-        urlPath: 'api/v1/sga/warehouses/list', // ajustar si aplica
+        urlPath: kSgaMyWarehousesPath,
       );
       final data = (res is Map && res['data'] is List)
           ? res['data']
@@ -76,6 +77,8 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
       setState(() {
         _apiOptions = data;
       });
+      final id = sgaDefaultWarehouseId(_apiOptions, _selectedOption);
+      if (id != null && id != _selectedOption) _onWarehouseSelected(id);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -151,6 +154,27 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
       }
       return DropdownMenuItem(value: o, child: Text(o.toString()));
     }).toList();
+  }
+
+  void _onWarehouseSelected(dynamic v) {
+    setState(() {
+      _selectedOption = v;
+      selectedInternalOption = null;
+      final sel = _apiOptions.firstWhere(
+        (o) {
+          if (o is Map) {
+            final val = o['id'] ?? o['value'] ?? o['code'] ?? o;
+            return val == v;
+          }
+          return o == v;
+        },
+        orElse: () => null,
+      );
+      internalOptions = (sel is Map && sel['locations_into_warehouse'] is List)
+          ? List<dynamic>.from(sel['locations_into_warehouse'])
+          : [];
+      handleArticlesFetch(v);
+    });
   }
 
   handleArticlesFetch(v) async {
@@ -263,31 +287,12 @@ class _SgaExpeditionProvidersState extends State<SgaExpeditionProviders> {
                           label: 'Seleccionar un almacén',
                           items: _buildItems(_apiOptions),
                           value: _selectedOption,
-                          onChanged: (v) async {
-                            setState(() {
-                              _selectedOption = v;
-                              selectedInternalOption = null;
-                              final sel = _apiOptions.firstWhere(
-                                (o) {
-                                  if (o is Map) {
-                                    final val =
-                                        o['id'] ?? o['value'] ?? o['code'] ?? o;
-                                    return val == v;
-                                  }
-                                  return o == v;
-                                },
-                                orElse: () => null,
-                              );
-                              internalOptions = (sel is Map &&
-                                      sel['locations_into_warehouse'] is List)
-                                  ? List<dynamic>.from(
-                                      sel['locations_into_warehouse'])
-                                  : [];
-                              handleArticlesFetch(v);
-                            });
-                          },
+                          onChanged:
+                              _apiOptions.isEmpty ? null : _onWarehouseSelected,
                           validator: (v) => v == null ? 'Requerido' : null,
                         ),
+                  if (!_loadingOptions && _apiOptions.isEmpty)
+                    const SgaNoWarehouseNotice(),
                   const SizedBox(height: 12),
                   Text('Buscar proveedor',
                       style: TextStyle(fontWeight: FontWeight.bold)),

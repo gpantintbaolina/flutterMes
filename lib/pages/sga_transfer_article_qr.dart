@@ -4,6 +4,8 @@ import 'package:flutter_application_1/components/scaffold_getassets_component.da
 import 'package:flutter_application_1/components/sga_slots_picker_sheet.dart';
 import 'package:qr_code_scanner/qr_code_scanner.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/services/sga_my_warehouses.dart';
+import 'package:flutter_application_1/pages/sga_location_success.dart';
 
 class SgaTransferArticleQr extends StatefulWidget {
   const SgaTransferArticleQr({super.key});
@@ -16,6 +18,8 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   int _currentStep = 0;
   bool _loading = false;
+  // Bloquea acciones de transferencia mientras una está en curso (evita doble click)
+  bool _busy = false;
   List<Map<String, dynamic>>? _validation;
 
   String _mode = 'pegar';
@@ -30,9 +34,74 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
   final Map<dynamic, Map<dynamic, TextEditingController>>
       _kitMissingControllers = {};
 
+  // Almacenes del usuario ("Usuarios por almacén"). Solo quien es usuario del
+  // almacén DESTINO puede validar la entrada. null = aún cargando.
+  Set<int>? _myWarehouseIds;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fetchMyWarehouses());
+  }
+
+  Future<void> _fetchMyWarehouses() async {
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: kSgaMyWarehousesPath,
+        loader: false,
+      );
+      final data = (res is Map && res['data'] is List)
+          ? res['data'] as List
+          : (res is List ? res : const []);
+      final ids = data
+          .whereType<Map>()
+          .map((w) => int.tryParse(w['id']?.toString() ?? ''))
+          .whereType<int>()
+          .toSet();
+      if (mounted) setState(() => _myWarehouseIds = ids);
+    } catch (_) {
+      // Sin la lista no se habilita la validación (el backend también lo exige).
+      if (mounted) setState(() => _myWarehouseIds = <int>{});
+    }
+  }
+
+  /// ¿Puede el usuario validar la entrada en este almacén destino?
+  bool _canValidate(dynamic warehouseToId) {
+    final id = int.tryParse(warehouseToId?.toString() ?? '');
+    return id != null && (_myWarehouseIds?.contains(id) ?? false);
+  }
+
+  Widget _validationBlockedNotice() {
+    if (_myWarehouseIds == null) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 6),
+        child: LinearProgressIndicator(),
+      );
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.red.shade50,
+        border: Border.all(color: Colors.red.shade200),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.lock_outline, size: 18, color: Colors.red.shade700),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'No eres usuario del almacén de destino. Pide que te den de alta '
+              'como usuario de ese almacén para validar la entrada.',
+              style: TextStyle(fontSize: 12.5, color: Colors.red.shade800),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -91,6 +160,16 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
       );
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _runAction(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -302,11 +381,14 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
     if (slot == null || !mounted) return;
 
     await _updateGroupState(6, transferId,
-        saved: savedText!, slotId: slot['id']);
+        saved: savedText!, slotId: slot['id'], item: item, slot: slot);
   }
 
   Future<void> _updateGroupState(int state, String transferId,
-      {String saved = '0', dynamic slotId}) async {
+      {String saved = '0',
+      dynamic slotId,
+      Map<String, dynamic>? item,
+      Map? slot}) async {
     if (transferId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('ID de transferencia no disponible')),
@@ -327,7 +409,10 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
         loader: false,
       );
       if (!mounted) return;
-      await _validateAndNext();
+      // Se apaga el loader antes de apilar la pantalla de resultado.
+      setState(() => _loading = false);
+      await _showResult(state, transferId,
+          item: item, slot: slot, saved: saved);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -335,6 +420,77 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
       );
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// Pantalla de resultado tras recibir, recibir en parte o denegar una
+  /// entrada (la misma que usa cross docking). "Seguir" recarga la
+  /// transferencia para validar el resto; si ya no queda nada pendiente,
+  /// vuelve al paso de identificar otra.
+  Future<void> _showResult(int state, String transferId,
+      {Map<String, dynamic>? item, Map? slot, String saved = '0'}) async {
+    final article = item?['article'];
+    final desc =
+        (article is Map) ? (article['short_desc']?.toString() ?? '') : '';
+    final code = (article is Map)
+        ? (article['sku_code']?.toString() ??
+            article['code_sku']?.toString() ??
+            '')
+        : '';
+    final sent = item?['quantity']?.toString() ?? '';
+    final slotLabel = slot == null
+        ? ''
+        : (slot['code'] ?? slot['denominacion'] ?? slot['id'])?.toString() ??
+            '';
+
+    final String title;
+    final String message;
+    switch (state) {
+      case 5:
+        title = 'Entrada recibida';
+        message = 'Las unidades se han dado de alta en la ubicación elegida.';
+        break;
+      case 6:
+        title = 'Recepción parcial registrada';
+        message = 'Se ha recibido parte de lo enviado; lo que faltó queda '
+            'registrado en el traslado.';
+        break;
+      case 2:
+        title = 'Entrada denegada';
+        message = 'El traslado queda denegado y no entra en este almacén.';
+        break;
+      default:
+        title = 'Traslado actualizado';
+        message = 'El estado del traslado se ha guardado.';
+    }
+
+    final action = await SgaLocationSuccessPage.show(
+      context,
+      title: title,
+      message: message,
+      details: [
+        MapEntry(
+            'Artículo', [code, desc].where((e) => e.isNotEmpty).join(' · ')),
+        MapEntry('Enviado', sent),
+        if (state == 5 || state == 6) MapEntry('Recibido', saved),
+        if (slotLabel.isNotEmpty) MapEntry('Ubicación', slotLabel),
+        MapEntry('Traslado', '#$transferId'),
+      ],
+      newOperationLabel: 'Seguir con la transferencia',
+    );
+    if (!mounted) return;
+    if (action != SgaLocationSuccessAction.newOperation) {
+      Navigator.of(context).pop();
+      return;
+    }
+    await _validateAndNext();
+    if (mounted && (_validation?.isEmpty ?? true)) {
+      setState(() {
+        _currentStep = 0;
+        _validation = null;
+        _idController.clear();
+        _qrResult = null;
+      });
     }
   }
 
@@ -959,44 +1115,49 @@ extension _TransferCardHelpers on _SgaTransferArticleQrState {
                       ),
                     ],
                   )
-                // Modo normal: 3 botones
-                : Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      ElevatedButton.icon(
-                        onPressed: () => _receiveKitTransfer(kitItems),
-                        icon: const Icon(Icons.check_circle_outline, size: 16),
-                        label: const Text('Recibido'),
-                        style: ElevatedButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
-                        ),
+                // Sin permiso en el almacén destino: solo el aviso.
+                : !_canValidate(first['id_warehouse_to'])
+                    ? _validationBlockedNotice()
+                    // Modo normal: 3 botones
+                    : Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ElevatedButton.icon(
+                            onPressed: () => _receiveKitTransfer(kitItems),
+                            icon: const Icon(Icons.check_circle_outline,
+                                size: 16),
+                            label: const Text('Recibido'),
+                            style: ElevatedButton.styleFrom(
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => _denyKitTransfer(kitItems),
+                            icon: const Icon(Icons.cancel_outlined, size: 16),
+                            label: const Text('Denegado'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.red,
+                              side: const BorderSide(color: Colors.red),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => _enterKitMissingMode(kitItems),
+                            icon: const Icon(Icons.remove_circle_outline,
+                                size: 16),
+                            label: const Text('Faltaron artículos'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.orange.shade700,
+                              side: BorderSide(color: Colors.orange.shade300),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                        ],
                       ),
-                      OutlinedButton.icon(
-                        onPressed: () => _denyKitTransfer(kitItems),
-                        icon: const Icon(Icons.cancel_outlined, size: 16),
-                        label: const Text('Denegado'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.red,
-                          side: const BorderSide(color: Colors.red),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
-                        ),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => _enterKitMissingMode(kitItems),
-                        icon: const Icon(Icons.remove_circle_outline, size: 16),
-                        label: const Text('Faltaron artículos'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.orange.shade700,
-                          side: BorderSide(color: Colors.orange.shade300),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
-                        ),
-                      ),
-                    ],
-                  ),
           ),
         ],
       ),
@@ -1010,19 +1171,23 @@ extension _TransferCardHelpers on _SgaTransferArticleQrState {
     required int qtyInt,
     required Map<String, dynamic> item,
   }) {
+    if (!_canValidate(warehouseToId)) return _validationBlockedNotice();
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
         ElevatedButton.icon(
-          onPressed: () async {
-            final costCenter = item['cost_center']?.toString().trim() ?? '';
-            final slot =
-                await _pickReceptionSlot(warehouseToId, costCenter: costCenter);
-            if (slot == null || !mounted) return;
-            await _updateGroupState(5, transferId.toString(),
-                saved: qty, slotId: slot['id']);
-          },
+          onPressed: _busy
+              ? null
+              : () => _runAction(() async {
+                    final costCenter =
+                        item['cost_center']?.toString().trim() ?? '';
+                    final slot = await _pickReceptionSlot(warehouseToId,
+                        costCenter: costCenter);
+                    if (slot == null || !mounted) return;
+                    await _updateGroupState(5, transferId.toString(),
+                        saved: qty, slotId: slot['id'], item: item, slot: slot);
+                  }),
           icon: const Icon(Icons.check_circle_outline, size: 16),
           label: const Text('Recibido'),
           style: ElevatedButton.styleFrom(
@@ -1031,7 +1196,10 @@ extension _TransferCardHelpers on _SgaTransferArticleQrState {
           ),
         ),
         OutlinedButton.icon(
-          onPressed: () => _updateGroupState(2, transferId.toString()),
+          onPressed: _busy
+              ? null
+              : () => _runAction(() =>
+                  _updateGroupState(2, transferId.toString(), item: item)),
           icon: const Icon(Icons.cancel_outlined, size: 16),
           label: const Text('Denegado'),
           style: OutlinedButton.styleFrom(
@@ -1043,8 +1211,10 @@ extension _TransferCardHelpers on _SgaTransferArticleQrState {
         ),
         if (qtyInt > 1)
           OutlinedButton.icon(
-            onPressed: () => _promptMissing(transferId.toString(),
-                maxQty: qtyInt - 1, item: item),
+            onPressed: _busy
+                ? null
+                : () => _runAction(() => _promptMissing(transferId.toString(),
+                    maxQty: qtyInt - 1, item: item)),
             icon: const Icon(Icons.remove_circle_outline, size: 16),
             label: const Text('Faltaron artículos'),
             style: OutlinedButton.styleFrom(

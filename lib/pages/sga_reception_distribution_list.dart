@@ -14,6 +14,7 @@ import 'package:flutter_application_1/components/sga_article_providers_sheet.dar
 import 'package:flutter_application_1/components/sga_qr_label_printer.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/services/sga_my_warehouses.dart';
 import 'package:flutter_application_1/pages/sga_reception_distribution_detail.dart';
 import 'package:flutter_application_1/pages/sga_reception_distribution_logic.dart';
 
@@ -40,10 +41,10 @@ class _SgaReceptionDistributionListState
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _fetchWarehouseOptions();
-      _fetchPending();
-    });
+    // Las líneas se piden solo cuando ya hay un almacén permitido elegido
+    // (lo hace _fetchWarehouseOptions): pedirlas antes las traía de todos.
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _fetchWarehouseOptions());
   }
 
   @override
@@ -58,13 +59,18 @@ class _SgaReceptionDistributionListState
     try {
       final res = await GetHttpClientCustom().getDio(
         context: context,
-        urlPath: 'api/v1/sga/warehouses/list',
+        urlPath: kSgaMyWarehousesPath,
         loader: false,
       );
       final data = (res is Map && res['data'] is List)
           ? res['data']
           : (res is List ? res : []);
-      setState(() => _warehouseOptions = data);
+      final id = sgaDefaultWarehouseId(data, _selectedWarehouse);
+      setState(() {
+        _warehouseOptions = data;
+        _selectedWarehouse = id;
+      });
+      _fetchPending();
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loadingOptions = false);
@@ -72,13 +78,17 @@ class _SgaReceptionDistributionListState
   }
 
   Future<void> _fetchPending() async {
+    // Sin almacén permitido no se pide nada: nunca se listan líneas de todos.
+    if (_selectedWarehouse == null) {
+      setState(() => _lines = []);
+      return;
+    }
     setState(() => _loadingLines = true);
     try {
+      // mine=1: el backend limita a los almacenes del usuario.
       final buf = StringBuffer(
-          'api/v1/sga/albaran/receptions/lines/pending-distribution?paginate=50');
-      if (_selectedWarehouse != null) {
-        buf.write('&warehouse_id=$_selectedWarehouse');
-      }
+          'api/v1/sga/albaran/receptions/lines/pending-distribution?paginate=50&mine=1'
+          '&warehouse_id=$_selectedWarehouse');
       final costCenter = _costCenterController.text.trim();
       if (costCenter.isNotEmpty) {
         buf.write('&cost_center=${Uri.encodeQueryComponent(costCenter)}');
@@ -183,11 +193,15 @@ class _SgaReceptionDistributionListState
           label: 'Almacén',
           items: _buildWarehouseItems(),
           value: _selectedWarehouse,
-          onChanged: (v) {
-            setState(() => _selectedWarehouse = v);
-            _fetchPending();
-          },
+          onChanged: _warehouseOptions.isEmpty
+              ? null
+              : (v) {
+                  setState(() => _selectedWarehouse = v);
+                  _fetchPending();
+                },
         ),
+        if (!_loadingOptions && _warehouseOptions.isEmpty)
+          const SgaNoWarehouseNotice(),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -402,8 +416,8 @@ class _SgaReceptionDistributionListState
             width: double.infinity,
             child: OutlinedButton.icon(
               onPressed: () => SgaArticleProvidersSheet.show(context, line),
-              icon: const Icon(Icons.local_shipping_outlined, size: 16),
-              label: const Text('Proveedores, códigos y fotos'),
+              icon: const Icon(Icons.add_a_photo_outlined, size: 16),
+              label: const Text('Fotos, proveedores y códigos'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: primary,
                 side: BorderSide(color: primary.withOpacity(0.4)),

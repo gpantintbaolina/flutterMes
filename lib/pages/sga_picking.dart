@@ -12,7 +12,9 @@ import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/pages/sga_direct_consumption_form.dart';
 import 'package:flutter_application_1/pages/sga_direct_consumption_logic.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/services/sga_my_warehouses.dart';
 import 'package:flutter_application_1/services/sga_min_stock_inventory.dart';
+import 'package:flutter_application_1/services/sga_location_inventory.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -141,16 +143,31 @@ class _SgaPickingState extends State<SgaPicking> {
     try {
       final res = await GetHttpClientCustom().getDio(
         context: context,
-        urlPath: 'api/v1/sga/warehouses/list',
+        urlPath: kSgaMyWarehousesPath,
         loader: false,
       );
       final data = (res is Map && res['data'] is List)
           ? res['data']
           : (res is List ? res : []);
-      if (mounted) setState(() => _warehouses = data);
+      if (mounted) {
+        setState(() => _warehouses = data);
+        final id = sgaDefaultWarehouseId(_warehouses, _selectedWarehouse);
+        if (id != _selectedWarehouse) _onWarehouseSelected(id);
+      }
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loadingWarehouses = false);
+    }
+  }
+
+  void _onWarehouseSelected(dynamic v) {
+    setState(() {
+      _selectedWarehouse = v;
+      _orders = [];
+    });
+    if (v != null) {
+      _fetchOrders();
+      _fetchDueArticles();
     }
   }
 
@@ -372,12 +389,27 @@ class _SgaPickingState extends State<SgaPicking> {
               'SAP rechazó ${failedLines.length} línea(s). Revisa y vuelve a intentarlo.'),
         );
 
-        await showModalBottomSheet<void>(
+        // Consumo interno (va a SAP; el traslado no): se ofrece inventariar las
+        // ubicaciones rechazadas (genera una solicitud de ajuste de stock con lo
+        // que se declare). El consumo inmediato lo ofrece en su propio diálogo.
+        final offerInventory = _filterType == 'consumption' &&
+            SgaLocationInventory.canOffer(_selectedWarehouse, failedLines);
+        final wantsInventory = await showModalBottomSheet<bool>(
           context: context,
           isScrollControlled: true,
           backgroundColor: Colors.transparent,
-          builder: (ctx) => _SapFailedLinesSheet(failedLines: failedLines),
+          builder: (ctx) => _SapFailedLinesSheet(
+            failedLines: failedLines,
+            canCreateInventory: offerInventory,
+          ),
         );
+        if (wantsInventory == true && mounted) {
+          await SgaLocationInventory.openForFailedLines(
+            context,
+            warehouseId: _selectedWarehouse,
+            failedLines: failedLines,
+          );
+        }
         if (mounted) await _refreshOrderDetail();
       } else {
         ScaffoldMessenger.of(context)
@@ -843,20 +875,15 @@ class _SgaPickingState extends State<SgaPicking> {
                 return DropdownMenuItem(value: val, child: Text(label));
               }).toList(),
               value: _selectedWarehouse,
-              onChanged: (v) {
-                setState(() {
-                  _selectedWarehouse = v;
-                  _orders = [];
-                });
-                if (v != null) {
-                  _fetchOrders();
-                  _fetchDueArticles();
-                }
-              },
+              onChanged: _warehouses.isEmpty ? null : _onWarehouseSelected,
               validator: (v) => v == null ? 'Requerido' : null,
             ),
+          if (!_loadingWarehouses && _warehouses.isEmpty)
+            const SgaNoWarehouseNotice(),
           const SizedBox(height: 16),
-          if (_selectedWarehouse == null)
+          if (_warehouses.isEmpty)
+            const SizedBox.shrink()
+          else if (_selectedWarehouse == null)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
               child: Center(
@@ -1503,7 +1530,11 @@ class _SgaPickingState extends State<SgaPicking> {
 
 class _SapFailedLinesSheet extends StatelessWidget {
   final List<dynamic> failedLines;
-  const _SapFailedLinesSheet({required this.failedLines});
+
+  /// Muestra "Crear inventario de la ubicación"; al pulsarlo cierra con `true`.
+  final bool canCreateInventory;
+  const _SapFailedLinesSheet(
+      {required this.failedLines, this.canCreateInventory = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1604,6 +1635,23 @@ class _SapFailedLinesSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+          if (canCreateInventory) ...[
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).pop(true),
+                icon: const Icon(Icons.fact_check_outlined, size: 18),
+                label: const Text('Crear inventario de la ubicación'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.orange.shade800,
+                  side: BorderSide(color: Colors.orange.shade300),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(

@@ -63,6 +63,43 @@ void main() {
       expect(run([_entry(minStock: null, selectedQty: 30)]), isEmpty);
     });
 
+    test('SPEC-076: usa el mínimo del almacén enviado por inventory/due', () {
+      SgaMinStockInventory.clearWarehouseMinStock();
+      SgaMinStockInventory.parseDueArticleIds({
+        'data': [
+          {'id': 1, 'article_id': 2217, 'warehouse_id': 1, 'min_stock': 5},
+        ],
+      });
+      // General 21: con 21 restantes saltaría; con el del almacén (5) no.
+      expect(run([_entry(stockQty: 30, selectedQty: 9)]), isEmpty);
+      final items = run([_entry(stockQty: 30, selectedQty: 25)]);
+      expect(items, hasLength(1));
+      expect(items.first['minStock'], 5);
+      SgaMinStockInventory.clearWarehouseMinStock();
+    });
+
+    test('SPEC-076: min_stock null en el almacén -> sin recuento', () {
+      SgaMinStockInventory.clearWarehouseMinStock();
+      SgaMinStockInventory.parseDueArticleIds({
+        'data': [
+          {'id': 1, 'article_id': 2217, 'warehouse_id': 1, 'min_stock': null},
+        ],
+      });
+      expect(run([_entry(selectedQty: 30)]), isEmpty);
+      SgaMinStockInventory.clearWarehouseMinStock();
+    });
+
+    test('SPEC-076: backend sin min_stock -> usa el general', () {
+      SgaMinStockInventory.clearWarehouseMinStock();
+      SgaMinStockInventory.parseDueArticleIds({
+        'data': [
+          {'id': 1, 'article_id': 2217, 'warehouse_id': 1},
+        ],
+      });
+      expect(run([_entry(stockQty: 30, selectedQty: 9)]), hasLength(1));
+      SgaMinStockInventory.clearWarehouseMinStock();
+    });
+
     test('agrupa varios slots del mismo artículo', () {
       final items = run([
         _entry(slotId: 1, stockQty: 15, selectedQty: 5),

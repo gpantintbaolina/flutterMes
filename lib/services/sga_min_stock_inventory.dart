@@ -33,10 +33,29 @@ class SgaMinStockEntry {
 /// (`inventory/due`) y lo que queda queda en o por debajo de su `min_stock`,
 /// se abre [MinStockInventorySheet] para que el operario lo cuente.
 class SgaMinStockInventory {
+  /// Stock mínimo del artículo EN EL ALMACÉN (SPEC-076), por "almacén|artículo".
+  /// Lo envía `inventory/due` (`min_stock`, null = sin mínimo en ese almacén) y
+  /// tiene prioridad sobre el `min_stock` general del artículo. Si el backend es
+  /// antiguo y no lo envía, no hay entrada y se usa el general.
+  static final Map<String, num?> _warehouseMinStock = {};
+
+  static String _key(dynamic warehouseId, dynamic articleId) =>
+      '$warehouseId|$articleId';
+
+  @visibleForTesting
+  static void clearWarehouseMinStock() => _warehouseMinStock.clear();
+
   /// `inventory/due` devuelve filas de `sga_article_warehouse_inventory`: su
   /// `id` es el de esa fila, el artículo va en `article_id`.
   static Set<dynamic> parseDueArticleIds(dynamic res) {
     final List data = (res is Map && res['data'] is List) ? res['data'] : [];
+    for (final e in data) {
+      if (e is Map && e.containsKey('min_stock') && e['warehouse_id'] != null) {
+        final min = e['min_stock'];
+        _warehouseMinStock[_key(e['warehouse_id'], e['article_id'] ?? e['id'])] =
+            min is num ? min : num.tryParse('${min ?? ''}');
+      }
+    }
     return data.map((e) => (e as Map)['article_id'] ?? e['id']).toSet();
   }
 
@@ -86,6 +105,13 @@ class SgaMinStockInventory {
         'stockQty': e.stockQty,
         'selectedQty': e.selectedQty,
       });
+    }
+    // SPEC-076: el mínimo de este almacén, si inventory/due lo ha enviado.
+    for (final item in byArticle.values) {
+      final key = _key(warehouseId, item['articleId']);
+      if (_warehouseMinStock.containsKey(key)) {
+        item['minStock'] = _warehouseMinStock[key];
+      }
     }
     return byArticle.values.where((e) {
       final min = e['minStock'] as num?;

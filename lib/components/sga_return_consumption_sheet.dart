@@ -14,6 +14,7 @@ import 'package:flutter_application_1/components/sga_slots_picker_sheet.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/is_json.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/services/sga_my_warehouses.dart';
 
 class SgaReturnConsumptionSheet extends StatefulWidget {
   const SgaReturnConsumptionSheet({super.key});
@@ -23,8 +24,7 @@ class SgaReturnConsumptionSheet extends StatefulWidget {
       _SgaReturnConsumptionSheetState();
 }
 
-class _SgaReturnConsumptionSheetState
-    extends State<SgaReturnConsumptionSheet> {
+class _SgaReturnConsumptionSheetState extends State<SgaReturnConsumptionSheet> {
   bool _loadingWarehouses = false;
   List<dynamic> _warehouses = [];
   dynamic _selectedWarehouseId;
@@ -56,11 +56,17 @@ class _SgaReturnConsumptionSheetState
     try {
       final resp = await GetHttpClientCustom().getDio(
         context: context,
-        urlPath: 'api/v1/sga/warehouses/list',
+        urlPath: kSgaMyWarehousesPath,
         loader: false,
       );
       final data = resp is Map ? (resp['data'] ?? resp) : resp;
-      if (mounted) setState(() => _warehouses = data is List ? data : []);
+      if (mounted) {
+        setState(() {
+          _warehouses = data is List ? data : [];
+          _selectedWarehouseId =
+              sgaDefaultWarehouseId(_warehouses, _selectedWarehouseId);
+        });
+      }
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loadingWarehouses = false);
@@ -172,7 +178,8 @@ class _SgaReturnConsumptionSheetState
 
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        padding:
+            EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         child: SingleChildScrollView(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -261,7 +268,8 @@ class _SgaReturnConsumptionSheetState
                 const SizedBox(height: 20),
 
                 // ── 01 · Almacén y centro de coste ──────────────
-                const _SectionLabel(num: '01', title: 'Almacén y centro de coste'),
+                const _SectionLabel(
+                    num: '01', title: 'Almacén y centro de coste'),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<dynamic>(
                   value: _selectedWarehouseId,
@@ -292,8 +300,10 @@ class _SgaReturnConsumptionSheetState
                                 overflow: TextOverflow.ellipsis),
                           ))
                       .toList(),
-                  onChanged: _onWarehouseChanged,
+                  onChanged: _warehouses.isEmpty ? null : _onWarehouseChanged,
                 ),
+                if (!_loadingWarehouses && _warehouses.isEmpty)
+                  const SgaNoWarehouseNotice(),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _costCenterCtrl,
@@ -397,7 +407,8 @@ class _SgaReturnConsumptionSheetState
                   controller: _obsCtrl,
                   maxLines: 2,
                   decoration: InputDecoration(
-                    hintText: 'Ej. Sobrante de la orden interna INT-2026-A1B2C3',
+                    hintText:
+                        'Ej. Sobrante de la orden interna INT-2026-A1B2C3',
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8)),
                     contentPadding: const EdgeInsets.symmetric(
@@ -435,7 +446,8 @@ class _SgaReturnConsumptionSheetState
                                     strokeWidth: 2, color: Colors.white),
                               )
                             : const Icon(Icons.check, size: 18),
-                        label: Text(_saving ? 'Guardando…' : 'Devolver al stock'),
+                        label:
+                            Text(_saving ? 'Guardando…' : 'Devolver al stock'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: primary,
                           foregroundColor: Colors.white,

@@ -17,9 +17,21 @@ import 'package:flutter_application_1/services/httpClient.dart';
 ///   'slots': List<Map<String, dynamic>> where each entry has:
 ///     { 'slotCode': String, 'stockQty': double, 'selectedQty': double }
 /// }
+///
+/// Con [locationMode] es un inventario de ubicación (p. ej. tras un rechazo de
+/// SAP en picking): no hay recogida ni stock mínimo, solo el stock del sistema
+/// por hueco; 'remainingQty', 'minStock' y 'selectedQty' no se usan. Lo que se
+/// declare distinto genera igualmente una solicitud de ajuste de stock.
 class MinStockInventorySheet extends StatefulWidget {
   final List<Map<String, dynamic>> items;
-  const MinStockInventorySheet({super.key, required this.items});
+  final String title;
+  final bool locationMode;
+  const MinStockInventorySheet({
+    super.key,
+    required this.items,
+    this.title = 'Inventario — Stock mínimo',
+    this.locationMode = false,
+  });
 
   @override
   State<MinStockInventorySheet> createState() => _MinStockInventorySheetState();
@@ -166,7 +178,7 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Inventario — Stock mínimo',
+                      widget.title,
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -263,8 +275,9 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
     final name = item['name'] as String;
     final code = item['code'] as String;
     final systemQty = item['systemQty'] as double;
-    final remainingQty = item['remainingQty'] as double;
-    final minStock = (item['minStock'] as num).toDouble();
+    final locationMode = widget.locationMode;
+    final remainingQty = (item['remainingQty'] as num?)?.toDouble() ?? 0;
+    final minStock = (item['minStock'] as num?)?.toDouble() ?? 0;
     final slots = item['slots'] as List<Map<String, dynamic>>;
     final validated = _validations[i];
 
@@ -313,14 +326,16 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
                   MinStockStatCell(
                       label: 'Stock sistema',
                       value: systemQty.toInt().toString()),
-                  MinStockStatCell(
-                      label: 'Tras recogida',
-                      value: remainingQty.toInt().toString(),
-                      valueColor: Colors.red.shade700),
-                  MinStockStatCell(
-                      label: 'Stock mínimo',
-                      value: minStock.toInt().toString(),
-                      valueColor: Colors.orange.shade700),
+                  if (!locationMode) ...[
+                    MinStockStatCell(
+                        label: 'Tras recogida',
+                        value: remainingQty.toInt().toString(),
+                        valueColor: Colors.red.shade700),
+                    MinStockStatCell(
+                        label: 'Stock mínimo',
+                        value: minStock.toInt().toString(),
+                        valueColor: Colors.orange.shade700),
+                  ],
                 ],
               ),
             ),
@@ -331,7 +346,7 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
               ...slots.map((s) {
                 final slotCode = s['slotCode'] as String;
                 final sqty = (s['stockQty'] as double).toInt();
-                final sel = (s['selectedQty'] as double).toInt();
+                final sel = (s['selectedQty'] as num?)?.toInt() ?? 0;
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Row(
@@ -344,7 +359,10 @@ class _MinStockInventorySheetState extends State<MinStockInventorySheet> {
                             style: const TextStyle(
                                 fontSize: 11.5, fontWeight: FontWeight.w600)),
                       const SizedBox(width: 6),
-                      Text('$sqty uds  →  extrae $sel',
+                      Text(
+                          locationMode
+                              ? '$sqty uds'
+                              : '$sqty uds  →  extrae $sel',
                           style: TextStyle(
                               fontSize: 11, color: Colors.grey.shade600)),
                     ],

@@ -7,6 +7,7 @@ import 'package:flutter_application_1/hooks/nfc.dart';
 import 'package:flutter_application_1/interfaces_frontend/colors_cards.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/services/sga_my_warehouses.dart';
 import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/components/text_field_component.dart';
 
@@ -87,7 +88,7 @@ class _SgaListActivesState extends State<SgaListActives> {
     try {
       final res = await GetHttpClientCustom().getDio(
         context: context,
-        urlPath: 'api/v1/sga/warehouses/list', // ajustar si aplica
+        urlPath: kSgaMyWarehousesPath,
       );
       final data = (res is Map && res['data'] is List)
           ? res['data']
@@ -217,7 +218,7 @@ class _SgaListActivesState extends State<SgaListActives> {
   Future<void> _openAssignLocationDialog(Map element) async {
     _notesCtrl.clear();
     setState(() {
-      _step1Warehouse = null;
+      _step1Warehouse = sgaDefaultWarehouseId(_apiOptions);
     });
     await showDialog(
       context: context,
@@ -234,13 +235,16 @@ class _SgaListActivesState extends State<SgaListActives> {
                     label: 'Almacén origen *',
                     items: _buildItems(_apiOptions),
                     value: _step1Warehouse,
-                    onChanged: (v) {
-                      setStateDialog(() {
-                        _step1Warehouse = v;
-                        _selectedOption = null;
-                      });
-                    },
+                    onChanged: _apiOptions.isEmpty
+                        ? null
+                        : (v) {
+                            setStateDialog(() {
+                              _step1Warehouse = v;
+                              _selectedOption = null;
+                            });
+                          },
                   ),
+                  if (_apiOptions.isEmpty) const SgaNoWarehouseNotice(),
                   const SizedBox(height: 12),
                   TextFieldComponent(
                     label: 'Notas claves',

@@ -2,9 +2,10 @@
 /// [SgaReceptionDistributionList].
 ///
 /// Replica `SgaArticleProvidersDialog.vue` del backoffice: asociar
-/// proveedores (internos SGA y de SAP) al artículo, colgar de cada uno sus
-/// códigos QR/barras (texto + foto de la etiqueta) y subir fotos, tanto del
-/// proveedor interno como de referencia del artículo.
+/// proveedores (internos SGA y de SAP) al artículo, dar de alta un proveedor
+/// SGA nuevo, colgar de cada uno sus códigos QR/barras (texto + foto de la
+/// etiqueta) y subir fotos, tanto de cada proveedor (SGA y SAP) como de
+/// referencia del artículo.
 ///
 /// La lógica sin widgets vive en [SgaArticleProvidersLogic].
 library;
@@ -209,9 +210,8 @@ class _SgaArticleProvidersSheetState extends State<SgaArticleProvidersSheet> {
         urlPath: _L.sapProvidersSaveUrl,
         jsonData: sapProvider,
       ));
-      final providerId = saved is Map && saved['data'] is Map
-          ? saved['data']['id']
-          : null;
+      final providerId =
+          saved is Map && saved['data'] is Map ? saved['data']['id'] : null;
       if (providerId == null) throw 'No se pudo guardar el proveedor de SAP';
       if (!mounted) return;
       // 2) Asociarlo al artículo.
@@ -431,8 +431,8 @@ class _SgaArticleProvidersSheetState extends State<SgaArticleProvidersSheet> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 onPressed: _associateSga,
-                                icon: const Icon(Icons.store_outlined,
-                                    size: 16),
+                                icon:
+                                    const Icon(Icons.store_outlined, size: 16),
                                 label: const Text('Proveedor SGA'),
                               ),
                             ),
@@ -458,8 +458,8 @@ class _SgaArticleProvidersSheetState extends State<SgaArticleProvidersSheet> {
                             galleryKey: 'ref',
                             urlPath: _L.referenceImagesUrl(_articleId),
                           ),
-                          onDelete: (p) => _deletePhoto(
-                              _L.deleteReferenceImageUrl(p['id'])),
+                          onDelete: (p) =>
+                              _deletePhoto(_L.deleteReferenceImageUrl(p['id'])),
                         ),
                         const SizedBox(height: 16),
                         _sectionTitle('Proveedores (${_providers.length})'),
@@ -586,11 +586,11 @@ class _SgaArticleProvidersSheetState extends State<SgaArticleProvidersSheet> {
               onTap: _openImage,
               onAdd: () => _uploadPhoto(
                 galleryKey: galleryKey,
-                urlPath: _L.sgaProviderPhotosUrl,
+                urlPath: _L.providerPhotosUrl(source),
                 extraFields: {'pivot_id': provider['pivot_id']},
               ),
               onDelete: (p) =>
-                  _deletePhoto(_L.deleteSgaProviderPhotoUrl(p['id'])),
+                  _deletePhoto(_L.deleteProviderPhotoUrl(source, p['id'])),
             ),
           ],
         ],
@@ -662,8 +662,8 @@ class _PhotoStrip extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         children: [
           ...photos.map((p) {
-            final url = SgaArticleProvidersLogic.resolveImageUrl(
-                p['path'], tenantBase);
+            final url =
+                SgaArticleProvidersLogic.resolveImageUrl(p['path'], tenantBase);
             return Padding(
               padding: const EdgeInsets.only(right: 8),
               child: GestureDetector(
@@ -698,8 +698,8 @@ class _PhotoStrip extends StatelessWidget {
                 border: Border.all(color: Colors.grey.shade300),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: Icon(Icons.add_a_photo_outlined,
-                  color: Colors.grey.shade600),
+              child:
+                  Icon(Icons.add_a_photo_outlined, color: Colors.grey.shade600),
             ),
           ),
         ],
@@ -884,7 +884,8 @@ class _SgaProviderPickerDialogState extends State<_SgaProviderPickerDialog> {
         urlPath: SgaArticleProvidersLogic.sgaProvidersListUrl,
         loader: false,
       );
-      if (mounted) setState(() => _all = SgaArticleProvidersLogic.parseList(res));
+      if (mounted)
+        setState(() => _all = SgaArticleProvidersLogic.parseList(res));
     } catch (e) {
       if (mounted) setState(() => _error = _errorText(e));
     } finally {
@@ -915,8 +916,8 @@ class _SgaProviderPickerDialogState extends State<_SgaProviderPickerDialog> {
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
                 hintText: 'Filtrar por nombre',
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8)),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                 isDense: true,
               ),
               onChanged: (v) => setState(() => _filter = v),
@@ -946,8 +947,9 @@ class _SgaProviderPickerDialogState extends State<_SgaProviderPickerDialog> {
                                   enabled: !already,
                                   title: Text(
                                       p['business_name']?.toString() ?? ''),
-                                  subtitle:
-                                      already ? const Text('Ya asociado') : null,
+                                  subtitle: already
+                                      ? const Text('Ya asociado')
+                                      : null,
                                   onTap: () => Navigator.pop(context, p),
                                 );
                               },
@@ -957,9 +959,151 @@ class _SgaProviderPickerDialogState extends State<_SgaProviderPickerDialog> {
         ),
       ),
       actions: [
+        TextButton.icon(
+          onPressed: _createNew,
+          icon: const Icon(Icons.add_business_outlined, size: 18),
+          label: const Text('Nuevo proveedor'),
+        ),
         TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Cancelar')),
+      ],
+    );
+  }
+
+  /// Da de alta un proveedor SGA y lo devuelve como elegido, para que se
+  /// asocie al artículo en el mismo paso.
+  Future<void> _createNew() async {
+    final created = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _NewSgaProviderDialog(initialName: _filter.trim()),
+    );
+    if (created != null && mounted) Navigator.pop(context, created);
+  }
+}
+
+// ── Diálogo: alta de proveedor interno (SGA) ────────────────────────────
+
+class _NewSgaProviderDialog extends StatefulWidget {
+  final String initialName;
+  const _NewSgaProviderDialog({this.initialName = ''});
+
+  @override
+  State<_NewSgaProviderDialog> createState() => _NewSgaProviderDialogState();
+}
+
+class _NewSgaProviderDialogState extends State<_NewSgaProviderDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameCtrl =
+      TextEditingController(text: widget.initialName);
+  final _nifCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _nifCtrl.dispose();
+    _phoneCtrl.dispose();
+    _emailCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final res = _decode(await GetHttpClientCustom().postJsonDio(
+        context: context,
+        urlPath: SgaArticleProvidersLogic.sgaProviderCreateUrl,
+        jsonData: SgaArticleProvidersLogic.buildSgaProviderPayload(
+          businessName: _nameCtrl.text,
+          cifNif: _nifCtrl.text,
+          phone: _phoneCtrl.text,
+          email: _emailCtrl.text,
+        ),
+      ));
+      final created = res is Map && res['data'] is Map
+          ? Map<String, dynamic>.from(res['data'])
+          : null;
+      if (created == null || created['id'] == null) {
+        throw 'No se pudo crear el proveedor';
+      }
+      if (mounted) Navigator.pop(context, created);
+    } catch (e) {
+      if (mounted) setState(() => _error = _errorText(e));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  InputDecoration _decoration(String label) => InputDecoration(
+        labelText: label,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+        isDense: true,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Nuevo proveedor (SGA)'),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _nameCtrl,
+                decoration: _decoration('Razón social *'),
+                textCapitalization: TextCapitalization.words,
+                validator: SgaArticleProvidersLogic.validateBusinessName,
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _nifCtrl,
+                decoration: _decoration('CIF / NIF'),
+                textCapitalization: TextCapitalization.characters,
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _phoneCtrl,
+                decoration: _decoration('Teléfono'),
+                keyboardType: TextInputType.phone,
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _emailCtrl,
+                decoration: _decoration('Email'),
+                keyboardType: TextInputType.emailAddress,
+                validator: SgaArticleProvidersLogic.validateOptionalEmail,
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(_error!, style: const TextStyle(color: Colors.red)),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context),
+            child: const Text('Cancelar')),
+        ElevatedButton(
+          onPressed: _saving ? null : _save,
+          child: _saving
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+              : const Text('Crear y asociar'),
+        ),
       ],
     );
   }
@@ -1009,8 +1153,8 @@ class _SapProviderSearchDialogState extends State<_SapProviderSearchDialog> {
         loader: false,
       );
       if (!mounted) return;
-      setState(() => _results =
-          SgaArticleProvidersLogic.parseSapProviders(_decode(res)));
+      setState(() =>
+          _results = SgaArticleProvidersLogic.parseSapProviders(_decode(res)));
     } catch (e) {
       if (mounted) setState(() => _error = _errorText(e));
     } finally {

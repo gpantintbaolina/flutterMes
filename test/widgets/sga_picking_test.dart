@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_application_1/pages/sga_picking.dart';
 import '../helpers/provider_wrapper.dart';
+import 'package:flutter_application_1/services/sga_my_warehouses.dart';
 
 Future<void> _pump(WidgetTester t) async {
   await t.pumpWidget(providerWrapper(const SgaPicking()));
@@ -47,7 +48,8 @@ void main() {
       expect(find.text('Traslado'), findsOneWidget);
     });
 
-    testWidgets('subtítulo "Retirar del almacén" visible (consumo seleccionado)',
+    testWidgets(
+        'subtítulo "Retirar del almacén" visible (consumo seleccionado)',
         (t) async {
       await _pump(t);
       expect(find.text('Retirar del almacén'), findsOneWidget);
@@ -60,8 +62,8 @@ void main() {
       expect(find.text('Órdenes de consumo'), findsOneWidget);
     });
 
-    testWidgets(
-        'botón "Actualizar" desactivado sin almacén seleccionado', (t) async {
+    testWidgets('botón "Actualizar" desactivado sin almacén seleccionado',
+        (t) async {
       await _pump(t);
       // outPressed = (_loadingOrders || _selectedWarehouse == null) ? null : ...
       // OutlinedButton.icon hereda de ButtonStyleButton
@@ -75,12 +77,10 @@ void main() {
     });
 
     testWidgets(
-        'mensaje "Selecciona un almacén" visible antes de elegir almacén',
+        'sin almacenes asignados muestra el aviso de alta como usuario de almacén',
         (t) async {
       await _pump(t);
-      expect(
-          find.text('Selecciona un almacén para ver las órdenes'),
-          findsOneWidget);
+      expect(find.text(kSgaNoWarehouseMessage), findsOneWidget);
     });
   });
 

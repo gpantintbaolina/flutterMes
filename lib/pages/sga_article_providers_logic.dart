@@ -44,7 +44,9 @@ class SgaArticleProvidersLogic {
     return parseList(data);
   }
 
-  static bool supportsPhotos(String? source) => source == sourceSga;
+  /// Proveedores SGA y SAP admiten fotos (las de SAP desde `provider-photos`).
+  static bool supportsPhotos(String? source) =>
+      source == sourceSga || source == sourceSap;
 
   static String sourceLabel(String? source) =>
       source == sourceSap ? 'SAP' : 'SGA';
@@ -92,6 +94,54 @@ class SgaArticleProvidersLogic {
 
   static String deleteSgaProviderPhotoUrl(dynamic id) =>
       '$sgaProviderPhotosUrl/$id';
+
+  static const String sapProviderPhotosUrl =
+      'api/v1/sga/articles/provider-photos';
+
+  /// Endpoint de fotos según el `source` del pivote (mismo `pivot_id`).
+  static String providerPhotosUrl(String? source) =>
+      source == sourceSap ? sapProviderPhotosUrl : sgaProviderPhotosUrl;
+
+  static String deleteProviderPhotoUrl(String? source, dynamic id) =>
+      '${providerPhotosUrl(source)}/$id';
+
+  /// Alta de un proveedor SGA (interno).
+  static const String sgaProviderCreateUrl = 'api/v1/sga/providers/sga/create';
+
+  /// Payload del alta de proveedor SGA: solo los campos con valor. La razón
+  /// social es obligatoria (ver [validateBusinessName]).
+  static Map<String, dynamic> buildSgaProviderPayload({
+    required String businessName,
+    String? cifNif,
+    String? phone,
+    String? email,
+  }) {
+    final payload = <String, dynamic>{
+      'business_name': businessName.trim(),
+      'is_active': true,
+    };
+    void put(String key, String? value) {
+      final v = value?.trim() ?? '';
+      if (v.isNotEmpty) payload[key] = v;
+    }
+
+    put('cif_nif', cifNif);
+    put('phone', phone);
+    put('email', email);
+    return payload;
+  }
+
+  static String? validateBusinessName(String? value) =>
+      (value ?? '').trim().isEmpty ? 'La razón social es obligatoria' : null;
+
+  /// Email opcional; si se rellena debe tener forma de email.
+  static String? validateOptionalEmail(String? value) {
+    final v = (value ?? '').trim();
+    if (v.isEmpty) return null;
+    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v)
+        ? null
+        : 'Email no válido';
+  }
 
   // ── Payloads ──────────────────────────────────────────────────────────
 

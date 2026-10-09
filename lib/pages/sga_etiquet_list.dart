@@ -10,6 +10,7 @@ import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/hooks/qr_hook.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/services/sga_my_warehouses.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -54,7 +55,7 @@ class _SgaEtiquetListState extends State<SgaEtiquetList> {
     try {
       final res = await GetHttpClientCustom().getDio(
         context: context,
-        urlPath: 'api/v1/sga/warehouses/list',
+        urlPath: kSgaMyWarehousesPath,
       );
       final data = (res is Map && res['data'] is List)
           ? res['data']
@@ -62,6 +63,8 @@ class _SgaEtiquetListState extends State<SgaEtiquetList> {
       setState(() {
         _apiOptions = data;
       });
+      final id = sgaDefaultWarehouseId(_apiOptions, _selectedWarehouse);
+      if (id != null && id != _selectedWarehouse) _onWarehouseSelected(id);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -71,6 +74,27 @@ class _SgaEtiquetListState extends State<SgaEtiquetList> {
     } finally {
       if (mounted) setState(() => _loadingOptions = false);
     }
+  }
+
+  void _onWarehouseSelected(dynamic v) {
+    setState(() {
+      _selectedWarehouse = v;
+      _selectedInternalOption = null;
+      final sel = _apiOptions.firstWhere(
+        (o) {
+          if (o is Map) {
+            final val = o['id'] ?? o['value'] ?? o['code'] ?? o;
+            return val == v;
+          }
+          return o == v;
+        },
+        orElse: () => null,
+      );
+      _internalOptions = (sel is Map && sel['locations_into_warehouse'] is List)
+          ? List<dynamic>.from(sel['locations_into_warehouse'])
+          : [];
+      handleArticlesFetch(v);
+    });
   }
 
   List<DropdownMenuItem> _buildItems(List opts) {
@@ -294,31 +318,11 @@ class _SgaEtiquetListState extends State<SgaEtiquetList> {
                         label: 'Seleccionar un almacén',
                         items: _buildItems(_apiOptions),
                         value: _selectedWarehouse,
-                        onChanged: (v) async {
-                          setState(() {
-                            _selectedWarehouse = v;
-                            _selectedInternalOption = null;
-                            final sel = _apiOptions.firstWhere(
-                              (o) {
-                                if (o is Map) {
-                                  final val =
-                                      o['id'] ?? o['value'] ?? o['code'] ?? o;
-                                  return val == v;
-                                }
-                                return o == v;
-                              },
-                              orElse: () => null,
-                            );
-                            _internalOptions = (sel is Map &&
-                                    sel['locations_into_warehouse'] is List)
-                                ? List<dynamic>.from(
-                                    sel['locations_into_warehouse'])
-                                : [];
-                            handleArticlesFetch(v);
-                          });
-                        },
+                        onChanged:
+                            _apiOptions.isEmpty ? null : _onWarehouseSelected,
                         validator: (v) => v == null ? 'Requerido' : null,
                       ),
+                      if (_apiOptions.isEmpty) const SgaNoWarehouseNotice(),
                       const SizedBox(height: 12),
                       SelectComponent(
                         label: 'Ubicación interna',

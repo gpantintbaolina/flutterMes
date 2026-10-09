@@ -7,7 +7,9 @@ import 'package:flutter_application_1/components/sga_slots_picker_sheet.dart';
 import 'package:flutter_application_1/pages/sga_direct_consumption_logic.dart';
 import 'package:flutter_application_1/pages/sga_location_success.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/services/sga_my_warehouses.dart';
 import 'package:flutter_application_1/services/sga_min_stock_inventory.dart';
+import 'package:flutter_application_1/services/sga_location_inventory.dart';
 
 /// Consumo inmediato de artículos y kits (SGA).
 ///
@@ -76,7 +78,7 @@ class _SgaDirectConsumptionFormState extends State<SgaDirectConsumptionForm> {
     _observationsController.clear();
     setState(() {
       _currentStep = 0;
-      _warehouseId = _warehouses.length == 1 ? _warehouses.first['id'] : null;
+      _warehouseId = sgaDefaultWarehouseId(_warehouses);
       _imputationType = SgaImputationType.order;
       _selectedOrder = null;
       _selectedCeco = null;
@@ -99,8 +101,8 @@ class _SgaDirectConsumptionFormState extends State<SgaDirectConsumptionForm> {
         );
         setState(() {
           _warehouses = allowed;
-          // Con un único almacén permitido no hay nada que elegir.
-          if (allowed.length == 1) _warehouseId = allowed.first['id'];
+          // Por defecto el primero de los permitidos.
+          _warehouseId = sgaDefaultWarehouseId(allowed, _warehouseId);
         });
       }
     } catch (_) {
@@ -324,7 +326,7 @@ class _SgaDirectConsumptionFormState extends State<SgaDirectConsumptionForm> {
 
   Future<void> _showResult(SgaConsumptionResult result) async {
     if (result.partial) {
-      await showDialog<void>(
+      await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           shape:
@@ -339,13 +341,16 @@ class _SgaDirectConsumptionFormState extends State<SgaDirectConsumptionForm> {
             failedLines: result.failedLines,
           ),
           actions: [
+            if (SgaLocationInventory.canOffer(_warehouseId, result.failedLines))
+              _inventoryAction(ctx),
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx),
               child: const Text('Entendido'),
             ),
           ],
         ),
-      );
+      ).then((wants) =>
+          wants == true ? _openLocationInventory(result.failedLines) : null);
       if (!mounted) return;
     }
 
@@ -375,8 +380,8 @@ class _SgaDirectConsumptionFormState extends State<SgaDirectConsumptionForm> {
   }
 
   Future<void> _showErrorDialog(
-      String message, List<Map<String, dynamic>> failedLines) {
-    return showDialog<void>(
+      String message, List<Map<String, dynamic>> failedLines) async {
+    final wants = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -385,12 +390,34 @@ class _SgaDirectConsumptionFormState extends State<SgaDirectConsumptionForm> {
         content:
             _FailedLinesContent(message: message, failedLines: failedLines),
         actions: [
+          if (SgaLocationInventory.canOffer(_warehouseId, failedLines))
+            _inventoryAction(ctx),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Cerrar'),
           ),
         ],
       ),
+    );
+    if (wants == true) await _openLocationInventory(failedLines);
+  }
+
+  /// Botón del diálogo de rechazo SAP: cierra con `true` para abrir el
+  /// inventario de las ubicaciones rechazadas.
+  Widget _inventoryAction(BuildContext ctx) => TextButton.icon(
+        onPressed: () => Navigator.pop(ctx, true),
+        icon: const Icon(Icons.fact_check_outlined, size: 18),
+        label: const Text('Crear inventario de la ubicación'),
+      );
+
+  /// Inventario de las ubicaciones rechazadas: lo que se declare distinto del
+  /// sistema genera una solicitud de ajuste de stock.
+  Future<void> _openLocationInventory(List<dynamic> failedLines) async {
+    if (!mounted) return;
+    await SgaLocationInventory.openForFailedLines(
+      context,
+      warehouseId: _warehouseId,
+      failedLines: failedLines,
     );
   }
 
@@ -471,25 +498,34 @@ class _SgaDirectConsumptionFormState extends State<SgaDirectConsumptionForm> {
       state: _currentStep > 0 ? StepState.complete : StepState.indexed,
       content: Padding(
         padding: const EdgeInsets.only(top: 4),
-        child: SelectComponent(
-          label: 'Seleccionar almacén',
-          items: _warehouses
-              .map((w) => DropdownMenuItem(
-                    value: w['id'],
-                    child: Text(w['name']?.toString() ?? ''),
-                  ))
-              .toList(),
-          value: _warehouseId,
-          onChanged: (v) {
-            if (v == _warehouseId) return;
-            // Las líneas dependen del stock del almacén: al cambiarlo dejan
-            // de ser válidas.
-            setState(() {
-              _warehouseId = v;
-              _clearLines();
-            });
-          },
-          validator: (v) => v == null ? 'Requerido' : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectComponent(
+              label: 'Seleccionar almacén',
+              items: _warehouses
+                  .map((w) => DropdownMenuItem(
+                        value: w['id'],
+                        child: Text(w['name']?.toString() ?? ''),
+                      ))
+                  .toList(),
+              value: _warehouseId,
+              onChanged: _warehouses.isEmpty
+                  ? null
+                  : (v) {
+                      if (v == _warehouseId) return;
+                      // Las líneas dependen del stock del almacén: al cambiarlo
+                      // dejan de ser válidas.
+                      setState(() {
+                        _warehouseId = v;
+                        _clearLines();
+                      });
+                    },
+              validator: (v) => v == null ? 'Requerido' : null,
+            ),
+            if (!_loadingWarehouses && _warehouses.isEmpty)
+              const SgaNoWarehouseNotice(),
+          ],
         ),
       ),
     );

@@ -7,6 +7,7 @@ import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/services/sga_my_warehouses.dart';
 
 class SgaLocationCrossDockingForm extends StatefulWidget {
   final int? idForm;
@@ -29,6 +30,8 @@ class _SgaLocationCrossDockingFormState
 
   bool _loadingOptions = false;
   List<dynamic> _warehouses = [];
+  // Origen: solo los almacenes asignados al usuario. Destino: todos (_warehouses).
+  List<dynamic> _myWarehouses = [];
   dynamic _selectedSourceWarehouse;
   dynamic _selectedDestinationWarehouse;
 
@@ -70,9 +73,21 @@ class _SgaLocationCrossDockingFormState
       final data = (res is Map && res['data'] is List)
           ? res['data']
           : (res is List ? res : []);
+      final mine = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: kSgaMyWarehousesPath,
+      );
+      final mineData = (mine is Map && mine['data'] is List)
+          ? mine['data']
+          : (mine is List ? mine : []);
       setState(() {
         _warehouses = data;
+        _myWarehouses = mineData;
       });
+      final id = sgaDefaultWarehouseId(_myWarehouses, _selectedSourceWarehouse);
+      if (id != null && id != _selectedSourceWarehouse) {
+        _onSourceSelected(id, advance: false);
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -82,6 +97,17 @@ class _SgaLocationCrossDockingFormState
     } finally {
       if (mounted) setState(() => _loadingOptions = false);
     }
+  }
+
+  void _onSourceSelected(dynamic v, {bool advance = true}) {
+    setState(() {
+      _selectedSourceWarehouse = v;
+      _stocks = [];
+      _selectedQuantities = {};
+      _step2QtyControllers.clear();
+      _fetchStocks(v);
+      if (advance) _currentStep = 1;
+    });
   }
 
   List<DropdownMenuItem> _buildItems(List opts) {
@@ -213,20 +239,18 @@ class _SgaLocationCrossDockingFormState
       isActive: _currentStep == 0,
       content: _loadingOptions
           ? const LinearProgressIndicator()
-          : SelectComponent(
-              label: 'Seleccionar el almacén desde el cual recoger artículos',
-              items: _buildItems(_warehouses),
-              value: _selectedSourceWarehouse,
-              onChanged: (v) {
-                setState(() {
-                  _selectedSourceWarehouse = v;
-                  _stocks = [];
-                  _selectedQuantities = {};
-                  _step2QtyControllers.clear();
-                  _fetchStocks(v);
-                  _currentStep = 1;
-                });
-              },
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SelectComponent(
+                  label:
+                      'Seleccionar el almacén desde el cual recoger artículos',
+                  items: _buildItems(_myWarehouses),
+                  value: _selectedSourceWarehouse,
+                  onChanged: _myWarehouses.isEmpty ? null : _onSourceSelected,
+                ),
+                if (_myWarehouses.isEmpty) const SgaNoWarehouseNotice(),
+              ],
             ),
     );
   }
@@ -459,8 +483,10 @@ class _SgaLocationCrossDockingFormState
               children: [
                 if (details.stepIndex < 2)
                   ElevatedButton(
-                    onPressed: (details.stepIndex == 0 ||
-                            _selectedQuantities.isNotEmpty)
+                    onPressed: ((details.stepIndex == 0 &&
+                                _selectedSourceWarehouse != null) ||
+                            (details.stepIndex > 0 &&
+                                _selectedQuantities.isNotEmpty))
                         ? details.onStepContinue
                         : null,
                     child: const Text('Siguiente'),

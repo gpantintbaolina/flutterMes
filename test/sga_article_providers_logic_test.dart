@@ -27,7 +27,13 @@ void main() {
 
   group('parseList', () {
     test('lista plana', () {
-      expect(L.parseList([{'a': 1}, 'x', {'a': 2}]).length, 2);
+      expect(
+          L.parseList([
+            {'a': 1},
+            'x',
+            {'a': 2}
+          ]).length,
+          2);
     });
     test('envuelta en data', () {
       expect(
@@ -66,14 +72,14 @@ void main() {
     test('códigos según source', () {
       expect(L.codesUrl('sap'), 'api/v1/sga/articles/provider-codes');
       expect(L.codesUrl('sga'), 'api/v1/sga/articles/sga-provider-codes');
-      expect(L.deleteCodeUrl('sap', 88),
-          'api/v1/sga/articles/provider-codes/88');
+      expect(
+          L.deleteCodeUrl('sap', 88), 'api/v1/sga/articles/provider-codes/88');
       expect(L.deleteCodeUrl('sga', 9),
           'api/v1/sga/articles/sga-provider-codes/9');
     });
     test('desasociar usa provider_id', () {
-      expect(L.detachProviderUrl(87, 33),
-          'api/v1/sga/articles/87/providers/33');
+      expect(
+          L.detachProviderUrl(87, 33), 'api/v1/sga/articles/87/providers/33');
     });
     test('listas con parámetro anti-caché', () {
       expect(L.providersUrl(87), 'api/v1/sga/articles/87/providers');
@@ -82,9 +88,30 @@ void main() {
       expect(L.referenceImagesUrl(87, nowMs: 5),
           'api/v1/sga/articles/87/reference-images?_=5');
     });
-    test('solo sga admite fotos', () {
+    test('sga y sap admiten fotos, cada uno con su endpoint', () {
       expect(L.supportsPhotos('sga'), isTrue);
-      expect(L.supportsPhotos('sap'), isFalse);
+      expect(L.supportsPhotos('sap'), isTrue);
+      expect(L.supportsPhotos(null), isFalse);
+      expect(L.providerPhotosUrl('sga'),
+          'api/v1/sga/articles/sga-provider-photos');
+      expect(L.providerPhotosUrl('sap'), 'api/v1/sga/articles/provider-photos');
+      expect(L.deleteProviderPhotoUrl('sap', 9),
+          'api/v1/sga/articles/provider-photos/9');
+    });
+    test('alta de proveedor SGA: payload y validación', () {
+      expect(
+          L.buildSgaProviderPayload(
+              businessName: '  Ferretería Sur ', cifNif: 'B123', email: ''),
+          {
+            'business_name': 'Ferretería Sur',
+            'is_active': true,
+            'cif_nif': 'B123'
+          });
+      expect(L.validateBusinessName('  '), isNotNull);
+      expect(L.validateBusinessName('X'), isNull);
+      expect(L.validateOptionalEmail(''), isNull);
+      expect(L.validateOptionalEmail('a@b.es'), isNull);
+      expect(L.validateOptionalEmail('a@b'), isNotNull);
     });
   });
 
@@ -94,8 +121,8 @@ void main() {
           {'source': 'sap', 'provider_id': 33});
     });
     test('búsqueda SAP omite vacíos', () {
-      expect(L.buildSapSearchPayload(nombre: ' sur ', nif: ''),
-          {'nombre': 'sur'});
+      expect(
+          L.buildSapSearchPayload(nombre: ' sur ', nif: ''), {'nombre': 'sur'});
       expect(L.buildSapSearchPayload(), isEmpty);
     });
   });

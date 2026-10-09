@@ -9,6 +9,7 @@ import 'package:flutter_application_1/components/text_field_component.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/services/sga_my_warehouses.dart';
 import 'package:flutter_application_1/services/sga_min_stock_inventory.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -30,6 +31,8 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
   int _currentStep = 0;
 
   List<dynamic> _warehouses = [];
+  // Origen: solo los almacenes asignados al usuario. Destino: todos (_warehouses).
+  List<dynamic> _myWarehouses = [];
   bool _loadingOptions = false;
   dynamic _selectedWarehouse;
   dynamic _selectedDestWarehouse;
@@ -37,6 +40,18 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
   List<dynamic> _stocks = [];
   bool _loadingStocks = false;
   String _searchQuery = '';
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  /// El listado arranca plegado (3 primeros + los seleccionados): lo normal es
+  /// buscar o escanear. Con búsqueda o filtro por código se muestra entero.
+  static const int _collapsedCount = 3;
+  bool _showAllStocks = false;
+  int _totalStocks = 0;
+
+  /// Artículo elegido al leer un QR / código de barras (search-by-code):
+  /// filtra el listado por `article_id`. {id, label}
+  Map<String, dynamic>? _articleFilter;
+  bool _searchingCode = false;
 
   Map<int, int> _selectedQuantities = {};
   final Map<int, TextEditingController> _qtyControllers = {};
@@ -70,6 +85,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
   @override
   void dispose() {
     _searchTimer?.cancel();
+    _searchCtrl.dispose();
     _plateController.dispose();
     _dateTimeController.dispose();
     _observationsController.dispose();
@@ -92,6 +108,9 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       _stocks = [];
       _selectedQuantities = {};
       _searchQuery = '';
+      _searchCtrl.clear();
+      _articleFilter = null;
+      _showAllStocks = false;
       _page = 1;
       _hasMore = false;
       _qrData = null;
@@ -103,6 +122,21 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       _dateTimeController.clear();
       _observationsController.clear();
     });
+    _selectDefaultWarehouse();
+  }
+
+  void _selectDefaultWarehouse() {
+    final id = sgaDefaultWarehouseId(_myWarehouses, _selectedWarehouse);
+    if (id != null && id != _selectedWarehouse) _onWarehouseSelected(id);
+  }
+
+  void _onWarehouseSelected(dynamic v) {
+    setState(() {
+      _selectedWarehouse = v;
+      _stocks = [];
+      _selectedQuantities = {};
+    });
+    if (v != null) _fetchDueArticles();
   }
 
   Future<void> _fetchWarehouseOptions() async {
@@ -115,7 +149,18 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       final data = (res is Map && res['data'] is List)
           ? res['data']
           : (res is List ? res : []);
-      setState(() => _warehouses = data);
+      final mine = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: kSgaMyWarehousesPath,
+      );
+      final mineData = (mine is Map && mine['data'] is List)
+          ? mine['data']
+          : (mine is List ? mine : []);
+      setState(() {
+        _warehouses = data;
+        _myWarehouses = mineData;
+      });
+      _selectDefaultWarehouse();
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loadingOptions = false);
@@ -153,6 +198,9 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       if (_searchQuery.trim().isNotEmpty) {
         buf.write('&search=${Uri.encodeQueryComponent(_searchQuery.trim())}');
       }
+      if (_articleFilter != null) {
+        buf.write('&article_id=${_articleFilter!['id']}');
+      }
       final res = await GetHttpClientCustom().getDio(
         context: context,
         urlPath: buf.toString(),
@@ -164,11 +212,15 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
           : [];
       final lastPage =
           (pagination is Map ? pagination['last_page'] : null) as int? ?? 1;
+      final total =
+          int.tryParse('${pagination is Map ? pagination['total'] : ''}') ??
+              data.length;
       if (mounted) {
         setState(() {
           _stocks = append ? [..._stocks, ...data] : data;
           _page = page;
           _hasMore = page < lastPage;
+          _totalStocks = total;
         });
       }
     } catch (_) {
@@ -178,9 +230,9 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
   }
 
   List<DropdownMenuItem> _buildWarehouseItems(
-      {Set<dynamic> excluded = const {}}) {
+      {Set<dynamic> excluded = const {}, List<dynamic>? source}) {
     final seen = <dynamic>{};
-    return _warehouses
+    return (source ?? _warehouses)
         .where((o) => !excluded.contains(o['id'] ?? o['value'] ?? o))
         .map((o) {
           final val = o['id'] ?? o['value'] ?? o;
@@ -642,18 +694,13 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
             label: _tipo == 'interno'
                 ? 'Seleccionar almacén'
                 : 'Almacén de origen',
-            items: _buildWarehouseItems(),
+            items: _buildWarehouseItems(source: _myWarehouses),
             value: _selectedWarehouse,
-            onChanged: (v) {
-              setState(() {
-                _selectedWarehouse = v;
-                _stocks = [];
-                _selectedQuantities = {};
-              });
-              if (v != null) _fetchDueArticles();
-            },
+            onChanged: _myWarehouses.isEmpty ? null : _onWarehouseSelected,
             validator: (v) => v == null ? 'Requerido' : null,
           ),
+          if (!_loadingOptions && _myWarehouses.isEmpty)
+            const SgaNoWarehouseNotice(),
         ],
       ),
     );
@@ -661,8 +708,116 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
 
   // ── Step 1: Articles ───────────────────────────────────────────────────────
 
+  /// Con búsqueda o filtro por código se ve todo; si no, plegado.
+  bool get _stocksCollapsed =>
+      !_showAllStocks && _searchQuery.trim().isEmpty && _articleFilter == null;
+
+  /// Plegado: los 3 primeros y, además, los que ya tienen cantidad elegida
+  /// (para no ocultar lo seleccionado).
+  List<dynamic> get _visibleStocks {
+    final all = _filteredStocks;
+    if (!_stocksCollapsed) return all;
+    final visible = <dynamic>[];
+    for (var i = 0; i < all.length; i++) {
+      final id = all[i]['id'];
+      if (i < _collapsedCount || _selectedQuantities.containsKey(id)) {
+        visible.add(all[i]);
+      }
+    }
+    return visible;
+  }
+
+  void _clearSearch() {
+    _searchTimer?.cancel();
+    setState(() {
+      _searchQuery = '';
+      _searchCtrl.clear();
+      _articleFilter = null;
+    });
+    _fetchStocks();
+  }
+
+  /// Lee un QR / código de barras y filtra el listado por el artículo que
+  /// devuelve `articles/search-by-code` (mismo endpoint que el buscador por
+  /// código del backoffice). Si el código casa con varios, se elige uno.
+  Future<void> _scanArticleCode() async {
+    final code = await showDialog<String>(
+      context: context,
+      builder: (_) => const SgaQrScanDialog(),
+    );
+    if (code == null || code.trim().isEmpty || !mounted) return;
+
+    setState(() => _searchingCode = true);
+    List<Map<String, dynamic>> articles = [];
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath:
+            'api/v1/sga/articles/search-by-code?code=${Uri.encodeComponent(code.trim())}',
+        loader: false,
+      );
+      final data = res is Map ? res['data'] : res;
+      if (data is List) {
+        for (final r in data) {
+          final a = r is Map ? r['article'] : null;
+          if (a is Map && a['id'] != null) {
+            final sku = (a['sku_code']?.toString() ?? '')
+                .replaceFirst(RegExp(r'^0+'), '');
+            final desc = a['short_desc']?.toString() ?? '';
+            articles.add({
+              'id': a['id'],
+              'label': [sku, desc].where((e) => e.isNotEmpty).join(' — '),
+            });
+          }
+        }
+      }
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => _searchingCode = false);
+    }
+    if (!mounted) return;
+
+    if (articles.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        snackBarFinalError('No se encontró ningún artículo para "$code"'),
+      );
+      return;
+    }
+
+    var chosen = articles.first;
+    if (articles.length > 1) {
+      final picked = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: const Text('Varios artículos con ese código'),
+          children: articles
+              .map((a) => SimpleDialogOption(
+                    onPressed: () => Navigator.pop(ctx, a),
+                    child: Text(a['label']?.toString() ?? ''),
+                  ))
+              .toList(),
+        ),
+      );
+      if (picked == null || !mounted) return;
+      chosen = picked;
+    }
+
+    _searchTimer?.cancel();
+    setState(() {
+      _articleFilter = chosen;
+      _searchQuery = '';
+      _searchCtrl.clear();
+    });
+    _fetchStocks();
+  }
+
   Step _buildStep1(Color primary) {
-    final filtered = _filteredStocks;
+    final filtered = _visibleStocks;
     return Step(
       title: Text(
           _tipo == 'interno' ? 'Seleccionar artículos' : 'Artículos a recoger'),
@@ -673,15 +828,30 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
         children: [
           // Search
           TextField(
+            controller: _searchCtrl,
             decoration: InputDecoration(
               hintText: 'Buscar artículo',
               prefixIcon: const Icon(Icons.search, size: 20),
-              suffixIcon: _searchQuery.isNotEmpty
-                  ? IconButton(
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_searchQuery.isNotEmpty)
+                    IconButton(
                       icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () => setState(() => _searchQuery = ''),
-                    )
-                  : null,
+                      onPressed: _clearSearch,
+                    ),
+                  IconButton(
+                    tooltip: 'Leer QR / código de barras',
+                    icon: _searchingCode
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.qr_code_scanner, size: 20),
+                    onPressed: _searchingCode ? null : _scanArticleCode,
+                  ),
+                ],
+              ),
               border:
                   OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               contentPadding:
@@ -689,7 +859,11 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
               isDense: true,
             ),
             onChanged: (v) {
-              setState(() => _searchQuery = v);
+              setState(() {
+                _searchQuery = v;
+                // Escribir sustituye al filtro por código.
+                _articleFilter = null;
+              });
               _searchTimer?.cancel();
               _searchTimer = Timer(const Duration(seconds: 3), () {
                 _fetchStocks();
@@ -697,6 +871,18 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
             },
           ),
           const SizedBox(height: 10),
+
+          // Filtro por código leído
+          if (_articleFilter != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: InputChip(
+                avatar: const Icon(Icons.qr_code_2, size: 18),
+                label: Text(_articleFilter!['label']?.toString() ?? '',
+                    overflow: TextOverflow.ellipsis),
+                onDeleted: _clearSearch,
+              ),
+            ),
 
           // Selection badge
           if (_selectedQuantities.isNotEmpty)
@@ -749,7 +935,37 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
           else
             ...filtered.map((stock) => _buildArticleCard(stock, primary)),
 
-          if (_hasMore && !_loadingStocks)
+          // Plegado: desplegar el resto del listado.
+          if (!_loadingStocks &&
+              _stocksCollapsed &&
+              _filteredStocks.length > filtered.length)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: SizedBox(
+                width: double.infinity,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _showAllStocks = true),
+                  icon: const Icon(Icons.expand_more, size: 18),
+                  label: Text('Mostrar todos ($_totalStocks)'),
+                ),
+              ),
+            ),
+          if (!_loadingStocks &&
+              _showAllStocks &&
+              _searchQuery.trim().isEmpty &&
+              _articleFilter == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: SizedBox(
+                width: double.infinity,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _showAllStocks = false),
+                  icon: const Icon(Icons.expand_less, size: 18),
+                  label: const Text('Mostrar menos'),
+                ),
+              ),
+            ),
+          if (_hasMore && !_loadingStocks && !_stocksCollapsed)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: SizedBox(

@@ -44,6 +44,7 @@ import 'package:flutter_application_1/components/sga_slots_picker_sheet.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/services/sga_my_warehouses.dart';
 import 'package:flutter_application_1/services/sap_lipasam.dart';
 import 'package:flutter_application_1/hooks/format_date.dart';
 import 'package:flutter_application_1/hooks/pickup_image.dart';
@@ -368,12 +369,15 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
     try {
       final res = await GetHttpClientCustom().getDio(
         context: context,
-        urlPath: 'api/v1/sga/warehouses/list',
+        urlPath: kSgaMyWarehousesPath,
       );
       final data = (res is Map && res['data'] is List)
           ? res['data']
           : (res is List ? res : []);
-      setState(() => _apiOptions = data);
+      setState(() {
+        _apiOptions = data;
+        _selectedWarehouse = sgaDefaultWarehouseId(data, _selectedWarehouse);
+      });
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loadingOptions = false);
@@ -778,9 +782,13 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
             label: 'Almacén',
             items: _buildItems(_apiOptions),
             value: _selectedWarehouse,
-            onChanged: (v) => setState(() => _selectedWarehouse = v),
+            onChanged: _apiOptions.isEmpty
+                ? null
+                : (v) => setState(() => _selectedWarehouse = v),
             validator: (v) => v == null ? 'Requerido' : null,
           ),
+          if (!_loadingOptions && _apiOptions.isEmpty)
+            const SgaNoWarehouseNotice(),
           const SizedBox(height: 12),
           Row(
             children: [

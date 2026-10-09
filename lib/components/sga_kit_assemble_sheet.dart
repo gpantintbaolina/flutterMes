@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_application_1/components/sga_slots_picker_sheet.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
+import 'package:flutter_application_1/services/sga_my_warehouses.dart';
 
 class SgaKitAssembleSheet extends StatefulWidget {
   final Map kit;
@@ -52,12 +53,14 @@ class _SgaKitAssembleSheetState extends State<SgaKitAssembleSheet> {
     try {
       final resp = await GetHttpClientCustom().getDio(
         context: context,
-        urlPath: 'api/v1/sga/warehouses/list',
+        urlPath: kSgaMyWarehousesPath,
         loader: false,
       );
       final data = resp is Map ? (resp['data'] ?? resp) : resp;
       if (mounted) {
         setState(() => _warehouses = data is List ? data : []);
+        final id = sgaDefaultWarehouseId(_warehouses, _selectedWarehouseId);
+        if (id != _selectedWarehouseId) _onWarehouseChange(id);
       }
     } catch (_) {
     } finally {
@@ -377,8 +380,10 @@ class _SgaKitAssembleSheetState extends State<SgaKitAssembleSheet> {
                           overflow: TextOverflow.ellipsis),
                     ))
                 .toList(),
-            onChanged: _onWarehouseChange,
+            onChanged: _warehouses.isEmpty ? null : _onWarehouseChange,
           ),
+          if (!_loadingWarehouses && _warehouses.isEmpty)
+            const SgaNoWarehouseNotice(),
           const SizedBox(height: 6),
           const Text(
             'Los componentes y el slot destino deben pertenecer a este almacén',
