@@ -361,4 +361,24 @@ void main() {
           ['30', '40', '50']);
     });
   });
+
+  group('SgaOrderLipasamLogic.buildSapPositions — centro de coste', () {
+    test('envía kostl (centro de coste SAP) y kntp (imputación)', () {
+      final out = SgaOrderLipasamLogic.buildSapPositions([
+        {
+          'n_position_order': '10',
+          'quantity': '2',
+          'unit_measure': 'UN',
+          'codeSku': '1201187',
+          'short_desc': 'GOMA',
+          'preis': '5',
+          'kntp': 'K',
+          'kostl': 'L228C01',
+        }
+      ]);
+      expect(out.single['kostl'], 'L228C01');
+      expect(out.single['kntp'], 'K');
+      expect(out.single['cantidad'], 2);
+    });
+  });
 }

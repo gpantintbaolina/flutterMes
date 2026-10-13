@@ -301,6 +301,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                           'cantidad_pendiente': item['MENGE_PDTE'],
                           'preis': item['PREIS'],
                           'kntp': item['KNTTP'],
+                          'kostl': item['KOSTL']?.toString().trim() ?? '',
                         };
                         final idx = _itemsSeleccionados.indexWhere(
                           (s) => s['n_position_order'] == item['BNFPO'],
@@ -983,18 +984,27 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                       ),
                       const SizedBox(height: 6),
                       Builder(builder: (_) {
+                        // KOSTL = centro de coste; KNTTP = tipo de imputación.
+                        final kostl = item['KOSTL']?.toString().trim() ?? '';
                         final kntp = item['KNTTP']?.toString().trim() ?? '';
-                        return kntp.isEmpty
-                            ? Text('No tiene centro de costo',
-                                style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontStyle: FontStyle.italic,
-                                    color: Colors.grey.shade500))
-                            : Text('Centro de costo: $kntp',
-                                style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: primary));
+                        return Text(
+                            [
+                              kostl.isEmpty
+                                  ? 'Sin centro de coste'
+                                  : 'Centro de coste: $kostl',
+                              if (kntp.isNotEmpty) 'Imputación: $kntp',
+                            ].join(' · '),
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                fontStyle: kostl.isEmpty
+                                    ? FontStyle.italic
+                                    : FontStyle.normal,
+                                fontWeight: kostl.isEmpty
+                                    ? FontWeight.normal
+                                    : FontWeight.w600,
+                                color: kostl.isEmpty
+                                    ? Colors.grey.shade500
+                                    : primary));
                       }),
                       const SizedBox(height: 8),
                       Row(
@@ -1246,6 +1256,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
               final exceeds = qtyNum > pendingNum;
               final reported = sel['reported_excess'] == true;
               final kntp = sel['kntp']?.toString().trim() ?? '';
+              final kostl = sel['kostl']?.toString().trim() ?? '';
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -1300,17 +1311,25 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    kntp.isEmpty
-                        ? Text('No tiene centro de costo',
-                            style: TextStyle(
-                                fontSize: 11.5,
-                                fontStyle: FontStyle.italic,
-                                color: Colors.grey.shade500))
-                        : Text('Centro de costo: $kntp',
-                            style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: primary)),
+                    // KOSTL = centro de coste (va a la etiqueta); KNTTP = imputación.
+                    Text(
+                        [
+                          kostl.isEmpty
+                              ? 'Sin centro de coste'
+                              : 'Centro de coste: $kostl',
+                          if (kntp.isNotEmpty) 'Imputación: $kntp',
+                        ].join(' · '),
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            fontStyle: kostl.isEmpty
+                                ? FontStyle.italic
+                                : FontStyle.normal,
+                            fontWeight: kostl.isEmpty
+                                ? FontWeight.normal
+                                : FontWeight.w600,
+                            color: kostl.isEmpty
+                                ? Colors.grey.shade500
+                                : primary)),
                     if (exceeds && !reported)
                       Container(
                         margin: const EdgeInsets.only(top: 8),

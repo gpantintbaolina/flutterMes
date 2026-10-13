@@ -65,6 +65,9 @@ class SgaOrderLipasamLogic {
         'short_desc': e['short_desc'],
         'preis': e['preis'],
         'kntp': e['kntp'],
+        // Centro de coste SAP (KOSTL): se guarda en la línea de recepción y sale
+        // en la etiqueta QR. Antes la app no lo enviaba y la etiqueta salía sin él.
+        'kostl': e['kostl'],
       };
     }).toList();
   }
