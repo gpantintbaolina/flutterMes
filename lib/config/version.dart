@@ -1,1 +1,1 @@
-String currentVersion = '1.0.11+248';
+String currentVersion = '1.0.11+250';
