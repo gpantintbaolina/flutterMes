@@ -335,6 +335,20 @@ class _SgaArticleProvidersSheetState extends State<SgaArticleProvidersSheet> {
     }
   }
 
+  Future<void> _setMainPhoto(Map<String, dynamic> photo) async {
+    try {
+      await GetHttpClientCustom().patchUrlDio(
+        context: context,
+        urlPath: _L.mainReferenceImageUrl(photo['id']),
+        jsonData: {},
+      );
+      await _reload();
+      _snack('Foto principal actualizada');
+    } catch (e) {
+      _snack(_errorText(e), error: true);
+    }
+  }
+
   void _openImage(String url) {
     showDialog(
       context: context,
@@ -460,6 +474,7 @@ class _SgaArticleProvidersSheetState extends State<SgaArticleProvidersSheet> {
                           ),
                           onDelete: (p) =>
                               _deletePhoto(_L.deleteReferenceImageUrl(p['id'])),
+                          onSetMain: _setMainPhoto,
                         ),
                         const SizedBox(height: 16),
                         _sectionTitle('Proveedores (${_providers.length})'),
@@ -636,6 +651,10 @@ class _Thumb extends StatelessWidget {
 
 /// Fila horizontal de fotos del servidor + las pendientes de subir + botón
 /// de añadir.
+///
+/// Con [onSetMain] (solo fotos del artículo) la principal va primera con una
+/// estrella y la pulsación larga ofrece "Marcar como principal" / "Eliminar";
+/// sin él, la pulsación larga elimina directamente.
 class _PhotoStrip extends StatelessWidget {
   final List<Map<String, dynamic>> photos;
   final List<File> pending;
@@ -643,6 +662,7 @@ class _PhotoStrip extends StatelessWidget {
   final void Function(String url) onTap;
   final VoidCallback onAdd;
   final void Function(Map<String, dynamic> photo) onDelete;
+  final void Function(Map<String, dynamic> photo)? onSetMain;
 
   const _PhotoStrip({
     required this.photos,
@@ -651,26 +671,79 @@ class _PhotoStrip extends StatelessWidget {
     required this.onTap,
     required this.onAdd,
     required this.onDelete,
+    this.onSetMain,
   });
+
+  Future<void> _showActions(
+      BuildContext context, Map<String, dynamic> photo, bool isMain) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!isMain)
+              ListTile(
+                leading: const Icon(Icons.star_outline),
+                title: const Text('Marcar como principal'),
+                onTap: () => Navigator.pop(ctx, 'main'),
+              ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.red),
+              title: const Text('Eliminar'),
+              onTap: () => Navigator.pop(ctx, 'delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == 'main') onSetMain!(photo);
+    if (action == 'delete') onDelete(photo);
+  }
 
   @override
   Widget build(BuildContext context) {
     const size = 72.0;
+    final main =
+        onSetMain == null ? null : SgaArticleProvidersLogic.mainPhoto(photos);
+    final ordered =
+        main == null ? photos : [main, ...photos.where((p) => p != main)];
     return SizedBox(
       height: size,
       child: ListView(
         scrollDirection: Axis.horizontal,
         children: [
-          ...photos.map((p) {
+          ...ordered.map((p) {
             final url =
                 SgaArticleProvidersLogic.resolveImageUrl(p['path'], tenantBase);
+            final isMain = identical(p, main);
             return Padding(
               padding: const EdgeInsets.only(right: 8),
               child: GestureDetector(
-                onLongPress: () => onDelete(p),
-                child: _Thumb(
-                  url: url,
-                  onTap: url == null ? null : () => onTap(url),
+                onLongPress: () => onSetMain == null
+                    ? onDelete(p)
+                    : _showActions(context, p, isMain),
+                child: Stack(
+                  children: [
+                    _Thumb(
+                      url: url,
+                      onTap: url == null ? null : () => onTap(url),
+                    ),
+                    if (isMain)
+                      Positioned(
+                        top: 3,
+                        right: 3,
+                        child: Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(Icons.star,
+                              size: 14, color: Colors.amber.shade700),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             );

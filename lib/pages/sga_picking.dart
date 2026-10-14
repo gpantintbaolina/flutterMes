@@ -813,9 +813,9 @@ class _SgaPickingState extends State<SgaPicking> {
         'Retirar del almacén',
         Icons.inventory_2_outlined
       ),
-      ('transfer', 'Traslado', 'Entre almacenes', Icons.swap_horiz),
       if (_consumption.isUsable)
         ('direct', 'Consumo', 'Por OT o CECO', Icons.shopping_cart_checkout),
+      ('transfer', 'Traslado', 'Entre almacenes', Icons.swap_horiz),
     ];
     final scrollable = types.length > 2;
 

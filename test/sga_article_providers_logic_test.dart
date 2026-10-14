@@ -152,4 +152,42 @@ void main() {
       expect(L.resolveImageUrl(null, base), isNull);
     });
   });
+
+  group('mainPhoto', () {
+    test('lista vacía → null', () {
+      expect(L.mainPhoto([]), isNull);
+    });
+
+    test('prioriza la marcada is_main', () {
+      final photos = [
+        {'id': 1, 'sort_order': 0, 'is_main': false},
+        {'id': 2, 'sort_order': 1, 'is_main': true},
+      ];
+      expect(L.mainPhoto(photos)?['id'], 2);
+    });
+
+    test('acepta is_main como 1', () {
+      final photos = [
+        {'id': 1},
+        {'id': 2, 'is_main': 1},
+      ];
+      expect(L.mainPhoto(photos)?['id'], 2);
+    });
+
+    test('sin is_main usa el menor sort_order', () {
+      final photos = [
+        {'id': 1, 'sort_order': 3},
+        {'id': 2, 'sort_order': 0},
+      ];
+      expect(L.mainPhoto(photos)?['id'], 2);
+    });
+
+    test('sin is_main ni sort_order usa la primera', () {
+      final photos = [
+        {'id': 5},
+        {'id': 6},
+      ];
+      expect(L.mainPhoto(photos)?['id'], 5);
+    });
+  });
 }

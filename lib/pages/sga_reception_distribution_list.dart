@@ -13,8 +13,10 @@ import 'package:flutter_application_1/components/select_component.dart';
 import 'package:flutter_application_1/components/sga_article_providers_sheet.dart';
 import 'package:flutter_application_1/components/sga_qr_label_printer.dart';
 import 'package:flutter_application_1/final/snack_bar.dart';
+import 'package:flutter_application_1/hooks/download_file.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:flutter_application_1/services/sga_my_warehouses.dart';
+import 'package:flutter_application_1/pages/sga_article_providers_logic.dart';
 import 'package:flutter_application_1/pages/sga_reception_distribution_detail.dart';
 import 'package:flutter_application_1/pages/sga_reception_distribution_logic.dart';
 
@@ -37,6 +39,11 @@ class _SgaReceptionDistributionListState
   bool _loadingLines = false;
   List<Map<String, dynamic>> _lines = [];
   final Set<dynamic> _printedLineIds = {};
+
+  /// URL de la foto principal por `article_id` (`null` = el artículo no
+  /// tiene fotos). Varias líneas pueden compartir artículo: se pide una vez.
+  final Map<dynamic, String?> _mainPhotoByArticle = {};
+  final Set<dynamic> _mainPhotoLoading = {};
 
   @override
   void initState() {
@@ -136,6 +143,72 @@ class _SgaReceptionDistributionListState
         })
         .whereType<DropdownMenuItem>()
         .toList();
+  }
+
+  /// Pide las fotos del artículo y se queda con la principal. Si falla no
+  /// se cachea, para reintentar en la siguiente recarga.
+  Future<void> _loadMainPhoto(dynamic articleId) async {
+    if (articleId == null ||
+        _mainPhotoByArticle.containsKey(articleId) ||
+        !_mainPhotoLoading.add(articleId)) {
+      return;
+    }
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: SgaArticleProvidersLogic.referenceImagesUrl(articleId,
+            nowMs: DateTime.now().millisecondsSinceEpoch),
+        loader: false,
+      );
+      if (!mounted) return;
+      final main = SgaArticleProvidersLogic.mainPhoto(
+          SgaArticleProvidersLogic.parseList(res));
+      setState(() => _mainPhotoByArticle[articleId] =
+          SgaArticleProvidersLogic.resolveImageUrl(
+              main?['path'], urlDoc(url: '', context: context)));
+    } catch (_) {
+    } finally {
+      _mainPhotoLoading.remove(articleId);
+    }
+  }
+
+  /// Tras cerrar la ficha de fotos se vuelve a pedir la principal: puede
+  /// haber cambiado, haberse borrado o ser la primera subida.
+  Future<void> _openPhotos(Map<String, dynamic> line) async {
+    await SgaArticleProvidersSheet.show(context, line);
+    if (!mounted) return;
+    final articleId = SgaArticleProvidersLogic.articleId(line);
+    setState(() => _mainPhotoByArticle.remove(articleId));
+    _loadMainPhoto(articleId);
+  }
+
+  Widget _mainPhotoThumb(Map<String, dynamic> line) {
+    final articleId = SgaArticleProvidersLogic.articleId(line);
+    if (articleId != null && !_mainPhotoByArticle.containsKey(articleId)) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _loadMainPhoto(articleId));
+    }
+    final url = _mainPhotoByArticle[articleId];
+    Widget placeholder(IconData icon) => Container(
+          color: Colors.grey.shade100,
+          child: Icon(icon, color: Colors.grey.shade400, size: 26),
+        );
+    return GestureDetector(
+      onTap: () => _openPhotos(line),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          width: 64,
+          height: 64,
+          child: url == null
+              ? placeholder(Icons.image_outlined)
+              : Image.network(url,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) =>
+                      placeholder(Icons.broken_image_outlined)),
+        ),
+      ),
+    );
   }
 
   /// Con [isReturn] abre el formulario en modo "devolver a proveedor". Igual
@@ -387,26 +460,41 @@ class _SgaReceptionDistributionListState
                 ],
               ),
             ),
-          if (desc.isNotEmpty)
-            Text(desc,
-                style:
-                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 16,
-            runSpacing: 4,
+          const SizedBox(height: 4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _InfoChip(label: 'Validada', value: total),
-              _InfoChip(label: 'Distribuida', value: distributed),
-              if (returned > 0)
-                _InfoChip(label: 'Devuelta', value: '$returned'),
-              _InfoChip(label: 'Pendiente', value: '$pending'),
-              if (costCenter.isNotEmpty)
-                _InfoChip(label: 'C. Coste', value: costCenter),
-              if (slotCode.isNotEmpty)
-                _InfoChip(label: 'Slot común', value: slotCode),
-              if (idAlbaran.isNotEmpty)
-                _InfoChip(label: 'Albarán', value: idAlbaran),
+              _mainPhotoThumb(line),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (desc.isNotEmpty)
+                      Text(desc,
+                          style: const TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 16,
+                      runSpacing: 4,
+                      children: [
+                        _InfoChip(label: 'Validada', value: total),
+                        _InfoChip(label: 'Distribuida', value: distributed),
+                        if (returned > 0)
+                          _InfoChip(label: 'Devuelta', value: '$returned'),
+                        _InfoChip(label: 'Pendiente', value: '$pending'),
+                        if (costCenter.isNotEmpty)
+                          _InfoChip(label: 'C. Coste', value: costCenter),
+                        if (slotCode.isNotEmpty)
+                          _InfoChip(label: 'Slot común', value: slotCode),
+                        if (idAlbaran.isNotEmpty)
+                          _InfoChip(label: 'Albarán', value: idAlbaran),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -415,7 +503,7 @@ class _SgaReceptionDistributionListState
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: () => SgaArticleProvidersSheet.show(context, line),
+              onPressed: () => _openPhotos(line),
               icon: const Icon(Icons.add_a_photo_outlined, size: 16),
               label: const Text('Fotos, proveedores y códigos'),
               style: OutlinedButton.styleFrom(

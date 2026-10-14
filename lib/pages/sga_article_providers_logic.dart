@@ -74,6 +74,11 @@ class SgaArticleProvidersLogic {
   static String deleteReferenceImageUrl(dynamic id) =>
       'api/v1/sga/articles/reference-images/$id';
 
+  /// Marca la foto del artículo como principal (desmarca el resto). Ver
+  /// `docs/sga_article_main_photo_backend.md`.
+  static String mainReferenceImageUrl(dynamic id) =>
+      'api/v1/sga/articles/reference-images/$id/main';
+
   static const String sgaProvidersListUrl =
       'api/v1/sga/providers/sga/list?available=true';
   static const String sapProvidersSearchUrl =
@@ -182,5 +187,24 @@ class SgaArticleProvidersLogic {
     if (p.isEmpty) return null;
     if (p.startsWith('http')) return p;
     return tenantBase + (p.startsWith('/') ? p.substring(1) : p);
+  }
+
+  /// Foto principal de una galería: la marcada `is_main`; si ninguna lo
+  /// está (o el backend aún no manda el campo), la de menor `sort_order` y,
+  /// sin orden, la primera de la lista.
+  static Map<String, dynamic>? mainPhoto(List<Map<String, dynamic>> photos) {
+    if (photos.isEmpty) return null;
+    for (final p in photos) {
+      final m = p['is_main'];
+      if (m == true || m == 1 || m == '1') return p;
+    }
+    final sorted = [...photos];
+    sorted.sort((a, b) {
+      final sa = num.tryParse('${a['sort_order']}');
+      final sb = num.tryParse('${b['sort_order']}');
+      if (sa == null || sb == null) return 0;
+      return sa.compareTo(sb);
+    });
+    return sorted.first;
   }
 }
