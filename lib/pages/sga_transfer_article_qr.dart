@@ -501,7 +501,7 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
     return ScaffoldGetAssetsComponent(
       keyForm: _formKey,
       goBack: true,
-      codeTitle: 'Transferencias SGA',
+      codeTitle: 'Recepción de transferencias de artículos',
       widgetList: [
         if (_loading) const LinearProgressIndicator(),
         Stepper(

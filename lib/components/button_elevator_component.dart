@@ -26,6 +26,7 @@ class ButtonElevatorComponent extends StatelessWidget {
         child: TextSingleComponent(
           textContent: traslate(context: context, code: child),
           colorString: colorString,
+          textAlign: TextAlign.center,
         ),
       ),
     );

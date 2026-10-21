@@ -18,7 +18,7 @@ class _SgaArticleTransfersListState extends State<SgaArticleTransfersList> {
   @override
   Widget build(BuildContext context) {
     return MesDataTablePage(
-      codeTitle: 'Transferencias de artículos SGA',
+      codeTitle: 'Recepción de transferencias de artículos',
       urlGet: 'api/v1/sga/articles/transfers/list',
       reload: reloder,
       longstring: 50,

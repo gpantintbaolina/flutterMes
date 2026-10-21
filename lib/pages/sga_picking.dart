@@ -249,6 +249,12 @@ class _SgaPickingState extends State<SgaPicking> {
         _qrData = null;
         _qrConfirmed = false;
         _currentStep = 1;
+        // Al retomar un traslado con todas las líneas ya recogidas (p. ej. tras
+        // cerrar la app) no queda ninguna línea por confirmar que genere el QR:
+        // se genera aquí para poder validarlo y completar la orden.
+        if (_filterType == 'transfer' && _allLinesConfirmed) {
+          _qrData = detail['code']?.toString() ?? detail['id']?.toString();
+        }
       });
     } on DioException catch (e) {
       if (mounted) {
@@ -278,7 +284,10 @@ class _SgaPickingState extends State<SgaPicking> {
           if (_filterType == 'transfer' &&
               _allLinesConfirmed &&
               _qrData == null) {
-            _qrData = DateTime.now().toIso8601String();
+            // El backend agrupa los traslados del picking con
+            // group_uuid = code de la orden: el QR debe codificar ese valor.
+            _qrData = _orderDetail?['code']?.toString() ??
+                _orderDetail?['id']?.toString();
             _qrConfirmed = false;
           }
         });
@@ -809,12 +818,17 @@ class _SgaPickingState extends State<SgaPicking> {
     final types = [
       (
         'consumption',
-        'Consumo interno',
+        'Orden de picking',
         'Retirar del almacén',
         Icons.inventory_2_outlined
       ),
       if (_consumption.isUsable)
-        ('direct', 'Consumo', 'Por OT o CECO', Icons.shopping_cart_checkout),
+        (
+          'direct',
+          'Consumo directo',
+          'Por OT o CECO',
+          Icons.shopping_cart_checkout
+        ),
       ('transfer', 'Traslado', 'Entre almacenes', Icons.swap_horiz),
     ];
     final scrollable = types.length > 2;
