@@ -68,6 +68,11 @@ class SgaOrderLipasamLogic {
         // Centro de coste SAP (KOSTL): se guarda en la línea de recepción y sale
         // en la etiqueta QR. Antes la app no lo enviaba y la etiqueta salía sin él.
         'kostl': e['kostl'],
+        // Equipo (EQUNR), su descripción (EQKTX, aún no la manda SAP) y orden
+        // (AUFNR): también se guardan en la línea y salen en la etiqueta QR.
+        'equnr': e['equnr'],
+        'eqktx': e['eqktx'],
+        'aufnr': e['aufnr'],
       };
     }).toList();
   }

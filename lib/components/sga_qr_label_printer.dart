@@ -27,6 +27,29 @@ class SgaQrLabelType {
 
   /// Paso previo a distribuir una línea a su slot final.
   static const distributionLine = 'distribution_line';
+
+  /// Albarán de cross docking (A5, 148 × 210 mm) de un envío a otro almacén
+  /// (SPEC-078). El `id` es el `group_uuid` (string) del envío.
+  static const crossdockingDocument = 'crossdocking_document';
+
+  /// Albarán de cross docking de un envío que TODAVÍA no existe: se compone
+  /// con `payload` (`POST /sga/labels/qr/render`) y el backend reserva el
+  /// `group_uuid` que luego se usa al crear el envío (SPEC-078).
+  static const crossdockingOrder = 'crossdocking_order';
+}
+
+/// Resultado de [printSgaQrLabelPayload].
+class SgaQrRenderResult {
+  /// `data` de la respuesta (`html`, `qr_content`, `copies`, `page`,
+  /// `fields` y, en cross docking, `group_uuid`).
+  final Map<String, dynamic> data;
+
+  /// `false` si el usuario canceló el diálogo de impresión.
+  final bool printed;
+
+  const SgaQrRenderResult({required this.data, required this.printed});
+
+  String get groupUuid => data['group_uuid']?.toString() ?? '';
 }
 
 /// Diálogo para elegir el número de copias antes de imprimir. Devuelve el
@@ -136,8 +159,6 @@ class _SgaQrCopiesDialogState extends State<SgaQrCopiesDialog> {
   }
 }
 
-
-
 /// Pide al backend el HTML de la etiqueta de la línea [id] y lo manda al
 /// diálogo de impresión del sistema.
 ///
@@ -166,21 +187,7 @@ Future<void> printSgaQrLabel({
       },
     );
 
-    await Printing.layoutPdf(
-      // Papel sugerido en el diálogo: A4, que es el que tiene cargado la
-      // mayoría de impresoras. El usuario puede cambiarlo ahí mismo (p.ej. a
-      // la etiqueta de 101 × 76 mm de la impresora térmica) y el documento se
-      // vuelve a renderizar con [onLayout].
-      format: PdfPageFormat.a4,
-      // Se renderiza con el formato que el usuario elige en el diálogo, no con
-      // uno fijo: así no hay reescalado. El CSS de la plantilla fija la
-      // etiqueta en mm, así que sale al tamaño físico correcto en cualquier
-      // papel; en A4 sobra margen alrededor.
-      onLayout: (format) => Printing.convertHtml(
-        format: format,
-        html: html,
-      ),
-    );
+    await _layoutHtml(html);
   } on DioException catch (e) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -192,6 +199,77 @@ Future<void> printSgaQrLabel({
       snackBarFinalError('No se pudo generar la etiqueta QR'),
     );
   }
+}
+
+/// Igual que [printSgaQrLabel] pero para los tipos que se componen con datos
+/// (`payload`) porque el registro todavía no existe, p.ej.
+/// [SgaQrLabelType.crossdockingOrder]: `POST /sga/labels/qr/render` y se
+/// imprime el `html` devuelto.
+///
+/// Devuelve el resultado (con el `group_uuid` reservado, aunque el usuario
+/// cancele la impresión) o `null` si la petición falla; en ese caso muestra
+/// el error en un SnackBar.
+Future<SgaQrRenderResult?> printSgaQrLabelPayload({
+  required BuildContext context,
+  required String type,
+  required Map<String, dynamic> payload,
+  required int copies,
+}) async {
+  try {
+    final response = await GetHttpClientCustom().postDio(
+      context: context,
+      urlPath: 'api/v1/sga/labels/qr/render',
+      jsonData: FormData.fromMap({
+        'type': type,
+        'payload': payload,
+        'copies': copies,
+        'auto_print': 0,
+      }),
+    );
+    if (response == null) return null;
+    final raw = response.data;
+    final body = raw is String ? jsonDecode(raw) : raw;
+    final data = body is Map ? body['data'] : null;
+    if (data is! Map || data['html'] is! String) {
+      throw const FormatException('Respuesta sin html');
+    }
+    final result = Map<String, dynamic>.from(data);
+    final printed = await _layoutHtml(result['html'] as String);
+    return SgaQrRenderResult(data: result, printed: printed);
+  } on DioException catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        snackBarFinalError(_qrLabelErrorMessage(e)),
+      );
+    }
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        snackBarFinalError('No se pudo generar la etiqueta QR'),
+      );
+    }
+  }
+  return null;
+}
+
+/// Convierte el HTML de la etiqueta a PDF y abre el diálogo de impresión.
+/// Devuelve `false` si el usuario lo cancela.
+Future<bool> _layoutHtml(String html) {
+  return Printing.layoutPdf(
+    // Papel sugerido en el diálogo: A4, que es el que tiene cargado la
+    // mayoría de impresoras. El usuario puede cambiarlo ahí mismo (p.ej. a
+    // la etiqueta de 101 × 76 mm de la impresora térmica) y el documento se
+    // vuelve a renderizar con [onLayout].
+    format: PdfPageFormat.a4,
+    // Se renderiza con el formato que el usuario elige en el diálogo, no con
+    // uno fijo: así no hay reescalado. El CSS de la plantilla fija la
+    // etiqueta en mm, así que sale al tamaño físico correcto en cualquier
+    // papel; en A4 sobra margen alrededor.
+    onLayout: (format) => Printing.convertHtml(
+      format: format,
+      html: html,
+    ),
+  );
 }
 
 /// El endpoint devuelve **JSON** también en los errores (nunca HTML), con dos

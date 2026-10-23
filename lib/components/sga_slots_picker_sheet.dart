@@ -8,11 +8,16 @@ class SgaSlotsPickerSheet extends StatefulWidget {
   final dynamic excludeSlotId;
   final String fetchingSlots;
 
+  /// Ubicaciones preferentes del artículo (slot + `is_main`), ya filtradas
+  /// por el backend. Se muestran arriba y se quitan del listado normal.
+  final List<Map> preferredSlots;
+
   const SgaSlotsPickerSheet({
     super.key,
     required this.warehouseId,
     required this.fetchingSlots,
     this.excludeSlotId,
+    this.preferredSlots = const [],
   });
 
   @override
@@ -77,12 +82,33 @@ class _SgaSlotsPickerSheetState extends State<SgaSlotsPickerSheet> {
     }
   }
 
+  /// Preferentes visibles: sin el slot excluido y, si hay búsqueda, filtradas
+  /// en cliente por código o denominación.
+  List<Map> _visiblePreferred() {
+    final search = _searchCtrl.text.trim().toLowerCase();
+    return widget.preferredSlots.where((s) {
+      if (s['id'] == null) return false;
+      if (widget.excludeSlotId != null &&
+          s['id'].toString() == widget.excludeSlotId.toString()) {
+        return false;
+      }
+      if (search.isEmpty) return true;
+      final code = s['code']?.toString().toLowerCase() ?? '';
+      final den = s['denominacion']?.toString().toLowerCase() ?? '';
+      return code.contains(search) || den.contains(search);
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final preferred = _visiblePreferred();
+    final preferredIds =
+        widget.preferredSlots.map((s) => s['id']?.toString()).toSet();
     final visibleSlots = _slots
         .where((s) =>
-            widget.excludeSlotId == null ||
-            (s as Map)['id'] != widget.excludeSlotId)
+            (widget.excludeSlotId == null ||
+                (s as Map)['id'] != widget.excludeSlotId) &&
+            !preferredIds.contains((s as Map)['id']?.toString()))
         .toList();
 
     return SafeArea(
@@ -150,6 +176,38 @@ class _SgaSlotsPickerSheetState extends State<SgaSlotsPickerSheet> {
               ],
             ),
             const SizedBox(height: 12),
+            if (preferred.isNotEmpty) ...[
+              Row(
+                children: [
+                  Icon(Icons.star, size: 14, color: Colors.amber.shade700),
+                  const SizedBox(width: 4),
+                  Text('Ubicaciones preferentes',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.grey.shade700)),
+                ],
+              ),
+              const SizedBox(height: 6),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.25),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: preferred.length,
+                  itemBuilder: (ctx, i) => _buildSlotItem(preferred[i],
+                      isMain: preferred[i]['is_main'] == true ||
+                          preferred[i]['is_main'] == 1),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text('Otras ubicaciones',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey.shade700)),
+              const SizedBox(height: 6),
+            ],
             if (_loading)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 20),
@@ -169,82 +227,110 @@ class _SgaSlotsPickerSheetState extends State<SgaSlotsPickerSheet> {
                 child: ListView.builder(
                   shrinkWrap: true,
                   itemCount: visibleSlots.length,
-                  itemBuilder: (ctx, i) {
-                    final slot = visibleSlots[i] as Map;
-                    final code = slot['code']?.toString() ?? '';
-                    final denominacion = slot['denominacion']?.toString() ?? '';
-                    final nave = slot['nave']?.toString() ?? '';
-                    final pasillo = slot['pasillo']?.toString() ?? '';
-                    final altura = slot['altura']?.toString() ?? '';
-                    final profundidad = slot['profundidad']?.toString() ?? '';
-                    return GestureDetector(
-                      onTap: () => Navigator.of(context).pop(slot),
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          border: Border.all(color: Colors.grey.shade200),
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: [
-                            BoxShadow(
-                                color: Colors.black.withOpacity(0.04),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2)),
-                          ],
-                        ),
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (code.isNotEmpty)
-                              Container(
-                                margin: const EdgeInsets.only(bottom: 4),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: Colors.grey.shade100,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  code,
-                                  style: const TextStyle(
-                                    fontFamily: 'monospace',
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.grey,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ),
-                            if (denominacion.isNotEmpty)
-                              Text(denominacion,
-                                  style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600)),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 12,
-                              runSpacing: 4,
-                              children: [
-                                if (nave.isNotEmpty)
-                                  _SlotChip(label: 'Nave', value: nave),
-                                if (pasillo.isNotEmpty)
-                                  _SlotChip(label: 'Pasillo', value: pasillo),
-                                if (altura.isNotEmpty)
-                                  _SlotChip(label: 'Altura', value: altura),
-                                if (profundidad.isNotEmpty)
-                                  _SlotChip(
-                                      label: 'Profundidad', value: profundidad),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+                  itemBuilder: (ctx, i) =>
+                      _buildSlotItem(visibleSlots[i] as Map),
                 ),
               ),
             const SizedBox(height: 16),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Tarjeta de un slot. [isMain] != null marca el slot como preferente
+  /// (principal si es `true`).
+  Widget _buildSlotItem(Map slot, {bool? isMain}) {
+    final code = slot['code']?.toString() ?? '';
+    final denominacion = slot['denominacion']?.toString() ?? '';
+    final nave = slot['nave']?.toString() ?? '';
+    final pasillo = slot['pasillo']?.toString() ?? '';
+    final altura = slot['altura']?.toString() ?? '';
+    final profundidad = slot['profundidad']?.toString() ?? '';
+    final isPreferred = isMain != null;
+    return GestureDetector(
+      onTap: () => Navigator.of(context).pop(slot),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: isPreferred ? Colors.amber.shade50 : Colors.white,
+          border: Border.all(
+              color:
+                  isPreferred ? Colors.amber.shade200 : Colors.grey.shade200),
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 6,
+                offset: const Offset(0, 2)),
+          ],
+        ),
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (code.isNotEmpty || isPreferred)
+              Row(
+                children: [
+                  if (code.isNotEmpty)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        code,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.grey,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                  if (isPreferred) ...[
+                    const SizedBox(width: 6),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(isMain == true ? Icons.star : Icons.star_border,
+                              size: 14, color: Colors.amber.shade700),
+                          const SizedBox(width: 2),
+                          Text(isMain == true ? 'Principal' : 'Preferente',
+                              style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.amber.shade800)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            if (denominacion.isNotEmpty)
+              Text(denominacion,
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                if (nave.isNotEmpty) _SlotChip(label: 'Nave', value: nave),
+                if (pasillo.isNotEmpty)
+                  _SlotChip(label: 'Pasillo', value: pasillo),
+                if (altura.isNotEmpty)
+                  _SlotChip(label: 'Altura', value: altura),
+                if (profundidad.isNotEmpty)
+                  _SlotChip(label: 'Profundidad', value: profundidad),
+              ],
+            ),
           ],
         ),
       ),

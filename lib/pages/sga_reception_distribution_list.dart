@@ -364,9 +364,13 @@ class _SgaReceptionDistributionListState
     final distributed = line['distributed_quantity']?.toString() ?? '0';
     final returned =
         num.tryParse(line['returned_quantity']?.toString() ?? '') ?? 0;
+    final crossdocked = SgaReceptionDistributionLogic.crossdockedQuantity(line);
     final total = line['quantity_validated']?.toString() ?? '0';
     final slotRaw = line['slot'];
     final slotCode = slotRaw is Map ? (slotRaw['code']?.toString() ?? '') : '';
+    // Ubicaciones preferentes del artículo (principal con ★).
+    final preferredLabel =
+        SgaReceptionDistributionLogic.preferredSlotsLabel(line);
     final receptionRaw = line['reception'];
     final idAlbaran = receptionRaw is Map
         ? (receptionRaw['id_albaran']?.toString() ?? '')
@@ -483,11 +487,15 @@ class _SgaReceptionDistributionListState
                         _InfoChip(label: 'Distribuida', value: distributed),
                         if (returned > 0)
                           _InfoChip(label: 'Devuelta', value: '$returned'),
+                        if (crossdocked > 0)
+                          _InfoChip(label: 'Enviada', value: '$crossdocked'),
                         _InfoChip(label: 'Pendiente', value: '$pending'),
                         if (costCenter.isNotEmpty)
                           _InfoChip(label: 'C. Coste', value: costCenter),
                         if (slotCode.isNotEmpty)
                           _InfoChip(label: 'Slot común', value: slotCode),
+                        if (preferredLabel.isNotEmpty)
+                          _InfoChip(label: 'Preferente', value: preferredLabel),
                         if (idAlbaran.isNotEmpty)
                           _InfoChip(label: 'Albarán', value: idAlbaran),
                       ],

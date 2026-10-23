@@ -75,6 +75,14 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
   int _internalMoves = 0;
   int _internalUnits = 0;
 
+  /// Traslado interno: slot destino elegido por stock (clave: id del stock).
+  /// Se preselecciona la ubicación preferente del artículo si la tiene.
+  final Map<int, Map<String, dynamic>> _destSlotByStock = {};
+
+  /// Ubicaciones preferentes (slot + `is_main`) por stock, para marcar el
+  /// destino y pasarlas al picker. Se piden una vez por stock.
+  final Map<int, List<Map<String, dynamic>>> _preferredByStock = {};
+
   @override
   void initState() {
     super.initState();
@@ -118,6 +126,8 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       _dueArticleIds = {};
       _internalMoves = 0;
       _internalUnits = 0;
+      _destSlotByStock.clear();
+      _preferredByStock.clear();
       _plateController.clear();
       _dateTimeController.clear();
       _observationsController.clear();
@@ -135,6 +145,8 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       _selectedWarehouse = v;
       _stocks = [];
       _selectedQuantities = {};
+      _destSlotByStock.clear();
+      _preferredByStock.clear();
     });
     if (v != null) _fetchDueArticles();
   }
@@ -298,6 +310,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
           }
           if (newSaved <= 0) {
             _selectedQuantities.remove(stockId);
+            _destSlotByStock.remove(stockId);
           } else {
             _selectedQuantities[stockId] = newSaved.toInt();
           }
@@ -322,6 +335,155 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
         );
       }
     }
+  }
+
+  /// Pide las ubicaciones preferentes de cada stock seleccionado (mismo
+  /// almacén y centro de coste que el slot origen, sin el propio slot
+  /// origen) y preselecciona la primera como destino si el operario aún no
+  /// ha elegido uno.
+  Future<void> _fetchPreferredSlotsInternal() async {
+    final pending = _stocks
+        .where((s) =>
+            _selectedQuantities.containsKey(s['id'] as int) &&
+            !_preferredByStock.containsKey(s['id'] as int))
+        .toList();
+    await Future.wait(pending.map((stock) async {
+      final stockId = stock['id'] as int;
+      final slot = stock['slot'] as Map?;
+      final costCenter = slot?['cost_center']?.toString().trim() ?? '';
+      try {
+        final res = await GetHttpClientCustom().getDio(
+          context: context,
+          urlPath: 'api/v1/sga/articles/${stock['article_id']}/preferred-slots'
+              '?warehouse_id=$_selectedWarehouse'
+              '&cost_center=${Uri.encodeQueryComponent(costCenter)}'
+              '&exclude_slot_id=${stock['slot_id']}',
+          loader: false,
+        );
+        final raw = res is Map ? res['data'] : null;
+        final list = raw is List
+            ? raw
+                .whereType<Map>()
+                .where((e) => e['id'] != null)
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList()
+            : <Map<String, dynamic>>[];
+        if (!mounted) return;
+        setState(() {
+          _preferredByStock[stockId] = list;
+          // No pisar una elección manual.
+          if (list.isNotEmpty && !_destSlotByStock.containsKey(stockId)) {
+            _destSlotByStock[stockId] = list.first;
+          }
+        });
+      } catch (_) {}
+    }));
+  }
+
+  /// Picker de slot destino del traslado interno (mismo filtro que siempre),
+  /// con las preferentes del stock arriba.
+  Future<Map?> _pickInternalDestSlot(Map stock) {
+    final stockId = stock['id'] as int;
+    final slotCostCenter =
+        (stock['slot'] as Map?)?['cost_center']?.toString().trim() ?? '';
+    final fetchingSlots = StringBuffer(
+        'api/v1/sga/location/slots/list?paginate=15&warehouse_id=$_selectedWarehouse');
+    if (slotCostCenter.isNotEmpty) {
+      fetchingSlots
+          .write('&cost_center=${Uri.encodeQueryComponent(slotCostCenter)}');
+    }
+    return showModalBottomSheet<Map>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SgaSlotsPickerSheet(
+        warehouseId: _selectedWarehouse,
+        fetchingSlots: fetchingSlots.toString(),
+        excludeSlotId: stock['slot_id'],
+        preferredSlots: _preferredByStock[stockId] ?? const [],
+      ),
+    );
+  }
+
+  /// Fila "Destino" del traslado interno (estilo de la tarjeta de picking).
+  Widget _buildInternalDestRow(Map stock, Color primary) {
+    final stockId = stock['id'] as int;
+    final dest = _destSlotByStock[stockId];
+    final hasDest = dest != null;
+    Map? preferred;
+    if (dest != null) {
+      for (final p in _preferredByStock[stockId] ?? const []) {
+        if (p['id'] == dest['id']) {
+          preferred = p;
+          break;
+        }
+      }
+    }
+    final isMain = preferred != null &&
+        (preferred['is_main'] == true || preferred['is_main'] == 1);
+    final code = dest?['code']?.toString() ?? '';
+    final denominacion = dest?['denominacion']?.toString() ?? '';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: hasDest ? primary.withOpacity(0.04) : Colors.orange.shade50,
+        border: Border.all(
+            color:
+                hasDest ? primary.withOpacity(0.18) : Colors.orange.shade200),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            hasDest ? Icons.location_on : Icons.location_off_outlined,
+            size: 16,
+            color: hasDest ? primary : Colors.orange.shade600,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  hasDest
+                      ? 'Destino: $code${denominacion.isNotEmpty ? ' · $denominacion' : ''}'
+                      : 'Sin ubicación destino',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: hasDest ? primary : Colors.orange.shade700,
+                  ),
+                ),
+                if (preferred != null)
+                  Row(
+                    children: [
+                      Icon(isMain ? Icons.star : Icons.star_border,
+                          size: 13, color: Colors.amber.shade700),
+                      const SizedBox(width: 3),
+                      Text(isMain ? 'Preferente principal' : 'Preferente',
+                          style: TextStyle(
+                              fontSize: 11, color: Colors.amber.shade800)),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          GestureDetector(
+            onTap: () async {
+              final picked = await _pickInternalDestSlot(stock);
+              if (picked == null || !mounted) return;
+              setState(() => _destSlotByStock[stockId] =
+                  Map<String, dynamic>.from(picked));
+            },
+            child: Text(
+              hasDest ? 'Cambiar' : 'Seleccionar',
+              style: TextStyle(
+                  fontSize: 12, color: primary, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _handleSubmitCrossDocking({required dynamic slotId}) async {
@@ -497,6 +659,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
         }
       } else {
         setState(() => _currentStep = 2);
+        _fetchPreferredSlotsInternal();
       }
     } else if (_currentStep == 2) {
       if (_tipo == 'cross') {
@@ -1251,7 +1414,6 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
         final slotPasillo = slot?['pasillo']?.toString() ?? '';
         final slotAltura = slot?['altura']?.toString() ?? '';
         final slotProfundidad = slot?['profundidad']?.toString() ?? '';
-        final slotCostCenter = slot?['cost_center']?.toString().trim() ?? '';
         final saved = _selectedQuantities[stockId] ?? 0;
         final ctrl = _qtyControllers[stockId] ??
             TextEditingController(text: saved.toString());
@@ -1325,6 +1487,8 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
                   ),
                 ),
               const SizedBox(height: 10),
+              _buildInternalDestRow(stock, primary),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
@@ -1357,22 +1521,11 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
                   const SizedBox(width: 12),
                   ElevatedButton(
                     onPressed: () async {
-                      final fetchingSlots = StringBuffer(
-                          'api/v1/sga/location/slots/list?paginate=15&warehouse_id=$_selectedWarehouse');
-                      if (slotCostCenter.isNotEmpty) {
-                        fetchingSlots.write(
-                            '&cost_center=${Uri.encodeQueryComponent(slotCostCenter)}');
-                      }
-                      final slot = await showModalBottomSheet<Map>(
-                        context: context,
-                        isScrollControlled: true,
-                        builder: (ctx) => SgaSlotsPickerSheet(
-                          warehouseId: _selectedWarehouse,
-                          fetchingSlots: fetchingSlots.toString(),
-                          excludeSlotId: stock['slot_id'],
-                        ),
-                      );
-                      if (slot == null) return;
+                      // Con destino ya elegido (o preferente) se guarda
+                      // directamente; si no, se elige y se guarda.
+                      final slot = _destSlotByStock[stockId] ??
+                          await _pickInternalDestSlot(stock);
+                      if (slot == null || !mounted) return;
                       await _handleSubmitInternal(
                         quantity: ctrl.text,
                         stock: stock,

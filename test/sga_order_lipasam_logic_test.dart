@@ -380,5 +380,24 @@ void main() {
       expect(out.single['kntp'], 'K');
       expect(out.single['cantidad'], 2);
     });
+
+    test('envía equipo (EQUNR + EQKTX) y orden (AUFNR) para la etiqueta', () {
+      final out = SgaOrderLipasamLogic.buildSapPositions([
+        {
+          'n_position_order': '10',
+          'quantity': '1',
+          'codeSku': '1211368',
+          'preis': '5',
+          'kntp': 'K',
+          'kostl': 'L228L46',
+          'equnr': 'L0110153300',
+          'eqktx': '',
+          'aufnr': '000501221676',
+        }
+      ]);
+      expect(out.single['equnr'], 'L0110153300');
+      expect(out.single['eqktx'], '');
+      expect(out.single['aufnr'], '000501221676');
+    });
   });
 }

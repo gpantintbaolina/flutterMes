@@ -302,6 +302,9 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                           'preis': item['PREIS'],
                           'kntp': item['KNTTP'],
                           'kostl': item['KOSTL']?.toString().trim() ?? '',
+                          'equnr': item['EQUNR']?.toString().trim() ?? '',
+                          'eqktx': item['EQKTX']?.toString().trim() ?? '',
+                          'aufnr': item['AUFNR']?.toString().trim() ?? '',
                         };
                         final idx = _itemsSeleccionados.indexWhere(
                           (s) => s['n_position_order'] == item['BNFPO'],
@@ -601,9 +604,11 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
   void initState() {
     super.initState();
     final now = DateTime.now();
-    final lastMonday = now.subtract(Duration(days: now.weekday - 1));
-    _desdeController.text = _formatDate(lastMonday);
-    _hastaController.text = _formatDate(now);
+    // Sin filtro de fechas en pantalla: se listan todos los pedidos y el operario no
+    // tiene que elegir rango. SAP exige desde/hasta en consultar_pedidos, así que se
+    // manda el rango más amplio posible (y filterByLfdat no descarta nada).
+    _desdeController.text = '1900-01-01';
+    _hastaController.text = '2099-01-01';
     _fechaDocumentoController.text = _formatDate(now);
     _fechaContabilizacionController.text = _formatDate(now);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -790,48 +795,6 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
           ),
           if (!_loadingOptions && _apiOptions.isEmpty)
             const SgaNoWarehouseNotice(),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  controller: _desdeController,
-                  readOnly: true,
-                  decoration: InputDecoration(
-                    labelText: 'Desde',
-                    suffixIcon: const Icon(Icons.calendar_today, size: 18),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 10),
-                    isDense: true,
-                  ),
-                  onTap: () => _pickDate(_desdeController),
-                  validator: (v) =>
-                      (v == null || v.isEmpty) ? 'Requerido' : null,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextFormField(
-                  controller: _hastaController,
-                  readOnly: true,
-                  decoration: InputDecoration(
-                    labelText: 'Hasta',
-                    suffixIcon: const Icon(Icons.calendar_today, size: 18),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 10),
-                    isDense: true,
-                  ),
-                  onTap: () => _pickDate(_hastaController),
-                  validator: (v) =>
-                      (v == null || v.isEmpty) ? 'Requerido' : null,
-                ),
-              ),
-            ],
-          ),
           const SizedBox(height: 12),
           TextFormField(
             controller: _orderNumberController,
