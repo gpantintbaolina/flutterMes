@@ -50,13 +50,17 @@ void main() {
     });
 
     test('warehouse sin name → Almacén vacío', () {
-      final element = {'warehouse': {'code': 'W1'}};
+      final element = {
+        'warehouse': {'code': 'W1'}
+      };
       final result = SgaEntryOutListLogic.formatElement(element);
       expect(result['Almacén'], '');
     });
 
     test('movement_type sin description → Tipo de Movimiento vacío', () {
-      final element = {'movement_type': {'id': 3}};
+      final element = {
+        'movement_type': {'id': 3}
+      };
       final result = SgaEntryOutListLogic.formatElement(element);
       expect(result['Tipo de Movimiento'], '');
     });
@@ -73,7 +77,8 @@ void main() {
   });
 
   group('SgaEntryOutListLogic.formatElement — imputación de la salida', () {
-    test('salida con orden de trabajo SAP: orden, equipo y sin centro de coste', () {
+    test('salida con orden de trabajo SAP: orden, equipo y sin centro de coste',
+        () {
       final result = SgaEntryOutListLogic.formatElement({
         'internal_order': {
           'sap_orden_aufnr': '000501212141',
@@ -86,14 +91,19 @@ void main() {
         },
       });
 
-      expect(result['Orden de trabajo SAP'], '501212141 · Reparación barredora');
+      expect(
+          result['Orden de trabajo SAP'], '501212141 · Reparación barredora');
       expect(result['Equipo'], '10001234 · Barredora 12');
       expect(result['Centro de coste'], '');
     });
 
     test('salida imputada a centro de coste: sin orden ni equipo', () {
       final result = SgaEntryOutListLogic.formatElement({
-        'internal_order': {'sap_orden_aufnr': null, 'cost_center': 'L228C01', 'sap_orden': null},
+        'internal_order': {
+          'sap_orden_aufnr': null,
+          'cost_center': 'L228C01',
+          'sap_orden': null
+        },
       });
 
       expect(result['Orden de trabajo SAP'], '');
@@ -101,17 +111,23 @@ void main() {
       expect(result['Centro de coste'], 'L228C01');
     });
 
-    test('orden SAP sin descripción ni equipo sincronizados: solo el número', () {
+    test('orden SAP sin descripción ni equipo sincronizados: solo el número',
+        () {
       final result = SgaEntryOutListLogic.formatElement({
-        'internal_order': {'sap_orden_aufnr': '000501212141', 'sap_orden': null},
+        'internal_order': {
+          'sap_orden_aufnr': '000501212141',
+          'sap_orden': null
+        },
       });
 
       expect(result['Orden de trabajo SAP'], '501212141');
       expect(result['Equipo'], '');
     });
 
-    test('movimiento sin orden (ajuste, traslado, entrada): columnas vacías', () {
-      final result = SgaEntryOutListLogic.formatElement({'id': 5, 'internal_order': null});
+    test('movimiento sin orden (ajuste, traslado, entrada): columnas vacías',
+        () {
+      final result =
+          SgaEntryOutListLogic.formatElement({'id': 5, 'internal_order': null});
 
       expect(result['Orden de trabajo SAP'], '');
       expect(result['Equipo'], '');
