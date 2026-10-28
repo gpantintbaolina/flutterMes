@@ -12,6 +12,17 @@ class SgaOrderLipasamLogic {
     return qty > pending;
   }
 
+  /// Returns `true` when an order line has nothing left to receive
+  /// (`MENGE_PDTE` <= 0). An empty or unparseable value returns `false`: "SAP
+  /// does not report it" must not look like "nothing left". Accepts a decimal
+  /// comma ("0,000").
+  static bool hasNoPending(dynamic mengePdte) {
+    final raw = (mengePdte ?? '').toString().trim().replaceAll(',', '.');
+    if (raw.isEmpty) return false;
+    final value = num.tryParse(raw);
+    return value != null && value <= 0;
+  }
+
   /// Returns `true` when at least one item in [items] exceeds its pending
   /// quantity and has not yet been reported (`reported_excess != true`).
   static bool hasUnreportedExcesses(List<Map<String, dynamic>> items) {

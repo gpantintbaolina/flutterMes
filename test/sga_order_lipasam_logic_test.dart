@@ -56,6 +56,35 @@ void main() {
   });
 
   // ─────────────────────────────────────────────────────────────────────────
+  // hasNoPending (línea en rojo cuando MENGE_PDTE <= 0)
+  // ─────────────────────────────────────────────────────────────────────────
+  group('SgaOrderLipasamLogic.hasNoPending', () {
+    test('true con 0 y con decimales a cero', () {
+      expect(SgaOrderLipasamLogic.hasNoPending('0'), isTrue);
+      expect(SgaOrderLipasamLogic.hasNoPending('0.000'), isTrue);
+      expect(SgaOrderLipasamLogic.hasNoPending('0,000'), isTrue);
+      expect(SgaOrderLipasamLogic.hasNoPending(0), isTrue);
+    });
+
+    test('true con valores negativos', () {
+      expect(SgaOrderLipasamLogic.hasNoPending('-2'), isTrue);
+      expect(SgaOrderLipasamLogic.hasNoPending(-1.5), isTrue);
+    });
+
+    test('false con pendiente positivo', () {
+      expect(SgaOrderLipasamLogic.hasNoPending('3'), isFalse);
+      expect(SgaOrderLipasamLogic.hasNoPending('0,5'), isFalse);
+    });
+
+    test('false si SAP no lo informa o no es un número', () {
+      expect(SgaOrderLipasamLogic.hasNoPending(null), isFalse);
+      expect(SgaOrderLipasamLogic.hasNoPending(''), isFalse);
+      expect(SgaOrderLipasamLogic.hasNoPending('  '), isFalse);
+      expect(SgaOrderLipasamLogic.hasNoPending('abc'), isFalse);
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────────────────
   // hasUnreportedExcesses
   // ─────────────────────────────────────────────────────────────────────────
   group('SgaOrderLipasamLogic.hasUnreportedExcesses', () {

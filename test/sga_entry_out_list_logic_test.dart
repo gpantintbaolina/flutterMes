@@ -71,4 +71,51 @@ void main() {
       expect(result['Cantidad stock del artículo'], '');
     });
   });
+
+  group('SgaEntryOutListLogic.formatElement — imputación de la salida', () {
+    test('salida con orden de trabajo SAP: orden, equipo y sin centro de coste', () {
+      final result = SgaEntryOutListLogic.formatElement({
+        'internal_order': {
+          'sap_orden_aufnr': '000501212141',
+          'cost_center': null,
+          'sap_orden': {
+            'ktext': 'Reparación barredora',
+            'equnr': '000000000010001234',
+            'eqktx': 'Barredora 12',
+          },
+        },
+      });
+
+      expect(result['Orden de trabajo SAP'], '501212141 · Reparación barredora');
+      expect(result['Equipo'], '10001234 · Barredora 12');
+      expect(result['Centro de coste'], '');
+    });
+
+    test('salida imputada a centro de coste: sin orden ni equipo', () {
+      final result = SgaEntryOutListLogic.formatElement({
+        'internal_order': {'sap_orden_aufnr': null, 'cost_center': 'L228C01', 'sap_orden': null},
+      });
+
+      expect(result['Orden de trabajo SAP'], '');
+      expect(result['Equipo'], '');
+      expect(result['Centro de coste'], 'L228C01');
+    });
+
+    test('orden SAP sin descripción ni equipo sincronizados: solo el número', () {
+      final result = SgaEntryOutListLogic.formatElement({
+        'internal_order': {'sap_orden_aufnr': '000501212141', 'sap_orden': null},
+      });
+
+      expect(result['Orden de trabajo SAP'], '501212141');
+      expect(result['Equipo'], '');
+    });
+
+    test('movimiento sin orden (ajuste, traslado, entrada): columnas vacías', () {
+      final result = SgaEntryOutListLogic.formatElement({'id': 5, 'internal_order': null});
+
+      expect(result['Orden de trabajo SAP'], '');
+      expect(result['Equipo'], '');
+      expect(result['Centro de coste'], '');
+    });
+  });
 }

@@ -854,14 +854,20 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                 );
                 final isAdded = existing.isNotEmpty;
                 final addedQty = existing['quantity']?.toString() ?? '';
+                // Nada pendiente de recibir: la línea va en rojo (igual que en la web).
+                final noPending = SgaOrderLipasamLogic.hasNoPending(mengePdte);
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 10),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: noPending ? Colors.red.shade50 : Colors.white,
                     border: Border.all(
-                      color: isAdded ? primary : Colors.grey.shade200,
-                      width: isAdded ? 1.5 : 1,
+                      color: noPending
+                          ? Colors.red.shade600
+                          : isAdded
+                              ? primary
+                              : Colors.grey.shade200,
+                      width: isAdded || noPending ? 1.5 : 1,
                     ),
                     borderRadius: BorderRadius.circular(10),
                     boxShadow: [
@@ -933,7 +939,11 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                           if (menge.isNotEmpty)
                             _InfoChip(label: 'Cantidad', value: menge),
                           if (mengePdte.isNotEmpty)
-                            _InfoChip(label: 'Pendiente', value: mengePdte),
+                            _InfoChip(
+                                label: 'Pendiente',
+                                value: mengePdte,
+                                valueColor:
+                                    noPending ? Colors.red.shade700 : null),
                           if (preis.isNotEmpty)
                             _InfoChip(
                                 label: 'Precio',
@@ -1363,8 +1373,9 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
 class _InfoChip extends StatelessWidget {
   final String label;
   final String value;
+  final Color? valueColor;
 
-  const _InfoChip({required this.label, required this.value});
+  const _InfoChip({required this.label, required this.value, this.valueColor});
 
   @override
   Widget build(BuildContext context) {
@@ -1379,7 +1390,7 @@ class _InfoChip extends StatelessWidget {
           ),
           TextSpan(
             text: value,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+            style: TextStyle(fontWeight: FontWeight.w600, color: valueColor),
           ),
         ],
       ),

@@ -547,6 +547,29 @@ class _ArticleResultCard extends StatelessWidget {
                         _StockChip(stock: stock, minStock: article.minStock),
                     ],
                   ),
+                  if (result.slotStocks.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Ubicaciones:',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey.shade200),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < result.slotStocks.length; i++)
+                            _SlotStockRow(
+                              slot: result.slotStocks[i],
+                              showDivider: i < result.slotStocks.length - 1,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -592,6 +615,67 @@ class _InfoRow extends StatelessWidget {
           Text('$label: ',
               style: const TextStyle(fontSize: 12, color: Colors.grey)),
           Flexible(child: Text(value, style: const TextStyle(fontSize: 12))),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fila de una ubicación: slot (y denominación), almacén, centro de coste,
+/// zona y cantidad.
+class _SlotStockRow extends StatelessWidget {
+  final ArticleSlotStock slot;
+  final bool showDivider;
+  const _SlotStockRow({required this.slot, required this.showDivider});
+
+  String _qty(num q) =>
+      q == q.roundToDouble() ? q.toInt().toString() : q.toString();
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = <String>[
+      slot.warehouseName ?? 'Sin almacén',
+      (slot.costCenter?.isNotEmpty ?? false)
+          ? 'CC ${slot.costCenter}'
+          : 'Sin centro de coste',
+      if (slot.dependencyName?.isNotEmpty ?? false) slot.dependencyName!,
+    ];
+    final title = [
+      slot.slotCode ?? '—',
+      if (slot.slotDenominacion?.isNotEmpty ?? false) slot.slotDenominacion!,
+    ].join(' · ');
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        border: showDivider
+            ? Border(bottom: BorderSide(color: Colors.grey.shade200))
+            : null,
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.place_outlined, size: 14, color: Colors.redAccent),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(meta.join(' · '),
+                    style: const TextStyle(fontSize: 10.5, color: Colors.grey)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(_qty(slot.quantity),
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.green.shade800)),
         ],
       ),
     );
