@@ -80,6 +80,21 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
   int _currentStep = 0;
   String? _sapToken;
   List<Map<String, dynamic>> _pedidosMap = [];
+  // Activo por defecto: oculta las líneas con MENGE_PDTE = 0 (ya recibidas).
+  bool _hideNoPending = true;
+  // Paso 2: con proveedores grandes SAP devuelve cientos de líneas. Se muestran
+  // 10 y un buscador por SKU / nombre; el resto con "Ver todas".
+  static const int _lineLimit = 10;
+  final TextEditingController _lineSearchController = TextEditingController();
+  String _lineSearch = '';
+  bool _showAllLines = false;
+
+  @override
+  void dispose() {
+    _lineSearchController.dispose();
+    super.dispose();
+  }
+
   bool _loadingSap = false;
   bool _loadingSubmit = false;
   List<Map<String, dynamic>> _itemsSeleccionados = [];
@@ -95,7 +110,8 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
   final Set<String> _cantidadOkKeys = {};
   final Set<String> _precioOkKeys = {};
 
-  String _itemKey(Map<String, dynamic> item) => item['BNFPO']?.toString() ?? '';
+  String _itemKey(Map<String, dynamic> item) =>
+      SgaOrderLipasamLogic.lineKey(item);
 
   bool _canValidate(Map<String, dynamic> item) {
     final key = _itemKey(item);
@@ -104,7 +120,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
 
   void _showRecibirDialog(Map<String, dynamic> item) {
     final existing = _itemsSeleccionados.firstWhere(
-      (s) => s['n_position_order'] == item['BNFPO'],
+      (s) => s['key'] == _itemKey(item),
       orElse: () => {},
     );
     int currentQty = existing.isNotEmpty
@@ -291,8 +307,22 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                         return;
                       }
                       final qty = ctrl.text.trim();
+                      // Un albarán en SAP es de un solo pedido.
+                      final other = SgaOrderLipasamLogic.otherSelectedOrder(
+                          _itemsSeleccionados, item);
+                      if (other != null) {
+                        Navigator.of(ctx).pop();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          snackBarFinalError(
+                              'Ya hay líneas validadas del pedido $other. Un '
+                              'albarán solo puede incluir líneas de un mismo pedido.'),
+                        );
+                        return;
+                      }
                       setState(() {
                         final entry = {
+                          'key': _itemKey(item),
+                          'n_pedido': item['EBELN']?.toString() ?? '',
                           'codeSku': item['MATNR'],
                           'quantity': qty,
                           'short_desc': item['TXZ01'],
@@ -307,7 +337,7 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                           'aufnr': item['AUFNR']?.toString().trim() ?? '',
                         };
                         final idx = _itemsSeleccionados.indexWhere(
-                          (s) => s['n_position_order'] == item['BNFPO'],
+                          (s) => s['key'] == _itemKey(item),
                         );
                         if (idx >= 0) {
                           _itemsSeleccionados[idx] = entry;
@@ -421,7 +451,8 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
 
       final payload = {
         'idempotency_key': _idempotencyKey,
-        'n_pedido': _orderNumberController.text,
+        'n_pedido': SgaOrderLipasamLogic.albaranOrder(
+            _itemsSeleccionados, _orderNumberController.text),
         'fecha_documento': fechaDocumento,
         'fecha_contabilizacion': fechaContabilizacion,
         'referencia_proveedor': _referenciaProveedorController.text,
@@ -709,6 +740,9 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
                   setState(() {
                     _itemsSeleccionados = [];
                     _pedidosMap = pedidosMap;
+                    _lineSearchController.clear();
+                    _lineSearch = '';
+                    _showAllLines = false;
                     _currentStep = 1;
                     _loadingSap = false;
                   });
@@ -838,216 +872,346 @@ class _SgaOrderLipasamSapState extends State<SgaOrderLipasamSap> {
               ),
             )
           : Column(
-              children: _pedidosMap.map((item) {
-                final menge = item['MENGE']?.toString() ?? '';
-                final preis = item['PREIS']?.toString() ?? '';
-                final txz01 = item['TXZ01']?.toString() ?? '';
-                final waers = item['WAERS']?.toString() ?? '';
-                final matnr = item['MATNR']?.toString() ?? '';
-                final peinh = item['PEINH']?.toString() ?? '';
-                final mengePdte = item['MENGE_PDTE']?.toString() ?? '';
-                final importe = item['IMPORTE']?.toString() ?? '';
-
-                final existing = _itemsSeleccionados.firstWhere(
-                  (s) => s['n_position_order'] == item['BNFPO'],
-                  orElse: () => {},
-                );
-                final isAdded = existing.isNotEmpty;
-                final addedQty = existing['quantity']?.toString() ?? '';
-                // Nada pendiente de recibir: la línea va en rojo (igual que en la web).
-                final noPending = SgaOrderLipasamLogic.hasNoPending(mengePdte);
-
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  decoration: BoxDecoration(
-                    color: noPending ? Colors.red.shade50 : Colors.white,
-                    border: Border.all(
-                      color: noPending
-                          ? Colors.red.shade600
-                          : isAdded
-                              ? primary
-                              : Colors.grey.shade200,
-                      width: isAdded || noPending ? 1.5 : 1,
+              children: [
+                _buildHideNoPendingSwitch(primary),
+                _buildLineSearch(),
+                if (_visibleLines.isNotEmpty && _searchedLines.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Center(
+                      child: Text(
+                        'Ninguna línea coincide con «$_lineSearch»',
+                        style: const TextStyle(color: Colors.grey),
+                      ),
                     ),
-                    borderRadius: BorderRadius.circular(10),
-                    boxShadow: [
-                      BoxShadow(
-                          color: isAdded
-                              ? primary.withOpacity(0.08)
-                              : Colors.black.withOpacity(0.04),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2)),
-                    ],
                   ),
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (matnr.isNotEmpty)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 4),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade100,
-                            borderRadius: BorderRadius.circular(4),
+                if (_visibleLines.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(
+                      child: Text(
+                        'Todas las líneas del pedido están recibidas',
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                    ),
+                  ),
+                ..._displayedLines.map((item) {
+                  final menge = item['MENGE']?.toString() ?? '';
+                  final preis = item['PREIS']?.toString() ?? '';
+                  final txz01 = item['TXZ01']?.toString() ?? '';
+                  final waers = item['WAERS']?.toString() ?? '';
+                  final matnr = item['MATNR']?.toString() ?? '';
+                  final peinh = item['PEINH']?.toString() ?? '';
+                  final mengePdte = item['MENGE_PDTE']?.toString() ?? '';
+                  final importe = item['IMPORTE']?.toString() ?? '';
+
+                  final existing = _itemsSeleccionados.firstWhere(
+                    (s) => s['key'] == _itemKey(item),
+                    orElse: () => {},
+                  );
+                  final ebeln = item['EBELN']?.toString() ?? '';
+                  final bnfpo = (item['BNFPO']?.toString() ?? '')
+                      .replaceFirst(RegExp(r'^0+(?=.)'), '');
+                  final isAdded = existing.isNotEmpty;
+                  final addedQty = existing['quantity']?.toString() ?? '';
+                  // Nada pendiente de recibir: la línea va en rojo (igual que en la web).
+                  final noPending =
+                      SgaOrderLipasamLogic.hasNoPending(mengePdte);
+
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    decoration: BoxDecoration(
+                      color: noPending ? Colors.red.shade50 : Colors.white,
+                      border: Border.all(
+                        color: noPending
+                            ? Colors.red.shade600
+                            : isAdded
+                                ? primary
+                                : Colors.grey.shade200,
+                        width: isAdded || noPending ? 1.5 : 1,
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: [
+                        BoxShadow(
+                            color: isAdded
+                                ? primary.withOpacity(0.08)
+                                : Colors.black.withOpacity(0.04),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2)),
+                      ],
+                    ),
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (ebeln.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text('Pedido $ebeln · Pos. $bnfpo',
+                                style: TextStyle(
+                                    fontSize: 11, color: Colors.grey.shade600)),
                           ),
-                          child: Text(matnr,
-                              style: const TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.grey,
-                                letterSpacing: 0.5,
-                              )),
-                        ),
-                      if (isAdded)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Container(
+                        if (matnr.isNotEmpty)
+                          Container(
                             margin: const EdgeInsets.only(bottom: 4),
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
+                                horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: primary.withOpacity(0.10),
-                              borderRadius: BorderRadius.circular(20),
+                              color: Colors.grey.shade100,
+                              borderRadius: BorderRadius.circular(4),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.check_circle,
-                                    size: 12, color: primary),
-                                const SizedBox(width: 4),
-                                Text('Validado: $addedQty',
-                                    style: TextStyle(
-                                        fontSize: 11,
-                                        color: primary,
-                                        fontWeight: FontWeight.w600)),
-                              ],
+                            child: Text(matnr,
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.grey,
+                                  letterSpacing: 0.5,
+                                )),
+                          ),
+                        if (isAdded)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              margin: const EdgeInsets.only(bottom: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: primary.withOpacity(0.10),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.check_circle,
+                                      size: 12, color: primary),
+                                  const SizedBox(width: 4),
+                                  Text('Validado: $addedQty',
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: primary,
+                                          fontWeight: FontWeight.w600)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        if (txz01.isNotEmpty)
+                          Text(txz01,
+                              style: const TextStyle(
+                                  fontSize: 14, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 16,
+                          runSpacing: 4,
+                          children: [
+                            if (menge.isNotEmpty)
+                              _InfoChip(label: 'Cantidad', value: menge),
+                            if (mengePdte.isNotEmpty)
+                              _InfoChip(
+                                  label: 'Pendiente',
+                                  value: mengePdte,
+                                  valueColor:
+                                      noPending ? Colors.red.shade700 : null),
+                            if (preis.isNotEmpty)
+                              _InfoChip(
+                                  label: 'Precio',
+                                  value:
+                                      '$preis${waers.isNotEmpty ? ' $waers' : ''}'),
+                            if (importe.isNotEmpty)
+                              _InfoChip(label: 'Importe', value: importe),
+                            if (peinh.isNotEmpty)
+                              _InfoChip(label: 'Base precio', value: peinh),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Builder(builder: (_) {
+                          // KOSTL = centro de coste; KNTTP = tipo de imputación.
+                          final kostl = item['KOSTL']?.toString().trim() ?? '';
+                          final kntp = item['KNTTP']?.toString().trim() ?? '';
+                          return Text(
+                              [
+                                kostl.isEmpty
+                                    ? 'Sin centro de coste'
+                                    : 'Centro de coste: $kostl',
+                                if (kntp.isNotEmpty) 'Imputación: $kntp',
+                              ].join(' · '),
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontStyle: kostl.isEmpty
+                                      ? FontStyle.italic
+                                      : FontStyle.normal,
+                                  fontWeight: kostl.isEmpty
+                                      ? FontWeight.normal
+                                      : FontWeight.w600,
+                                  color: kostl.isEmpty
+                                      ? Colors.grey.shade500
+                                      : primary));
+                        }),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _ValidationChip(
+                                label: 'Cantidad correcta',
+                                icon: Icons.scale_outlined,
+                                checked:
+                                    _cantidadOkKeys.contains(_itemKey(item)),
+                                color: primary,
+                                onChanged: (v) => setState(() {
+                                  final key = _itemKey(item);
+                                  if (v) {
+                                    _cantidadOkKeys.add(key);
+                                  } else {
+                                    _cantidadOkKeys.remove(key);
+                                  }
+                                }),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _ValidationChip(
+                                label: 'Precio correcto',
+                                icon: Icons.sell_outlined,
+                                checked: _precioOkKeys.contains(_itemKey(item)),
+                                color: primary,
+                                onChanged: (v) => setState(() {
+                                  final key = _itemKey(item);
+                                  if (v) {
+                                    _precioOkKeys.add(key);
+                                  } else {
+                                    _precioOkKeys.remove(key);
+                                  }
+                                }),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        const Divider(height: 1),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: ElevatedButton.icon(
+                            onPressed: _canValidate(item)
+                                ? () => _showRecibirDialog(item)
+                                : null,
+                            icon: Icon(
+                                isAdded
+                                    ? Icons.edit_outlined
+                                    : Icons.add_circle_outline,
+                                size: 16),
+                            label: Text(isAdded
+                                ? 'Editar cantidad'
+                                : 'Validar cantidad'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor:
+                                  isAdded ? Colors.grey.shade600 : primary,
+                              foregroundColor: Colors.white,
+                              disabledBackgroundColor: Colors.grey.shade300,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
                             ),
                           ),
                         ),
-                      if (txz01.isNotEmpty)
-                        Text(txz01,
-                            style: const TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 16,
-                        runSpacing: 4,
-                        children: [
-                          if (menge.isNotEmpty)
-                            _InfoChip(label: 'Cantidad', value: menge),
-                          if (mengePdte.isNotEmpty)
-                            _InfoChip(
-                                label: 'Pendiente',
-                                value: mengePdte,
-                                valueColor:
-                                    noPending ? Colors.red.shade700 : null),
-                          if (preis.isNotEmpty)
-                            _InfoChip(
-                                label: 'Precio',
-                                value:
-                                    '$preis${waers.isNotEmpty ? ' $waers' : ''}'),
-                          if (importe.isNotEmpty)
-                            _InfoChip(label: 'Importe', value: importe),
-                          if (peinh.isNotEmpty)
-                            _InfoChip(label: 'Base precio', value: peinh),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Builder(builder: (_) {
-                        // KOSTL = centro de coste; KNTTP = tipo de imputación.
-                        final kostl = item['KOSTL']?.toString().trim() ?? '';
-                        final kntp = item['KNTTP']?.toString().trim() ?? '';
-                        return Text(
-                            [
-                              kostl.isEmpty
-                                  ? 'Sin centro de coste'
-                                  : 'Centro de coste: $kostl',
-                              if (kntp.isNotEmpty) 'Imputación: $kntp',
-                            ].join(' · '),
-                            style: TextStyle(
-                                fontSize: 11.5,
-                                fontStyle: kostl.isEmpty
-                                    ? FontStyle.italic
-                                    : FontStyle.normal,
-                                fontWeight: kostl.isEmpty
-                                    ? FontWeight.normal
-                                    : FontWeight.w600,
-                                color: kostl.isEmpty
-                                    ? Colors.grey.shade500
-                                    : primary));
-                      }),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _ValidationChip(
-                              label: 'Cantidad correcta',
-                              icon: Icons.scale_outlined,
-                              checked: _cantidadOkKeys.contains(_itemKey(item)),
-                              color: primary,
-                              onChanged: (v) => setState(() {
-                                final key = _itemKey(item);
-                                if (v) {
-                                  _cantidadOkKeys.add(key);
-                                } else {
-                                  _cantidadOkKeys.remove(key);
-                                }
-                              }),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _ValidationChip(
-                              label: 'Precio correcto',
-                              icon: Icons.sell_outlined,
-                              checked: _precioOkKeys.contains(_itemKey(item)),
-                              color: primary,
-                              onChanged: (v) => setState(() {
-                                final key = _itemKey(item);
-                                if (v) {
-                                  _precioOkKeys.add(key);
-                                } else {
-                                  _precioOkKeys.remove(key);
-                                }
-                              }),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      const Divider(height: 1),
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: ElevatedButton.icon(
-                          onPressed: _canValidate(item)
-                              ? () => _showRecibirDialog(item)
-                              : null,
-                          icon: Icon(
-                              isAdded
-                                  ? Icons.edit_outlined
-                                  : Icons.add_circle_outline,
-                              size: 16),
-                          label: Text(
-                              isAdded ? 'Editar cantidad' : 'Validar cantidad'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                isAdded ? Colors.grey.shade600 : primary,
-                            foregroundColor: Colors.white,
-                            disabledBackgroundColor: Colors.grey.shade300,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8)),
-                          ),
+                      ],
+                    ),
+                  );
+                }),
+                if (_searchedLines.length > _lineLimit)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 8),
+                    child: Column(
+                      children: [
+                        Text(
+                          'Mostrando ${_displayedLines.length} de '
+                          '${_searchedLines.length} líneas',
+                          style: TextStyle(
+                              fontSize: 12, color: Colors.grey.shade600),
                         ),
-                      ),
-                    ],
+                        TextButton.icon(
+                          onPressed: () =>
+                              setState(() => _showAllLines = !_showAllLines),
+                          icon: Icon(_showAllLines
+                              ? Icons.expand_less
+                              : Icons.expand_more),
+                          label: Text(_showAllLines
+                              ? 'Mostrar solo $_lineLimit'
+                              : 'Ver todas (${_searchedLines.length})'),
+                        ),
+                      ],
+                    ),
                   ),
-                );
-              }).toList(),
+              ],
             ),
+    );
+  }
+
+  List<Map<String, dynamic>> get _searchedLines =>
+      SgaOrderLipasamLogic.searchLines(_visibleLines, _lineSearch);
+
+  List<Map<String, dynamic>> get _displayedLines =>
+      _showAllLines ? _searchedLines : _searchedLines.take(_lineLimit).toList();
+
+  Widget _buildLineSearch() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: TextField(
+        controller: _lineSearchController,
+        decoration: InputDecoration(
+          isDense: true,
+          labelText: 'Buscar por SKU o nombre',
+          prefixIcon: const Icon(Icons.search, size: 20),
+          suffixIcon: _lineSearch.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.clear, size: 18),
+                  onPressed: () => setState(() {
+                    _lineSearchController.clear();
+                    _lineSearch = '';
+                  }),
+                ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+        onChanged: (v) => setState(() => _lineSearch = v),
+      ),
+    );
+  }
+
+  List<Map<String, dynamic>> get _visibleLines =>
+      SgaOrderLipasamLogic.visibleLines(_pedidosMap, _hideNoPending);
+
+  Widget _buildHideNoPendingSwitch(Color primary) {
+    final hidden = _pedidosMap.length - _visibleLines.length;
+    final String desc;
+    if (!_hideNoPending) {
+      desc = 'Se muestran también las líneas con pendiente 0';
+    } else if (hidden == 0) {
+      desc = 'No hay líneas con pendiente 0';
+    } else {
+      desc = '$hidden línea${hidden == 1 ? '' : 's'} con pendiente 0 '
+          'oculta${hidden == 1 ? '' : 's'}';
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: _hideNoPending ? primary.withValues(alpha: 0.06) : Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: _hideNoPending ? primary : Colors.grey.shade300,
+        ),
+      ),
+      child: SwitchListTile(
+        dense: true,
+        value: _hideNoPending,
+        activeColor: primary,
+        secondary: const Icon(Icons.filter_alt_off_outlined, size: 20),
+        title: const Text(
+          'Ocultar líneas sin pendiente',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        ),
+        subtitle: Text(desc, style: const TextStyle(fontSize: 11.5)),
+        onChanged: (v) => setState(() => _hideNoPending = v),
+      ),
     );
   }
 

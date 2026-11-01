@@ -23,6 +23,58 @@ class SgaOrderLipasamLogic {
     return value != null && value <= 0;
   }
 
+  /// Identifies an order line by order number + position. Searching by
+  /// provider, SAP returns lines from many orders and the position alone
+  /// (00010, 00020…) repeats in all of them.
+  static String lineKey(Map<String, dynamic> item) =>
+      '${item['EBELN'] ?? ''}-${item['BNFPO'] ?? ''}';
+
+  /// Order number for the albarán: the one of the validated lines (an albarán
+  /// in SAP belongs to a single order). Falls back to [typedOrder].
+  static String albaranOrder(
+      List<Map<String, dynamic>> selected, String typedOrder) {
+    for (final s in selected) {
+      final p = (s['n_pedido'] ?? '').toString();
+      if (p.isNotEmpty) return p;
+    }
+    return typedOrder;
+  }
+
+  /// Order number of an already validated line that belongs to a different
+  /// order than [item], or `null` if there is none.
+  static String? otherSelectedOrder(
+      List<Map<String, dynamic>> selected, Map<String, dynamic> item) {
+    final pedido = (item['EBELN'] ?? '').toString();
+    if (pedido.isEmpty) return null;
+    for (final s in selected) {
+      final p = (s['n_pedido'] ?? '').toString();
+      if (p.isNotEmpty && p != pedido) return p;
+    }
+    return null;
+  }
+
+  /// Lines matching [query] by SKU (`MATNR`, with or without leading zeros)
+  /// or by name (`TXZ01`), case-insensitive. An empty query returns [items].
+  static List<Map<String, dynamic>> searchLines(
+      List<Map<String, dynamic>> items, String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return items;
+    return items.where((item) {
+      final matnr = (item['MATNR'] ?? '').toString().toLowerCase();
+      final sku = matnr.replaceFirst(RegExp(r'^0+(?=.)'), '');
+      final name = (item['TXZ01'] ?? '').toString().toLowerCase();
+      return matnr.contains(q) || sku.contains(q) || name.contains(q);
+    }).toList();
+  }
+
+  /// Order lines to show in step 2. With [hideNoPending] the lines with
+  /// nothing left to receive (`MENGE_PDTE` <= 0) are left out.
+  static List<Map<String, dynamic>> visibleLines(
+      List<Map<String, dynamic>> items, bool hideNoPending) {
+    if (!hideNoPending) return items;
+    return items.where((item) => !hasNoPending(item['MENGE_PDTE'])).toList();
+  }
+
   /// Returns `true` when at least one item in [items] exceeds its pending
   /// quantity and has not yet been reported (`reported_excess != true`).
   static bool hasUnreportedExcesses(List<Map<String, dynamic>> items) {

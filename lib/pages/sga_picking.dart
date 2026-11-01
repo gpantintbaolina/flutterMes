@@ -19,6 +19,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:flutter_application_1/pages/sga_picking_logic.dart';
 
 class SgaPicking extends StatefulWidget {
   const SgaPicking({super.key});
@@ -1097,6 +1098,7 @@ class _SgaPickingState extends State<SgaPicking> {
               ],
             ),
           ),
+          _buildWorkOrderInfo(primary),
           const SizedBox(height: 12),
 
           // Progress badge
@@ -1192,6 +1194,46 @@ class _SgaPickingState extends State<SgaPicking> {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  /// Datos de la orden de trabajo SAP y del centro de coste. Meramente
+  /// informativo: no cambia nada del picking. Si la orden no tiene ninguno, no
+  /// se pinta nada.
+  Widget _buildWorkOrderInfo(Color primary) {
+    final rows = SgaPickingLogic.workOrderRows(_orderDetail!);
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        border: Border.all(color: Colors.grey.shade300),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.assignment_outlined, size: 16, color: primary),
+              const SizedBox(width: 6),
+              Text('Orden de trabajo / Centro de coste',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: primary)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (final row in rows)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: _InfoChip(label: row.$1, value: row.$2),
+            ),
         ],
       ),
     );

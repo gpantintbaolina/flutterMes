@@ -590,13 +590,11 @@ class _SgaDirectConsumptionFormState extends State<SgaDirectConsumptionForm> {
     }
     return _SelectedImputationCard(
       primary: primary,
-      code: order['aufnr']?.toString() ?? '',
+      code: (order['aufnr'] ?? '')
+          .toString()
+          .replaceFirst(RegExp(r'^0+(?=.)'), ''),
       title: (order['ktext'] ?? '').toString().trim(),
-      chips: [
-        MapEntry('Tipo', (order['ilatx'] ?? order['auart'] ?? '').toString()),
-        MapEntry('Equipo', (order['eqktx'] ?? '').toString()),
-        MapEntry('Inicio', (order['gstrp'] ?? '').toString()),
-      ],
+      chips: SgaDirectConsumptionLogic.orderDetails(order),
       onTap: _pickImputation,
     );
   }
@@ -614,7 +612,7 @@ class _SgaDirectConsumptionFormState extends State<SgaDirectConsumptionForm> {
       primary: primary,
       code: SgaDirectConsumptionLogic.cecoCode(ceco),
       title: (ceco['KTEXT'] ?? ceco['LTEXT'] ?? '').toString().trim(),
-      chips: const [],
+      chips: SgaDirectConsumptionLogic.cecoDetails(ceco),
       onTap: _pickImputation,
     );
   }

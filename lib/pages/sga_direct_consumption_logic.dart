@@ -171,6 +171,49 @@ class SgaDirectConsumptionLogic {
     }).toList();
   }
 
+  /// Todos los datos informativos de una orden de trabajo SAP, para la tarjeta
+  /// del paso "Imputación". Vacíos fuera; la tarjeta ya oculta los vacíos.
+  static List<MapEntry<String, String>> orderDetails(Map order) {
+    String s(String k) =>
+        (order[k] ?? '').toString().trim().replaceAll(RegExp(r'\s+'), ' ');
+    final ilart = s('ilart');
+    final ilatx = s('ilatx');
+    return [
+      MapEntry('Tipo de orden (AUART)', s('auart')),
+      MapEntry('Tipo de actividad (ILART)',
+          [ilart, ilatx].where((v) => v.isNotEmpty).join(' · ')),
+      MapEntry(
+          'Equipo (EQUNR)', s('equnr').replaceFirst(RegExp(r'^0+(?=.)'), '')),
+      MapEntry('Descripción equipo (EQKTX)', s('eqktx')),
+      MapEntry('Fecha inicio (GSTRP)', formatSapDate(s('gstrp'))),
+    ].where((e) => e.value.isNotEmpty).toList();
+  }
+
+  /// Todos los datos informativos de un centro de coste SAP. La descripción
+  /// larga solo si aporta algo respecto a la corta, y la validez solo si tiene
+  /// fecha fin real (SAP usa 9999-12-31 para "sin fin").
+  static List<MapEntry<String, String>> cecoDetails(Map ceco) {
+    String s(String k) => (ceco[k] ?? '').toString().trim();
+    final ktext = s('KTEXT');
+    final ltext = s('LTEXT');
+    final datbi = s('DATBI');
+    return [
+      if (ltext.isNotEmpty && ltext != ktext)
+        MapEntry('Descripción larga (LTEXT)', ltext),
+      MapEntry('Área de controlling (KOKRS)', s('KOKRS')),
+      if (datbi.isNotEmpty && !datbi.startsWith('9999'))
+        MapEntry('Válido hasta (DATBI)', formatSapDate(datbi)),
+    ].where((e) => e.value.isNotEmpty).toList();
+  }
+
+  /// `2026-10-28`, `2026-10-28T00:00:00Z` o `20261028` → `28/10/2026`. Si no se
+  /// reconoce, se devuelve tal cual.
+  static String formatSapDate(String raw) {
+    final m = RegExp(r'^(\d{4})-?(\d{2})-?(\d{2})').firstMatch(raw.trim());
+    if (m == null) return raw;
+    return '${m.group(3)}/${m.group(2)}/${m.group(1)}';
+  }
+
   static String orderLabel(Map order) {
     final aufnr = (order['aufnr'] ?? '').toString();
     final ktext = (order['ktext'] ?? '').toString().trim();

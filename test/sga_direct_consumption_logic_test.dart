@@ -392,4 +392,49 @@ void main() {
       expect(SgaDirectConsumptionLogic.matchScannedItem(items, '  '), isNull);
     });
   });
+
+  group('datos de OT y CECO en el paso Imputación', () {
+    test('orderDetails lista todos los datos de la OT', () {
+      final d = SgaDirectConsumptionLogic.orderDetails({
+        'aufnr': '000501091257',
+        'auart': 'ZL01',
+        'ilart': 'L10',
+        'ilatx': 'Preventivo Sistemático',
+        'ktext': 'Rev. anual detector de gases 1 C.N.Pino',
+        'equnr': 'L0140200100',
+        'eqktx': 'Comp. c/lateral  1105',
+        'gstrp': '2025-01-11',
+      });
+      expect(d.map((e) => '${e.key}=${e.value}').toList(), [
+        'Tipo de orden (AUART)=ZL01',
+        'Tipo de actividad (ILART)=L10 · Preventivo Sistemático',
+        'Equipo (EQUNR)=L0140200100',
+        'Descripción equipo (EQKTX)=Comp. c/lateral 1105',
+        'Fecha inicio (GSTRP)=11/01/2025',
+      ]);
+    });
+
+    test('cecoDetails: larga si difiere, KOKRS y validez real', () {
+      final d = SgaDirectConsumptionLogic.cecoDetails({
+        'KOSTL': 'L22424SE',
+        'KOKRS': 'NODO',
+        'DATBI': '9999-12-31',
+        'KTEXT': 'CONTENED.2400 LT.SEL',
+        'LTEXT': 'CONTENEDORES 2400 LT. SELECTIVA',
+      });
+      expect(d.map((e) => '${e.key}=${e.value}').toList(), [
+        'Descripción larga (LTEXT)=CONTENEDORES 2400 LT. SELECTIVA',
+        'Área de controlling (KOKRS)=NODO',
+      ]);
+    });
+
+    test('cecoDetails muestra la fecha fin si no es 9999', () {
+      final d = SgaDirectConsumptionLogic.cecoDetails({
+        'KTEXT': 'X',
+        'LTEXT': 'X',
+        'DATBI': '2026-12-31',
+      });
+      expect(d.single.value, '31/12/2026');
+    });
+  });
 }

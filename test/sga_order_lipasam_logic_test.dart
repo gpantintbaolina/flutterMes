@@ -429,4 +429,73 @@ void main() {
       expect(out.single['aufnr'], '000501221676');
     });
   });
+
+  group('visibleLines', () {
+    final lines = [
+      {'BNFPO': '10', 'MENGE_PDTE': '5'},
+      {'BNFPO': '20', 'MENGE_PDTE': '0'},
+      {'BNFPO': '30', 'MENGE_PDTE': '0,000'},
+      {'BNFPO': '40', 'MENGE_PDTE': ''},
+    ];
+
+    test('con el switch activo quita las líneas con pendiente 0', () {
+      final out = SgaOrderLipasamLogic.visibleLines(lines, true);
+      expect(out.map((l) => l['BNFPO']), ['10', '40']);
+    });
+
+    test('con el switch apagado devuelve todas', () {
+      expect(SgaOrderLipasamLogic.visibleLines(lines, false).length, 4);
+    });
+  });
+
+  group('líneas de varios pedidos (búsqueda por proveedor)', () {
+    test('lineKey distingue la misma posición en pedidos distintos', () {
+      final a = {'EBELN': '4500306599', 'BNFPO': '00010'};
+      final b = {'EBELN': '4500306584', 'BNFPO': '00010'};
+      expect(SgaOrderLipasamLogic.lineKey(a),
+          isNot(SgaOrderLipasamLogic.lineKey(b)));
+    });
+
+    test('albaranOrder usa el pedido de las líneas validadas', () {
+      expect(
+          SgaOrderLipasamLogic.albaranOrder([
+            {'n_pedido': '4500306599'}
+          ], ''),
+          '4500306599');
+      expect(SgaOrderLipasamLogic.albaranOrder([], '4500000001'), '4500000001');
+    });
+
+    test('otherSelectedOrder detecta mezcla de pedidos', () {
+      final sel = [
+        {'n_pedido': '4500306599'}
+      ];
+      expect(
+          SgaOrderLipasamLogic.otherSelectedOrder(sel, {'EBELN': '4500306584'}),
+          '4500306599');
+      expect(
+          SgaOrderLipasamLogic.otherSelectedOrder(sel, {'EBELN': '4500306599'}),
+          isNull);
+    });
+  });
+
+  group('searchLines', () {
+    final lines = [
+      {'MATNR': '000000000001211368', 'TXZ01': 'FILTRO ACEITE'},
+      {'MATNR': '000000000001300001', 'TXZ01': 'Pastilla freno'},
+    ];
+
+    test('busca por SKU sin ceros a la izquierda', () {
+      final out = SgaOrderLipasamLogic.searchLines(lines, '1211368');
+      expect(out.single['TXZ01'], 'FILTRO ACEITE');
+    });
+
+    test('busca por nombre sin distinguir mayúsculas', () {
+      final out = SgaOrderLipasamLogic.searchLines(lines, 'freno');
+      expect(out.single['MATNR'], '000000000001300001');
+    });
+
+    test('búsqueda vacía devuelve todas', () {
+      expect(SgaOrderLipasamLogic.searchLines(lines, '  ').length, 2);
+    });
+  });
 }
