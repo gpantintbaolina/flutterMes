@@ -58,6 +58,12 @@ class WorkOrderTask {
   final String warehouseName;
   final String? mySubmittedAt;
 
+  /// TOBALINA-1037: qué se cuenta — `articles` | `kits` | `both`.
+  final String itemScope;
+
+  /// Si el operario valida pieza a pieza el contenido de cada kit.
+  final bool countKitComponents;
+
   WorkOrderTask({
     required this.id,
     required this.mode,
@@ -68,8 +74,12 @@ class WorkOrderTask {
     required this.warehouseId,
     required this.warehouseName,
     this.mySubmittedAt,
+    this.itemScope = 'articles',
+    this.countKitComponents = false,
   });
 
+  bool get includesKits => itemScope == 'kits' || itemScope == 'both';
+  bool get includesArticles => itemScope != 'kits';
   bool get isBlind => mode == 'blind';
   bool get isInformed => mode == 'informed';
   bool get isSubmitted => mySubmittedAt != null && mySubmittedAt!.isNotEmpty;
@@ -85,6 +95,11 @@ class WorkOrderTask {
       warehouseId: (json['warehouse'] as Map?)?['id'] as int? ?? 0,
       warehouseName: (json['warehouse'] as Map?)?['name']?.toString() ?? '',
       mySubmittedAt: json['my_submitted_at']?.toString(),
+      itemScope: (json['item_scope']?.toString() ?? '').isEmpty
+          ? 'articles'
+          : json['item_scope'].toString(),
+      countKitComponents: json['count_kit_components'] == true ||
+          json['count_kit_components'] == 1,
     );
   }
 }
@@ -112,6 +127,11 @@ class WorkOrderResponse {
   final String? searchableArticlesEndpoint;
   final String? searchableSlotsEndpoint;
 
+  /// TOBALINA-1037: lotes de kit a contar y conteos de kit del operario.
+  final List<WorkOrderKit> kits;
+  final List<MyKitResult> myKitResults;
+  final String? searchableKitsEndpoint;
+
   WorkOrderResponse({
     required this.task,
     required this.layout,
@@ -120,6 +140,9 @@ class WorkOrderResponse {
     required this.myResults,
     this.searchableArticlesEndpoint,
     this.searchableSlotsEndpoint,
+    this.kits = const [],
+    this.myKitResults = const [],
+    this.searchableKitsEndpoint,
   });
 
   factory WorkOrderResponse.fromJson(Map<String, dynamic> json) {
@@ -127,6 +150,8 @@ class WorkOrderResponse {
     final slotsJson = (json['slots'] as List?) ?? [];
     final articlesJson = (json['articles'] as List?) ?? [];
     final myResultsJson = (json['my_results'] as List?) ?? [];
+    final kitsJson = (json['kits'] as List?) ?? [];
+    final myKitResultsJson = (json['my_kit_results'] as List?) ?? [];
 
     return WorkOrderResponse(
       task: WorkOrderTask.fromJson(taskJson),
@@ -145,6 +170,15 @@ class WorkOrderResponse {
       searchableArticlesEndpoint:
           json['available_articles_endpoint']?.toString(),
       searchableSlotsEndpoint: json['available_slots_endpoint']?.toString(),
+      kits: kitsJson
+          .whereType<Map>()
+          .map((e) => WorkOrderKit.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+      myKitResults: myKitResultsJson
+          .whereType<Map>()
+          .map((e) => MyKitResult.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+      searchableKitsEndpoint: json['available_kits_endpoint']?.toString(),
     );
   }
 }
@@ -295,6 +329,175 @@ class MyResult {
           : null,
     );
   }
+}
+
+// ─── Kits (TOBALINA-1037) ─────────────────────────────────────────────────────
+
+double? _toDouble(dynamic v) {
+  if (v == null) return null;
+  if (v is num) return v.toDouble();
+  return double.tryParse(v.toString());
+}
+
+int? _toInt(dynamic v) {
+  if (v == null) return null;
+  if (v is num) return v.toInt();
+  return int.tryParse(v.toString());
+}
+
+/// `{article_id: qty}` (objeto JSON) o `[{article_id, quantity}]` → mapa.
+Map<int, double> parseKitComponents(dynamic raw) {
+  final out = <int, double>{};
+  if (raw is Map) {
+    raw.forEach((k, v) {
+      final id = _toInt(k);
+      final q = _toDouble(v);
+      if (id != null && q != null) out[id] = q;
+    });
+  } else if (raw is List) {
+    for (final c in raw.whereType<Map>()) {
+      final id = _toInt(c['article_id']);
+      final q = _toDouble(c['quantity']);
+      if (id != null && q != null) out[id] = (out[id] ?? 0) + q;
+    }
+  }
+  return out;
+}
+
+class KitRecipeItem {
+  final int articleId;
+  final String skuCode;
+  final String shortDesc;
+  final double quantityPerKit;
+
+  KitRecipeItem({
+    required this.articleId,
+    required this.skuCode,
+    required this.shortDesc,
+    required this.quantityPerKit,
+  });
+
+  factory KitRecipeItem.fromJson(Map<String, dynamic> json) => KitRecipeItem(
+        articleId: _toInt(json['article_id']) ?? 0,
+        skuCode: json['sku_code']?.toString() ?? '',
+        shortDesc: json['short_desc']?.toString() ?? '',
+        quantityPerKit: _toDouble(json['quantity_per_kit']) ?? 0,
+      );
+}
+
+/// Kit con su receta (`{id, name, sku_code, recipe}`), tal como lo devuelven
+/// `work-order` (`kits[].kit`) y `searchable-kits`.
+class InventoryKitInfo {
+  final int id;
+  final String name;
+  final String skuCode;
+  final List<KitRecipeItem> recipe;
+
+  InventoryKitInfo({
+    required this.id,
+    required this.name,
+    required this.skuCode,
+    required this.recipe,
+  });
+
+  factory InventoryKitInfo.fromJson(Map<String, dynamic> json) =>
+      InventoryKitInfo(
+        id: _toInt(json['id']) ?? 0,
+        name: json['name']?.toString() ?? '',
+        skuCode: json['sku_code']?.toString() ?? '',
+        recipe: ((json['recipe'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => KitRecipeItem.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+      );
+}
+
+/// Lote de kit a contar (`work-order` → `kits[]`). Los campos `current*` e
+/// [isIncomplete] solo vienen en modo informado.
+class WorkOrderKit {
+  final int kitStockId;
+  final int kitId;
+  final int slotId;
+  final String slotCode;
+  final String costCenter;
+  final InventoryKitInfo kit;
+  final double? currentQuantity;
+  final Map<int, double>? currentComponents;
+  final bool isIncomplete;
+
+  WorkOrderKit({
+    required this.kitStockId,
+    required this.kitId,
+    required this.slotId,
+    required this.slotCode,
+    required this.costCenter,
+    required this.kit,
+    this.currentQuantity,
+    this.currentComponents,
+    this.isIncomplete = false,
+  });
+
+  factory WorkOrderKit.fromJson(Map<String, dynamic> json) {
+    final kitJson = json['kit'] is Map
+        ? Map<String, dynamic>.from(json['kit'] as Map)
+        : <String, dynamic>{'id': json['kit_id']};
+    return WorkOrderKit(
+      kitStockId: _toInt(json['kit_stock_id']) ?? 0,
+      kitId: _toInt(json['kit_id']) ?? _toInt(kitJson['id']) ?? 0,
+      slotId: _toInt(json['slot_id']) ?? 0,
+      slotCode: json['slot_code']?.toString() ?? '',
+      costCenter: json['cost_center']?.toString() ?? '',
+      kit: InventoryKitInfo.fromJson(kitJson),
+      currentQuantity: _toDouble(json['current_quantity']),
+      currentComponents: json.containsKey('current_components')
+          ? parseKitComponents(json['current_components'])
+          : null,
+      isIncomplete: json['is_incomplete'] == true,
+    );
+  }
+}
+
+/// Conteo de kit ya guardado por el operario (`my_kit_results[]` o respuesta
+/// de `POST kit-results`).
+class MyKitResult {
+  final int id;
+  final int slotId;
+  final int kitId;
+  final int? kitStockId;
+  final double countedQuantity;
+  final bool? isComplete;
+  final Map<int, double>? components;
+  final String? notes;
+  final bool isUnexpected;
+
+  MyKitResult({
+    required this.id,
+    required this.slotId,
+    required this.kitId,
+    this.kitStockId,
+    required this.countedQuantity,
+    this.isComplete,
+    this.components,
+    this.notes,
+    this.isUnexpected = false,
+  });
+
+  factory MyKitResult.fromJson(Map<String, dynamic> json) => MyKitResult(
+        id: _toInt(json['id']) ?? 0,
+        slotId: _toInt(json['slot_id']) ?? 0,
+        kitId: _toInt(json['kit_id']) ?? 0,
+        kitStockId: _toInt(json['kit_stock_id']),
+        countedQuantity: _toDouble(json['counted_quantity']) ?? 0,
+        isComplete: json['is_complete'] == null
+            ? null
+            : (json['is_complete'] == true || json['is_complete'] == 1),
+        components: json['components'] == null
+            ? null
+            : parseKitComponents(json['components']),
+        notes: json['notes']?.toString(),
+        isUnexpected:
+            json['is_unexpected'] == true || json['is_unexpected'] == 1,
+      );
 }
 
 // Legacy model kept for backwards compatibility with SPEC-006 callers.

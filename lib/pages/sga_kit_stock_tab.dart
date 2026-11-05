@@ -3,6 +3,7 @@ import 'package:flutter_application_1/components/sga_kit_consume_sheet.dart';
 import 'package:flutter_application_1/components/sga_kit_disintegrate_sheet.dart';
 import 'package:flutter_application_1/components/sga_kit_extract_sheet.dart';
 import 'package:flutter_application_1/components/sga_kit_repair_sheet.dart';
+import 'package:flutter_application_1/components/sga_kit_transfer_sheet.dart';
 import 'package:flutter_application_1/pages/mes_data_table_page.dart';
 
 class SgaKitStockTab extends StatefulWidget {
@@ -48,7 +49,9 @@ class _SgaKitStockTabState extends State<SgaKitStockTab> {
     final Map raw = element is Map ? element : {};
     final kit = (raw['kit'] as Map?) ?? {};
     final slot = (raw['slot'] as Map?) ?? {};
-    final bool incomplete = raw['is_incomplete'] == true;
+    final extractions = raw['extractions'];
+    final bool incomplete = raw['is_incomplete'] == true ||
+        (extractions is List && extractions.isNotEmpty);
     final bool allowPartial = kit['allow_partial_disintegration'] == true;
     final kitName = kit['name']?.toString() ?? '—';
     final warehouseId = slot['warehouse_id'];
@@ -116,6 +119,20 @@ class _SgaKitStockTabState extends State<SgaKitStockTab> {
                 }
               },
             ),
+          _btn(
+            label: 'Trasladar',
+            color: Colors.indigo.shade500,
+            onPressed: () async {
+              final result = await showModalBottomSheet<bool>(
+                context: ctx,
+                isScrollControlled: true,
+                builder: (_) => SgaKitTransferSheet.fromKitStock(raw),
+              );
+              if (result == true && mounted) {
+                setState(() => _reload = !_reload);
+              }
+            },
+          ),
           _btn(
             label: 'Desintegrar',
             color: Colors.red.shade600,

@@ -38,6 +38,18 @@ class InventoryEntriesController extends ChangeNotifier {
 
   bool _disposed = false;
 
+  /// TOBALINA-1037: conteos de kit guardados, clave `slotId:kitId` (uno por
+  /// operario, hueco y kit; reenviar actualiza).
+  final Map<String, MyKitResult> _kitResults = {};
+
+  static String kitKey(int slotId, int kitId) => '$slotId:$kitId';
+
+  MyKitResult? kitResultFor(int slotId, int kitId) =>
+      _kitResults[kitKey(slotId, kitId)];
+
+  List<MyKitResult> get kitResultsList =>
+      _kitResults.values.toList(growable: false);
+
   Map<String, CountEntry> get entries => _entries;
 
   List<CountEntry> get entriesList => _entries.values.toList(growable: false);
@@ -76,6 +88,11 @@ class InventoryEntriesController extends ChangeNotifier {
     _pendingChains.clear();
 
     final task = response.task;
+
+    _kitResults
+      ..clear()
+      ..addEntries(response.myKitResults
+          .map((r) => MapEntry(kitKey(r.slotId, r.kitId), r)));
 
     // Pull not_found entries aside — they don't belong to any (slot, article)
     // pair and need a separate key in the entries map.
@@ -542,6 +559,82 @@ class InventoryEntriesController extends ChangeNotifier {
     _safeNotify();
   }
 
+  // ---------------------------------------------------------------------------
+  // Kits (TOBALINA-1037)
+  // ---------------------------------------------------------------------------
+
+  /// Guarda (o actualiza) el conteo de un kit en un hueco:
+  /// `POST /v1/sga/inventory-tasks/{id}/kit-results`. [isComplete] y
+  /// [components] solo se envían si la tarea cuenta piezas. Lanza el error
+  /// legible si falla.
+  Future<MyKitResult> saveKitResult({
+    required int slotId,
+    required int kitId,
+    int? kitStockId,
+    required double quantity,
+    bool? isComplete,
+    Map<int, double>? components,
+    String? notes,
+  }) async {
+    final body = <String, dynamic>{
+      'slot_id': slotId,
+      'kit_id': kitId,
+      'quantity': quantity,
+    };
+    if (kitStockId != null) body['kit_stock_id'] = kitStockId;
+    if (isComplete != null) body['is_complete'] = isComplete;
+    if (components != null) {
+      body['components'] = components.entries
+          .map((e) => {'article_id': e.key, 'quantity': e.value})
+          .toList();
+    }
+    if (notes != null && notes.trim().isNotEmpty) body['notes'] = notes.trim();
+
+    try {
+      final response = await GetHttpClientCustom().postJsonDio(
+        context: _context,
+        urlPath: 'api/v1/sga/inventory-tasks/$taskId/kit-results',
+        jsonData: body,
+        loader: false,
+      );
+      final raw = response?.data;
+      final parsed = raw is String ? jsonDecode(raw) : raw;
+      final data = (parsed is Map && parsed['data'] is Map)
+          ? Map<String, dynamic>.from(parsed['data'] as Map)
+          : <String, dynamic>{};
+      final result = MyKitResult.fromJson({
+        'slot_id': slotId,
+        'kit_id': kitId,
+        'kit_stock_id': kitStockId,
+        'counted_quantity': quantity,
+        'is_complete': isComplete,
+        'components': body['components'],
+        'notes': notes,
+        ...data,
+      });
+      _kitResults[kitKey(slotId, kitId)] = result;
+      _safeNotify();
+      return result;
+    } on DioException catch (e) {
+      throw errorMessage(e)?.toString() ?? 'Error guardando el conteo del kit';
+    }
+  }
+
+  /// Borra un conteo de kit: `DELETE .../kit-results/{resultId}`.
+  Future<void> deleteKitResult(MyKitResult result) async {
+    try {
+      await GetHttpClientCustom().deleteDio(
+        context: _context,
+        urlPath: 'api/v1/sga/inventory-tasks/$taskId/kit-results/${result.id}',
+        loader: false,
+      );
+      _kitResults.remove(kitKey(result.slotId, result.kitId));
+      _safeNotify();
+    } on DioException catch (e) {
+      throw errorMessage(e)?.toString() ?? 'Error eliminando el conteo';
+    }
+  }
+
   /// Retry hook for the UI error chip.
   Future<void> retryPersist(CountEntry entry) async {
     entry.saving = true;
@@ -566,6 +659,7 @@ class InventoryEntriesController extends ChangeNotifier {
       e.disposeControllers();
     }
     _entries.clear();
+    _kitResults.clear();
     super.dispose();
   }
 }

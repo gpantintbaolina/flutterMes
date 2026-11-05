@@ -15,6 +15,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:flutter_application_1/components/sga_kit_scan_result.dart';
+import 'package:flutter_application_1/components/sga_kit_transfer_sheet.dart';
 import 'package:flutter_application_1/components/sga_slots_picker_sheet.dart';
 import 'package:flutter_application_1/pages/sga_location_success.dart';
 import 'package:flutter_application_1/pages/sga_location_unified_logic.dart';
@@ -83,6 +85,25 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
   /// destino y pasarlas al picker. Se piden una vez por stock.
   final Map<int, List<Map<String, dynamic>>> _preferredByStock = {};
 
+  /// Cross docking: lotes de kit del almacén origen (`kits/stock/list`).
+  List<dynamic> _kitStocks = [];
+  bool _loadingKits = false;
+
+  /// Cross docking: kits a trasladar por lote (clave: kit_stock_id).
+  Map<int, int> _selectedKits = {};
+  final Map<int, TextEditingController> _kitQtyControllers = {};
+
+  /// Kit elegido al leer un código (search-by-code → `kits`): filtra los
+  /// lotes de kit y oculta el listado de artículos. {id, label}
+  Map<String, dynamic>? _kitFilter;
+
+  /// Ubicación interna (paso 3): destino, preferentes y cantidad por lote de
+  /// kit (clave: kit_stock_id). Igual que los artículos, en mapas aparte para
+  /// no mezclar ids de stock de artículo con ids de lote de kit.
+  final Map<int, Map<String, dynamic>> _kitDestSlot = {};
+  final Map<int, List<Map<String, dynamic>>> _kitPreferred = {};
+  final Map<int, TextEditingController> _kitStep3Ctrls = {};
+
   @override
   void initState() {
     super.initState();
@@ -100,6 +121,12 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
     for (final c in _qtyControllers.values) {
       c.dispose();
     }
+    for (final c in _kitQtyControllers.values) {
+      c.dispose();
+    }
+    for (final c in _kitStep3Ctrls.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -109,8 +136,19 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       c.dispose();
     }
     _qtyControllers.clear();
+    for (final c in _kitQtyControllers.values) {
+      c.dispose();
+    }
+    _kitQtyControllers.clear();
+    for (final c in _kitStep3Ctrls.values) {
+      c.dispose();
+    }
+    _kitStep3Ctrls.clear();
     setState(() {
       _currentStep = 0;
+      _kitStocks = [];
+      _selectedKits = {};
+      _kitFilter = null;
       _selectedWarehouse = null;
       _selectedDestWarehouse = null;
       _stocks = [];
@@ -128,6 +166,8 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       _internalUnits = 0;
       _destSlotByStock.clear();
       _preferredByStock.clear();
+      _kitDestSlot.clear();
+      _kitPreferred.clear();
       _plateController.clear();
       _dateTimeController.clear();
       _observationsController.clear();
@@ -147,7 +187,15 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       _selectedQuantities = {};
       _destSlotByStock.clear();
       _preferredByStock.clear();
+      _kitDestSlot.clear();
+      _kitPreferred.clear();
+      _kitStocks = [];
+      _selectedKits = {};
+      _kitFilter = null;
     });
+    for (final c in _kitQtyControllers.values) {
+      c.clear();
+    }
     if (v != null) _fetchDueArticles();
   }
 
@@ -192,6 +240,37 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loadingDueArticles = false);
+    }
+  }
+
+  /// Lotes de kit (con stock) del almacén: en cross docking se eligen para el
+  /// traslado; en ubicación interna se reubican uno a uno (TOBALINA-1037).
+  Future<void> _fetchKitStocks() async {
+    if (_selectedWarehouse == null) return;
+    setState(() => _loadingKits = true);
+    try {
+      final res = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath: 'api/v1/sga/kits/stock/list?warehouse_id=$_selectedWarehouse',
+        loader: false,
+      );
+      final raw = res is Map ? res['data'] : null;
+      final List data = raw is List
+          ? raw
+          : (raw is Map && raw['data'] is List ? raw['data'] : []);
+      if (!mounted) return;
+      setState(() {
+        _kitStocks = data
+            .whereType<Map>()
+            .where((k) => ((k['quantity'] as num?) ?? 0) > 0)
+            .toList();
+        // Quitar selecciones de lotes que ya no existen.
+        final ids = _kitStocks.map((k) => k['id']).toSet();
+        _selectedKits.removeWhere((id, _) => !ids.contains(id));
+      });
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingKits = false);
     }
   }
 
@@ -337,6 +416,67 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
     }
   }
 
+  /// Reubica un lote de kit (`POST kits/stock/transfer`) y muestra la misma
+  /// confirmación que un artículo.
+  Future<void> _handleSubmitInternalKit({
+    required String quantity,
+    required Map kitStock,
+    required num saved,
+    required Map destSlot,
+  }) async {
+    final quantityNum = double.tryParse(quantity.trim()) ?? 0.0;
+    if (quantityNum <= 0) return;
+    final kitStockId = kitStock['id'] as int;
+    try {
+      await GetHttpClientCustom().postDio(
+        context: context,
+        urlPath: 'api/v1/sga/kits/stock/transfer',
+        jsonData: FormData.fromMap({
+          'kit_stock_id': kitStockId,
+          'quantity': quantityNum,
+          'to_slot_id': destSlot['id'],
+        }),
+      );
+      if (!mounted) return;
+      setState(() {
+        _internalMoves++;
+        _internalUnits += quantityNum.toInt();
+        final newSaved = saved - quantityNum;
+        _kitStep3Ctrls[kitStockId]?.text = newSaved.toInt().toString();
+        final idx = _kitStocks.indexWhere((k) => k['id'] == kitStockId);
+        if (idx >= 0) {
+          _kitStocks[idx]['quantity'] =
+              ((_kitStocks[idx]['quantity'] as num?) ?? 0) - quantityNum;
+        }
+        if (newSaved <= 0) {
+          _selectedKits.remove(kitStockId);
+          _kitDestSlot.remove(kitStockId);
+          _kitQtyControllers[kitStockId]?.clear();
+        } else {
+          _selectedKits[kitStockId] = newSaved.toInt();
+        }
+      });
+      final kit = (kitStock['kit'] as Map?) ?? {};
+      final originSlotMap = kitStock['slot'] as Map?;
+      await SgaLocationMoveDialog.show(
+        context,
+        details: [
+          MapEntry('Kit', kit['name']?.toString() ?? ''),
+          MapEntry('Código', kit['sku_code']?.toString() ?? ''),
+          MapEntry('Cantidad', '${quantityNum.toInt()}'),
+          MapEntry('Origen', originSlotMap?['code']?.toString() ?? ''),
+          MapEntry('Destino', destSlot['code']?.toString() ?? ''),
+        ],
+      );
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          snackBarFinalError(errorMessage(e)),
+        );
+      }
+    }
+  }
+
   /// Pide las ubicaciones preferentes de cada stock seleccionado (mismo
   /// almacén y centro de coste que el slot origen, sin el propio slot
   /// origen) y preselecciona la primera como destino si el operario aún no
@@ -378,14 +518,54 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
         });
       } catch (_) {}
     }));
+
+    // Kits seleccionados: preferentes del kit (TOBALINA-1037).
+    final pendingKits = _kitStocks
+        .whereType<Map>()
+        .where((k) =>
+            _selectedKits.containsKey(k['id'] as int) &&
+            !_kitPreferred.containsKey(k['id'] as int))
+        .toList();
+    await Future.wait(pendingKits.map((kitStock) async {
+      final kitStockId = kitStock['id'] as int;
+      final kitId = kitStock['kit_id'] ?? (kitStock['kit'] as Map?)?['id'];
+      final costCenter = kitStock['cost_center']?.toString().trim() ?? '';
+      try {
+        final res = await GetHttpClientCustom().getDio(
+          context: context,
+          urlPath: 'api/v1/sga/kits/$kitId/preferred-slots'
+              '?warehouse_id=$_selectedWarehouse'
+              '&cost_center=${Uri.encodeQueryComponent(costCenter)}'
+              '&exclude_slot_id=${kitStock['slot_id']}',
+          loader: false,
+        );
+        final raw = res is Map ? res['data'] : null;
+        final list = raw is List
+            ? raw
+                .whereType<Map>()
+                .where((e) => e['id'] != null)
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList()
+            : <Map<String, dynamic>>[];
+        if (!mounted) return;
+        setState(() {
+          _kitPreferred[kitStockId] = list;
+          if (list.isNotEmpty && !_kitDestSlot.containsKey(kitStockId)) {
+            _kitDestSlot[kitStockId] = list.first;
+          }
+        });
+      } catch (_) {}
+    }));
   }
 
   /// Picker de slot destino del traslado interno (mismo filtro que siempre),
   /// con las preferentes del stock arriba.
-  Future<Map?> _pickInternalDestSlot(Map stock) {
+  Future<Map?> _pickInternalDestSlot(Map stock, {bool kit = false}) {
     final stockId = stock['id'] as int;
-    final slotCostCenter =
-        (stock['slot'] as Map?)?['cost_center']?.toString().trim() ?? '';
+    // El lote de kit lleva su propio centro de coste; el artículo, el del slot.
+    final slotCostCenter = kit
+        ? (stock['cost_center']?.toString().trim() ?? '')
+        : ((stock['slot'] as Map?)?['cost_center']?.toString().trim() ?? '');
     final fetchingSlots = StringBuffer(
         'api/v1/sga/location/slots/list?paginate=15&warehouse_id=$_selectedWarehouse');
     if (slotCostCenter.isNotEmpty) {
@@ -399,19 +579,23 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
         warehouseId: _selectedWarehouse,
         fetchingSlots: fetchingSlots.toString(),
         excludeSlotId: stock['slot_id'],
-        preferredSlots: _preferredByStock[stockId] ?? const [],
+        preferredSlots:
+            (kit ? _kitPreferred[stockId] : _preferredByStock[stockId]) ??
+                const [],
       ),
     );
   }
 
   /// Fila "Destino" del traslado interno (estilo de la tarjeta de picking).
-  Widget _buildInternalDestRow(Map stock, Color primary) {
+  Widget _buildInternalDestRow(Map stock, Color primary, {bool kit = false}) {
     final stockId = stock['id'] as int;
-    final dest = _destSlotByStock[stockId];
+    final destMap = kit ? _kitDestSlot : _destSlotByStock;
+    final prefMap = kit ? _kitPreferred : _preferredByStock;
+    final dest = destMap[stockId];
     final hasDest = dest != null;
     Map? preferred;
     if (dest != null) {
-      for (final p in _preferredByStock[stockId] ?? const []) {
+      for (final p in prefMap[stockId] ?? const []) {
         if (p['id'] == dest['id']) {
           preferred = p;
           break;
@@ -470,10 +654,10 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
           ),
           GestureDetector(
             onTap: () async {
-              final picked = await _pickInternalDestSlot(stock);
+              final picked = await _pickInternalDestSlot(stock, kit: kit);
               if (picked == null || !mounted) return;
-              setState(() => _destSlotByStock[stockId] =
-                  Map<String, dynamic>.from(picked));
+              setState(
+                  () => destMap[stockId] = Map<String, dynamic>.from(picked));
             },
             child: Text(
               hasDest ? 'Cambiar' : 'Seleccionar',
@@ -496,17 +680,24 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       'datetime': _dateTimeController.text.trim(),
       'slot_id': slotId,
       'observations': _observationsController.text.trim(),
-      'articles': _selectedQuantities.entries.map((entry) {
-        final stock =
-            _stocks.firstWhere((s) => s['id'] == entry.key, orElse: () => {});
-        final costCenter =
-            (stock['slot'] as Map?)?['cost_center']?.toString().trim() ?? '';
-        return {
-          'stock_id': entry.key,
-          'quantity': entry.value,
-          'cost_center': costCenter,
-        };
-      }).toList(),
+      // Lotes de kit: una orden de traslado por lote en el mismo group_uuid.
+      if (_selectedKits.isNotEmpty)
+        'kits': _selectedKits.entries
+            .map((e) => {'kit_stock_id': e.key, 'quantity': e.value})
+            .toList(),
+      // `articles` es opcional si van kits (traslado solo de kits).
+      if (_selectedQuantities.isNotEmpty)
+        'articles': _selectedQuantities.entries.map((entry) {
+          final stock =
+              _stocks.firstWhere((s) => s['id'] == entry.key, orElse: () => {});
+          final costCenter =
+              (stock['slot'] as Map?)?['cost_center']?.toString().trim() ?? '';
+          return {
+            'stock_id': entry.key,
+            'quantity': entry.value,
+            'cost_center': costCenter,
+          };
+        }).toList(),
       'group_uuid': _qrData,
     });
     try {
@@ -522,6 +713,8 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
         final articles = _selectedQuantities.length;
         final units =
             _selectedQuantities.values.fold<int>(0, (sum, qty) => sum + qty);
+        final kitUnits =
+            _selectedKits.values.fold<int>(0, (sum, qty) => sum + qty);
         await _showSuccess(
           title: 'Cross docking creado',
           message: 'La orden pasará a estado Recibido cuando el almacén de '
@@ -531,6 +724,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
             MapEntry('Destino', _warehouseName(_selectedDestWarehouse)),
             MapEntry('Artículos', '$articles'),
             MapEntry('Unidades', '$units'),
+            if (kitUnits > 0) MapEntry('Kits', '$kitUnits'),
             MapEntry('Matrícula', _plateController.text.trim()),
             MapEntry('Salida', _dateTimeController.text.trim()),
             MapEntry('ID de transferencia', _qrData ?? ''),
@@ -588,6 +782,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
         selectedDestWarehouse: _selectedDestWarehouse,
         selectedQuantities: _selectedQuantities,
         qrConfirmed: _qrConfirmed,
+        selectedKitsCount: _selectedKits.length,
       );
 
   bool get _anySelectedExceedsStock => _stocks.any((stock) {
@@ -606,6 +801,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       selectedQuantities: _selectedQuantities,
       tipo: _tipo,
       canSubmitCrossValue: _canSubmitCross,
+      selectedKitsCount: _selectedKits.length,
     );
   }
 
@@ -631,6 +827,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
 
   Future<void> _onStepContinue() async {
     if (_currentStep == 0) {
+      _fetchKitStocks();
       await _fetchStocks();
       setState(() => _currentStep = 1);
     } else if (_currentStep == 1) {
@@ -711,6 +908,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       widgetList: [
         if (_loadingOptions ||
             _loadingStocks ||
+            _loadingKits ||
             _loadingSubmit ||
             _loadingDueArticles)
           const LinearProgressIndicator(),
@@ -775,7 +973,10 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
             if (_currentStep > 0) {
               final next = _currentStep - 1;
               setState(() => _currentStep = next);
-              if (next == 1) _fetchStocks();
+              if (next == 1) {
+                _fetchStocks();
+                _fetchKitStocks();
+              }
             }
           },
           steps: [
@@ -896,6 +1097,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       _searchQuery = '';
       _searchCtrl.clear();
       _articleFilter = null;
+      _kitFilter = null;
     });
     _fetchStocks();
   }
@@ -912,6 +1114,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
 
     setState(() => _searchingCode = true);
     List<Map<String, dynamic>> articles = [];
+    List<Map<String, dynamic>> kits = [];
     try {
       final res = await GetHttpClientCustom().getDio(
         context: context,
@@ -919,6 +1122,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
             'api/v1/sga/articles/search-by-code?code=${Uri.encodeComponent(code.trim())}',
         loader: false,
       );
+      kits = sgaKitsFromSearchResponse(res);
       final data = res is Map ? res['data'] : res;
       if (data is List) {
         for (final r in data) {
@@ -944,6 +1148,11 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
       if (mounted) setState(() => _searchingCode = false);
     }
     if (!mounted) return;
+
+    if (articles.isEmpty && kits.isNotEmpty) {
+      await _onKitScanned(kits);
+      return;
+    }
 
     if (articles.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -973,10 +1182,259 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
     _searchTimer?.cancel();
     setState(() {
       _articleFilter = chosen;
+      _kitFilter = null;
       _searchQuery = '';
       _searchCtrl.clear();
     });
     _fetchStocks();
+  }
+
+  /// El código leído es de un kit (sin artículo). En cross docking se filtra
+  /// el listado por ese kit para elegir sus lotes; en traslado interno se
+  /// muestra el kit (receta y stock por hueco) con la opción de reubicarlo.
+  Future<void> _onKitScanned(List<Map<String, dynamic>> kits) async {
+    var chosen = kits.first;
+    if (kits.length > 1) {
+      final picked = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: const Text('Varios kits con ese código'),
+          children: kits
+              .map((k) => SimpleDialogOption(
+                    onPressed: () => Navigator.pop(ctx, k),
+                    child: Text(_kitLabel((k['kit'] as Map?) ?? {})),
+                  ))
+              .toList(),
+        ),
+      );
+      if (picked == null || !mounted) return;
+      chosen = picked;
+    }
+    final kit = (chosen['kit'] as Map?) ?? {};
+    _searchTimer?.cancel();
+    setState(() {
+      _kitFilter = {'id': kit['id'], 'label': _kitLabel(kit)};
+      _articleFilter = null;
+      _searchQuery = '';
+      _searchCtrl.clear();
+    });
+    await _fetchKitStocks();
+    if (!mounted) return;
+    if (_visibleKitStocks.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(
+          'El kit "${_kitLabel(kit)}" no tiene stock en este almacén'));
+    }
+  }
+
+  String _kitLabel(Map kit) => [
+        kit['sku_code']?.toString() ?? '',
+        kit['name']?.toString() ?? '',
+      ].where((e) => e.isNotEmpty).join(' — ');
+
+  /// Lotes de kit visibles en cross docking: por kit leído, por búsqueda
+  /// (nombre, SKU o hueco) o, sin filtro, todos. Un filtro por artículo los
+  /// oculta salvo los ya seleccionados.
+  List<dynamic> get _visibleKitStocks {
+    final q = _searchQuery.trim().toLowerCase();
+    return _kitStocks.where((k) {
+      final id = k['id'];
+      if (_selectedKits.containsKey(id)) return true;
+      final kit = (k['kit'] as Map?) ?? {};
+      if (_kitFilter != null) {
+        return '${k['kit_id'] ?? kit['id']}' == '${_kitFilter!['id']}';
+      }
+      if (_articleFilter != null) return false;
+      if (q.isEmpty) return true;
+      final slot = (k['slot'] as Map?) ?? {};
+      return [kit['name'], kit['sku_code'], slot['code']]
+          .any((v) => (v?.toString().toLowerCase() ?? '').contains(q));
+    }).toList();
+  }
+
+  Widget _buildKitsSection(Color primary) {
+    final kits = _visibleKitStocks;
+    if (!_loadingKits && kits.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 8),
+          child: Row(
+            children: [
+              Icon(Icons.all_inbox_outlined, size: 16, color: primary),
+              const SizedBox(width: 6),
+              Text('Kits',
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: primary)),
+              if (_loadingKits) ...[
+                const SizedBox(width: 8),
+                const SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: CircularProgressIndicator(strokeWidth: 2)),
+              ],
+            ],
+          ),
+        ),
+        ...kits.map((k) => _buildKitCard(k as Map, primary)),
+        if (_kitFilter == null) const Divider(height: 20),
+      ],
+    );
+  }
+
+  Widget _buildKitCard(Map kitStock, Color primary) {
+    final kitStockId = kitStock['id'] as int;
+    final kit = (kitStock['kit'] as Map?) ?? {};
+    final slot = (kitStock['slot'] as Map?) ?? {};
+    final extractions = kitStock['extractions'];
+    final incomplete = kitStock['is_incomplete'] == true ||
+        (extractions is List && extractions.isNotEmpty);
+    final stockQty = (kitStock['quantity'] as num?)?.toInt() ?? 0;
+    final qty = _selectedKits[kitStockId] ?? 0;
+    final isSelected = qty > 0;
+    final ctrl = _kitQtyControllers[kitStockId] ??
+        TextEditingController(text: qty > 0 ? qty.toString() : '');
+    _kitQtyControllers[kitStockId] = ctrl;
+    final sku = kit['sku_code']?.toString() ?? '';
+    final slotCode = slot['code']?.toString() ?? '';
+    final slotDen = slot['denominacion']?.toString() ?? '';
+
+    void setQty(int n) {
+      setState(() {
+        if (n <= 0) {
+          _selectedKits.remove(kitStockId);
+          ctrl.clear();
+        } else {
+          final clamped = SgaLocationUnifiedLogic.clampQuantity(n, stockQty);
+          _selectedKits[kitStockId] = clamped;
+          if (ctrl.text != clamped.toString()) {
+            ctrl.text = clamped.toString();
+            ctrl.selection = TextSelection.fromPosition(
+              TextPosition(offset: ctrl.text.length),
+            );
+          }
+        }
+      });
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(
+          color: isSelected ? primary : Colors.grey.shade200,
+          width: isSelected ? 1.5 : 1,
+        ),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text('KIT',
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: primary)),
+              ),
+              if (sku.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                Text(sku,
+                    style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey)),
+              ],
+              const Spacer(),
+              if (incomplete) const SgaKitIncompleteBadge(),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(kit['name']?.toString() ?? '—',
+              style:
+                  const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 2),
+          Text(
+            '$stockQty disponibles · Slot $slotCode'
+            '${slotDen.isNotEmpty ? ' · $slotDen' : ''}',
+            style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text('Kits',
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+              const Spacer(),
+              Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _QtyBtn(
+                      label: '−',
+                      enabled: qty > 0,
+                      primary: primary,
+                      onTap: () => setQty(qty - 1),
+                    ),
+                    SizedBox(
+                      width: 72,
+                      child: TextField(
+                        controller: ctrl,
+                        textAlign: TextAlign.center,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly
+                        ],
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600),
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.symmetric(vertical: 8),
+                          isDense: true,
+                        ),
+                        onChanged: (v) => setQty(int.tryParse(v) ?? 0),
+                      ),
+                    ),
+                    _QtyBtn(
+                      label: '+',
+                      enabled: qty < stockQty,
+                      primary: primary,
+                      onTap: () => setQty(qty + 1),
+                    ),
+                  ],
+                ),
+              ),
+              if (isSelected) ...[
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () => setQty(0),
+                  child: CircleAvatar(
+                    radius: 12,
+                    backgroundColor: Colors.grey.shade100,
+                    child:
+                        const Icon(Icons.close, size: 14, color: Colors.grey),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Step _buildStep1(Color primary) {
@@ -1047,8 +1505,19 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
               ),
             ),
 
+          if (_kitFilter != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: InputChip(
+                avatar: const Icon(Icons.all_inbox_outlined, size: 18),
+                label: Text('Kit: ${_kitFilter!['label'] ?? ''}',
+                    overflow: TextOverflow.ellipsis),
+                onDeleted: _clearSearch,
+              ),
+            ),
+
           // Selection badge
-          if (_selectedQuantities.isNotEmpty)
+          if (_selectedQuantities.isNotEmpty || _selectedKits.isNotEmpty)
             Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1063,7 +1532,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
                     radius: 11,
                     backgroundColor: primary,
                     child: Text(
-                      '${_selectedQuantities.length}',
+                      '${_selectedQuantities.length + _selectedKits.length}',
                       style: const TextStyle(
                           color: Colors.white,
                           fontSize: 11,
@@ -1072,7 +1541,10 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '${_selectedQuantities.length} artículo(s) seleccionado(s)',
+                    _selectedKits.isEmpty
+                        ? '${_selectedQuantities.length} artículo(s) seleccionado(s)'
+                        : '${_selectedQuantities.length} artículo(s) y '
+                            '${_selectedKits.length} lote(s) de kit',
                     style: TextStyle(
                         color: primary,
                         fontSize: 12.5,
@@ -1082,7 +1554,12 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
               ),
             ),
 
-          if (_loadingStocks)
+          // Lotes de kit del almacén (cross docking y ubicación interna).
+          _buildKitsSection(primary),
+
+          if (_kitFilter != null)
+            const SizedBox.shrink()
+          else if (_loadingStocks)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
               child: Center(child: CircularProgressIndicator()),
@@ -1099,7 +1576,8 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
             ...filtered.map((stock) => _buildArticleCard(stock, primary)),
 
           // Plegado: desplegar el resto del listado.
-          if (!_loadingStocks &&
+          if (_kitFilter == null &&
+              !_loadingStocks &&
               _stocksCollapsed &&
               _filteredStocks.length > filtered.length)
             Padding(
@@ -1113,7 +1591,8 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
                 ),
               ),
             ),
-          if (!_loadingStocks &&
+          if (_kitFilter == null &&
+              !_loadingStocks &&
               _showAllStocks &&
               _searchQuery.trim().isEmpty &&
               _articleFilter == null)
@@ -1128,7 +1607,10 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
                 ),
               ),
             ),
-          if (_hasMore && !_loadingStocks && !_stocksCollapsed)
+          if (_kitFilter == null &&
+              _hasMore &&
+              !_loadingStocks &&
+              !_stocksCollapsed)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: SizedBox(
@@ -1395,43 +1877,224 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
     final selectedStocks = _stocks
         .where((s) => _selectedQuantities.containsKey(s['id'] as int))
         .toList();
+    final selectedKitStocks = _kitStocks
+        .whereType<Map>()
+        .where((k) => _selectedKits.containsKey(k['id'] as int))
+        .toList();
 
-    if (selectedStocks.isEmpty) {
+    if (selectedStocks.isEmpty && selectedKitStocks.isEmpty) {
       return const Text('Sin artículos seleccionados');
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: selectedStocks.map((stock) {
-        final stockId = stock['id'] as int;
-        final article = stock['article'] as Map?;
-        final slot = stock['slot'] as Map?;
-        final shortDesc = article?['short_desc']?.toString() ?? '';
-        final articleCode = article?['sku_code']?.toString() ?? '';
-        final slotCode = slot?['code']?.toString() ?? '';
-        final slotDenominacion = slot?['denominacion']?.toString() ?? '';
-        final slotNave = slot?['nave']?.toString() ?? '';
-        final slotPasillo = slot?['pasillo']?.toString() ?? '';
-        final slotAltura = slot?['altura']?.toString() ?? '';
-        final slotProfundidad = slot?['profundidad']?.toString() ?? '';
-        final saved = _selectedQuantities[stockId] ?? 0;
-        final ctrl = _qtyControllers[stockId] ??
-            TextEditingController(text: saved.toString());
-        _qtyControllers[stockId] = ctrl;
-        if (ctrl.text != saved.toString()) ctrl.text = saved.toString();
+      children: [
+        ...selectedStocks.map((stock) {
+          final stockId = stock['id'] as int;
+          final article = stock['article'] as Map?;
+          final slot = stock['slot'] as Map?;
+          final shortDesc = article?['short_desc']?.toString() ?? '';
+          final articleCode = article?['sku_code']?.toString() ?? '';
+          final slotCode = slot?['code']?.toString() ?? '';
+          final slotDenominacion = slot?['denominacion']?.toString() ?? '';
+          final slotNave = slot?['nave']?.toString() ?? '';
+          final slotPasillo = slot?['pasillo']?.toString() ?? '';
+          final slotAltura = slot?['altura']?.toString() ?? '';
+          final slotProfundidad = slot?['profundidad']?.toString() ?? '';
+          final saved = _selectedQuantities[stockId] ?? 0;
+          final ctrl = _qtyControllers[stockId] ??
+              TextEditingController(text: saved.toString());
+          _qtyControllers[stockId] = ctrl;
+          if (ctrl.text != saved.toString()) ctrl.text = saved.toString();
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: Colors.grey.shade200),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: Colors.grey.shade200),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (articleCode.isNotEmpty)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      articleCode,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey,
+                      ),
+                    ),
+                  ),
+                Text(shortDesc,
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w600)),
+                Text('Disponible: $saved',
+                    style:
+                        TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                const SizedBox(height: 8),
+                if (slot != null)
+                  Container(
+                    width: double.infinity,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: primary.withOpacity(0.04),
+                      border: Border.all(color: primary.withOpacity(0.15)),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 4,
+                      children: [
+                        if (slotCode.isNotEmpty)
+                          _SlotChip(label: 'Código', value: slotCode),
+                        if (slotDenominacion.isNotEmpty)
+                          _SlotChip(
+                              label: 'Denominación', value: slotDenominacion),
+                        if (slotNave.isNotEmpty)
+                          _SlotChip(label: 'Nave', value: slotNave),
+                        if (slotPasillo.isNotEmpty)
+                          _SlotChip(label: 'Pasillo', value: slotPasillo),
+                        if (slotAltura.isNotEmpty)
+                          _SlotChip(label: 'Altura', value: slotAltura),
+                        if (slotProfundidad.isNotEmpty)
+                          _SlotChip(
+                              label: 'Profundidad', value: slotProfundidad),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 10),
+                _buildInternalDestRow(stock, primary),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: ctrl,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly
+                        ],
+                        decoration: InputDecoration(
+                          labelText: 'Cantidad',
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          isDense: true,
+                        ),
+                        onChanged: (v) {
+                          final n = int.tryParse(v);
+                          if (n == null) return;
+                          if (n > saved) {
+                            ctrl.text = saved.toString();
+                            ctrl.selection = TextSelection.fromPosition(
+                              TextPosition(offset: ctrl.text.length),
+                            );
+                          } else {
+                            setState(() => _selectedQuantities[stockId] = n);
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    ElevatedButton(
+                      onPressed: () async {
+                        // Con destino ya elegido (o preferente) se guarda
+                        // directamente; si no, se elige y se guarda.
+                        final slot = _destSlotByStock[stockId] ??
+                            await _pickInternalDestSlot(stock);
+                        if (slot == null || !mounted) return;
+                        await _handleSubmitInternal(
+                          quantity: ctrl.text,
+                          stock: stock,
+                          saved: saved.toDouble(),
+                          destSlot: slot,
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                      child: const Text('Guardar'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }),
+        ...selectedKitStocks.map((k) => _buildInternalKitItem(k, primary)),
+      ],
+    );
+  }
+
+  /// Tarjeta del paso 3 de ubicación interna para un lote de kit: misma
+  /// estructura que la de un artículo (código, nombre, disponible, slot origen,
+  /// destino con preferentes, cantidad y Guardar).
+  Widget _buildInternalKitItem(Map kitStock, Color primary) {
+    final kitStockId = kitStock['id'] as int;
+    final kit = (kitStock['kit'] as Map?) ?? {};
+    final slot = kitStock['slot'] as Map?;
+    final extractions = kitStock['extractions'];
+    final incomplete = kitStock['is_incomplete'] == true ||
+        (extractions is List && extractions.isNotEmpty);
+    final name = kit['name']?.toString() ?? '';
+    final sku = kit['sku_code']?.toString() ?? '';
+    final slotCode = slot?['code']?.toString() ?? '';
+    final slotDenominacion = slot?['denominacion']?.toString() ?? '';
+    final slotNave = slot?['nave']?.toString() ?? '';
+    final slotPasillo = slot?['pasillo']?.toString() ?? '';
+    final slotAltura = slot?['altura']?.toString() ?? '';
+    final slotProfundidad = slot?['profundidad']?.toString() ?? '';
+    final saved = _selectedKits[kitStockId] ?? 0;
+    final ctrl = _kitStep3Ctrls[kitStockId] ??
+        TextEditingController(text: saved.toString());
+    _kitStep3Ctrls[kitStockId] = ctrl;
+    if (ctrl.text != saved.toString()) ctrl.text = saved.toString();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              if (articleCode.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(bottom: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text('KIT',
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: primary)),
+              ),
+              if (sku.isNotEmpty) ...[
+                const SizedBox(width: 6),
                 Container(
                   margin: const EdgeInsets.only(bottom: 4),
                   padding:
@@ -1441,7 +2104,7 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
-                    articleCode,
+                    sku,
                     style: const TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 10.5,
@@ -1450,103 +2113,102 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
                     ),
                   ),
                 ),
-              Text(shortDesc,
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w600)),
-              Text('Disponible: $saved',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-              const SizedBox(height: 8),
-              if (slot != null)
-                Container(
-                  width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: primary.withOpacity(0.04),
-                    border: Border.all(color: primary.withOpacity(0.15)),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Wrap(
-                    spacing: 12,
-                    runSpacing: 4,
-                    children: [
-                      if (slotCode.isNotEmpty)
-                        _SlotChip(label: 'Código', value: slotCode),
-                      if (slotDenominacion.isNotEmpty)
-                        _SlotChip(
-                            label: 'Denominación', value: slotDenominacion),
-                      if (slotNave.isNotEmpty)
-                        _SlotChip(label: 'Nave', value: slotNave),
-                      if (slotPasillo.isNotEmpty)
-                        _SlotChip(label: 'Pasillo', value: slotPasillo),
-                      if (slotAltura.isNotEmpty)
-                        _SlotChip(label: 'Altura', value: slotAltura),
-                      if (slotProfundidad.isNotEmpty)
-                        _SlotChip(label: 'Profundidad', value: slotProfundidad),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 10),
-              _buildInternalDestRow(stock, primary),
-              const SizedBox(height: 10),
-              Row(
+              ],
+              const Spacer(),
+              if (incomplete) const SgaKitIncompleteBadge(),
+            ],
+          ),
+          Text(name,
+              style:
+                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          Text('Disponible: $saved',
+              style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+          const SizedBox(height: 8),
+          if (slot != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: primary.withOpacity(0.04),
+                border: Border.all(color: primary.withOpacity(0.15)),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 4,
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: ctrl,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: InputDecoration(
-                        labelText: 'Cantidad',
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8)),
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 10),
-                        isDense: true,
-                      ),
-                      onChanged: (v) {
-                        final n = int.tryParse(v);
-                        if (n == null) return;
-                        if (n > saved) {
-                          ctrl.text = saved.toString();
-                          ctrl.selection = TextSelection.fromPosition(
-                            TextPosition(offset: ctrl.text.length),
-                          );
-                        } else {
-                          setState(() => _selectedQuantities[stockId] = n);
-                        }
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  ElevatedButton(
-                    onPressed: () async {
-                      // Con destino ya elegido (o preferente) se guarda
-                      // directamente; si no, se elige y se guarda.
-                      final slot = _destSlotByStock[stockId] ??
-                          await _pickInternalDestSlot(stock);
-                      if (slot == null || !mounted) return;
-                      await _handleSubmitInternal(
-                        quantity: ctrl.text,
-                        stock: stock,
-                        saved: saved.toDouble(),
-                        destSlot: slot,
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                    ),
-                    child: const Text('Guardar'),
-                  ),
+                  if (slotCode.isNotEmpty)
+                    _SlotChip(label: 'Código', value: slotCode),
+                  if (slotDenominacion.isNotEmpty)
+                    _SlotChip(label: 'Denominación', value: slotDenominacion),
+                  if (slotNave.isNotEmpty)
+                    _SlotChip(label: 'Nave', value: slotNave),
+                  if (slotPasillo.isNotEmpty)
+                    _SlotChip(label: 'Pasillo', value: slotPasillo),
+                  if (slotAltura.isNotEmpty)
+                    _SlotChip(label: 'Altura', value: slotAltura),
+                  if (slotProfundidad.isNotEmpty)
+                    _SlotChip(label: 'Profundidad', value: slotProfundidad),
                 ],
+              ),
+            ),
+          const SizedBox(height: 10),
+          _buildInternalDestRow(kitStock, primary, kit: true),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: ctrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                    labelText: 'Cantidad',
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    isDense: true,
+                  ),
+                  onChanged: (v) {
+                    final n = int.tryParse(v);
+                    if (n == null) return;
+                    if (n > saved) {
+                      ctrl.text = saved.toString();
+                      ctrl.selection = TextSelection.fromPosition(
+                        TextPosition(offset: ctrl.text.length),
+                      );
+                    } else {
+                      setState(() => _selectedKits[kitStockId] = n);
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton(
+                onPressed: () async {
+                  final dest = _kitDestSlot[kitStockId] ??
+                      await _pickInternalDestSlot(kitStock, kit: true);
+                  if (dest == null || !mounted) return;
+                  await _handleSubmitInternalKit(
+                    quantity: ctrl.text,
+                    kitStock: kitStock,
+                    saved: saved,
+                    destSlot: dest,
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                ),
+                child: const Text('Guardar'),
               ),
             ],
           ),
-        );
-      }).toList(),
+        ],
+      ),
     );
   }
 
@@ -1580,6 +2242,16 @@ class _SgaLocationUnifiedFormState extends State<SgaLocationUnifiedForm> {
 
     final selectedArticles = SgaLocationUnifiedLogic.buildPrintArticles(
         _stocks, _selectedQuantities);
+    for (final k in _kitStocks) {
+      final qty = _selectedKits[k['id']];
+      if (qty == null || qty <= 0) continue;
+      final kit = (k['kit'] as Map?) ?? {};
+      selectedArticles.add({
+        'code': kit['sku_code']?.toString() ?? '',
+        'desc': 'Kit: ${kit['name'] ?? ''}',
+        'qty': qty,
+      });
+    }
 
     final labelStyle = pw.TextStyle(
         fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700);

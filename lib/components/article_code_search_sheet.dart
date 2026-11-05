@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/components/sga_kit_scan_result.dart';
 import 'package:flutter_application_1/final/error_message.dart';
 import 'package:flutter_application_1/interfaces_frontend/sga_article_search.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
@@ -31,6 +32,10 @@ class _ArticleCodeSearchSheetState extends State<ArticleCodeSearchSheet>
   bool _noResults = false;
   String _error = '';
   List<ArticleSearchResult> _results = [];
+
+  /// Kits cuyo SKU coincide con el código (clave `kits` de la respuesta).
+  List<Map<String, dynamic>> _kits = [];
+  String _lastCode = '';
 
   bool _cameraPermissionDenied = false;
   bool _decodingImage = false;
@@ -83,6 +88,8 @@ class _ArticleCodeSearchSheetState extends State<ArticleCodeSearchSheet>
     setState(() {
       _searching = true;
       _results = [];
+      _kits = [];
+      _lastCode = code.trim();
       _error = '';
       _noResults = false;
       _imageDecodeError = '';
@@ -100,9 +107,11 @@ class _ArticleCodeSearchSheetState extends State<ArticleCodeSearchSheet>
       final results = data
           .map((e) => ArticleSearchResult.fromJson(e as Map<String, dynamic>))
           .toList();
+      final kits = sgaKitsFromSearchResponse(response);
       setState(() {
         _results = results;
-        _noResults = results.isEmpty;
+        _kits = kits;
+        _noResults = results.isEmpty && kits.isEmpty;
       });
     } on DioException catch (e) {
       if (!mounted) return;
@@ -437,11 +446,18 @@ class _ArticleCodeSearchSheetState extends State<ArticleCodeSearchSheet>
         ),
       );
     }
-    if (_results.isEmpty) return const SizedBox.shrink();
-    return ListView.builder(
+    if (_results.isEmpty && _kits.isEmpty) return const SizedBox.shrink();
+    return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      itemCount: _results.length,
-      itemBuilder: (_, i) => _ArticleResultCard(result: _results[i]),
+      children: [
+        ..._results.map((r) => _ArticleResultCard(result: r)),
+        // Sin artículo pero con kit: se muestra el kit (receta y stock por
+        // hueco) y se puede trasladar desde aquí.
+        ..._kits.map((k) => SgaKitScanResultCard(
+              result: k,
+              onTransferred: () => _doSearch(_lastCode),
+            )),
+      ],
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/app_bar.dart' show BaseAppBar;
 import 'package:flutter_application_1/components/sga_inventory/add_unexpected_item_dialog.dart';
+import 'package:flutter_application_1/components/sga_inventory/kit_count.dart';
 import 'package:flutter_application_1/components/sga_inventory/slot_search_picker.dart';
 import 'package:flutter_application_1/components/sga_inventory/articles_first_layout.dart';
 import 'package:flutter_application_1/components/sga_inventory/pairs_layout.dart';
@@ -94,11 +95,19 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
       if (!mounted) return;
       _controller!.updateContext(context);
       _controller!.hydrateFromResponse(response);
+      KitInfoCache.addFromResponse(response);
 
       setState(() {
         _response = response;
         _loading = false;
       });
+
+      // Nombres de kits contados como inesperados en otra sesión.
+      if (response.task.includesKits) {
+        KitInfoCache.ensureFor(context, response).then((found) {
+          if (found && mounted) setState(() {});
+        }).catchError((_) {});
+      }
     } on DioException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -247,6 +256,17 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
       return;
     }
 
+    // Solo kits: no hay tarjetas de slot, se registra el kit en el hueco.
+    if (task.itemScope == 'kits') {
+      await _openAddDialogForSlot(SlotSearchResult(
+        id: match.id,
+        code: match.code,
+        denominacion: match.denominacion,
+        dependency: match.dependency,
+      ));
+      return;
+    }
+
     // Slot found in the assigned list → expand its card.
     _highlightSlotId.value = match.id;
     // Reset so the same slot can be re-scanned.
@@ -331,19 +351,68 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
       return;
     }
 
+    if (task.itemScope == 'kits') {
+      await _openAddDialogForSlot(found);
+      return;
+    }
+
     _highlightSlotId.value = match.id;
     Future.delayed(
         const Duration(seconds: 2), () => _highlightSlotId.value = null);
   }
 
-  /// Opens [AddUnexpectedItemDialog] with [slot] preselected.
+  /// Opens [AddUnexpectedItemDialog] with [slot] preselected. Con kits en
+  /// la tarea, abre el alta de kit (solo kits) o pregunta qué se ha
+  /// encontrado (artículos y kits).
   Future<void> _openAddDialogForSlot(SlotSearchResult slot) async {
-    if (_controller == null) return;
+    if (_controller == null || _response == null) return;
+    final kind = await _chooseFoundKind();
+    if (kind == null || !mounted) return;
+    if (kind == 'kit') {
+      await AddUnexpectedKitDialog.show(
+        context,
+        response: _response!,
+        controller: _controller!,
+        preselectedSlot: slot,
+      );
+      return;
+    }
     await AddUnexpectedItemDialog.show(
       context,
       taskId: widget.taskId,
       controller: _controller!,
       preselectedSlot: slot,
+    );
+  }
+
+  /// 'article' | 'kit' según el alcance de la tarea; con ambos, pregunta.
+  Future<String?> _chooseFoundKind() async {
+    final task = _response?.task;
+    if (task == null || !task.includesKits) return 'article';
+    if (!task.includesArticles) return 'kit';
+    return showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(
+              title: Text('¿Qué has encontrado?',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.inventory_2_outlined),
+              title: const Text('Artículo'),
+              onTap: () => Navigator.pop(ctx, 'article'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.all_inbox_outlined),
+              title: const Text('Kit'),
+              onTap: () => Navigator.pop(ctx, 'kit'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -395,6 +464,16 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
 
   Future<void> _openUnexpectedDialog() async {
     if (_controller == null || _response == null) return;
+    final kind = await _chooseFoundKind();
+    if (kind == null || !mounted) return;
+    if (kind == 'kit') {
+      await AddUnexpectedKitDialog.show(
+        context,
+        response: _response!,
+        controller: _controller!,
+      );
+      return;
+    }
     await AddUnexpectedItemDialog.show(
       context,
       taskId: widget.taskId,
@@ -404,6 +483,24 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
 
   Widget _buildBody() {
     final response = _response!;
+    final task = response.task;
+
+    // TOBALINA-1037: tarea solo de kits → lista de kits por hueco.
+    if (task.itemScope == 'kits') {
+      return Column(
+        children: [
+          _TaskSummaryBanner(task: task),
+          Expanded(
+            child: InventoryKitsPanel(
+              response: response,
+              controller: _controller!,
+              readOnly: task.isSubmitted,
+            ),
+          ),
+        ],
+      );
+    }
+
     final Widget layoutBody;
     switch (response.layout) {
       case WorkOrderLayout.slotsFirst:
@@ -421,9 +518,41 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
         layoutBody = PairsLayout(response: response, controller: _controller!);
         break;
     }
+    // Artículos y kits: los kits van en la tarjeta de su slot (layout por
+    // slots); los que no tienen tarjeta, en un panel plegable encima.
+    final kitSlotsInCards = response.layout == WorkOrderLayout.slotsFirst
+        ? response.slots.map((s) => s.id).toSet()
+        : <int>{};
+    final showKitsPanel = task.includesKits &&
+        InventoryKitsPanel.hasContent(
+            response, _controller!, kitSlotsInCards);
+
     return Column(
       children: [
         _TaskSummaryBanner(task: response.task),
+        if (showKitsPanel)
+          Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: ExpansionTile(
+              leading: const Icon(Icons.all_inbox_outlined),
+              title: const Text('Kits',
+                  style: TextStyle(fontWeight: FontWeight.w600)),
+              initiallyExpanded: response.layout != WorkOrderLayout.slotsFirst,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxHeight: MediaQuery.of(context).size.height * 0.4),
+                  child: InventoryKitsPanel(
+                    response: response,
+                    controller: _controller!,
+                    readOnly: task.isSubmitted,
+                    excludeSlotIds: kitSlotsInCards,
+                    shrinkWrap: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
         Expanded(child: layoutBody),
       ],
     );
@@ -503,7 +632,11 @@ class _SgaInventoryWorkOrderState extends State<SgaInventoryWorkOrder> {
                         : 'Sin conexión — restaura la red para añadir hallazgos',
                     child: FloatingActionButton.extended(
                       icon: const Icon(Icons.add_location_alt_outlined),
-                      label: const Text('Añadir artículo encontrado'),
+                      label: Text(task?.itemScope == 'kits'
+                          ? 'Añadir kit encontrado'
+                          : (task?.includesKits ?? false)
+                              ? 'Añadir encontrado'
+                              : 'Añadir artículo encontrado'),
                       onPressed: isOnline ? _openUnexpectedDialog : null,
                       backgroundColor: isOnline
                           ? Theme.of(context).colorScheme.primary
@@ -698,6 +831,7 @@ class _TaskSummaryBanner extends StatelessWidget {
   const _TaskSummaryBanner({required this.task});
 
   String _layoutLabel() {
+    if (task.itemScope == 'kits') return 'Kits';
     if (task.slotScope == 'specific' &&
         task.articleScope == 'specific' &&
         task.mode == 'blind') {

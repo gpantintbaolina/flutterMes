@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_1/components/sga_inventory/add_unexpected_item_dialog.dart';
 import 'package:flutter_application_1/components/sga_inventory/entry_row.dart';
 import 'package:flutter_application_1/components/sga_inventory/inventory_ui_helpers.dart';
+import 'package:flutter_application_1/components/sga_inventory/kit_count.dart';
 import 'package:flutter_application_1/components/sga_inventory/slot_search_picker.dart';
 import 'package:flutter_application_1/interfaces_backend/sga_inventory_task.dart';
 import 'package:flutter_application_1/services/sga_inventory_entries_controller.dart';
@@ -158,10 +159,17 @@ class _SlotCardState extends State<_SlotCard> {
           .add(_seedEntry(widget.controller, widget.response, slot, art));
     }
 
-    final totalCount = preloadedEntries.length + unexpectedEntries.length;
+    // TOBALINA-1037: kits del hueco (lotes planificados + encontrados).
+    final (kitsCounted, kitsTotal) = task.includesKits
+        ? slotKitProgress(widget.response, widget.controller, slot.id)
+        : (0, 0);
+
+    final totalCount =
+        preloadedEntries.length + unexpectedEntries.length + kitsTotal;
     final reported = [...preloadedEntries, ...unexpectedEntries]
-        .where((e) => e.remoteId != null && e.included)
-        .length;
+            .where((e) => e.remoteId != null && e.included)
+            .length +
+        kitsCounted;
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
@@ -232,7 +240,9 @@ class _SlotCardState extends State<_SlotCard> {
                             else if (task.isBlind)
                               _HintPill(
                                 icon: Icons.touch_app_outlined,
-                                text: 'Añade los artículos que encuentres',
+                                text: task.includesArticles
+                                    ? 'Añade los artículos que encuentres'
+                                    : 'Añade los kits que encuentres',
                               )
                             else
                               _HintPill(
@@ -266,6 +276,7 @@ class _SlotCardState extends State<_SlotCard> {
                   Divider(height: 1, color: cs.outline.withValues(alpha: 0.15)),
                   if (preloadedEntries.isEmpty &&
                       unexpectedEntries.isEmpty &&
+                      kitsTotal == 0 &&
                       !widget.readOnly)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
@@ -292,7 +303,43 @@ class _SlotCardState extends State<_SlotCard> {
                       isBlind: task.isBlind,
                       readOnly: widget.readOnly,
                     ),
-                  if (!widget.readOnly)
+                  if (task.includesKits)
+                    ...buildSlotKitRows(
+                      response: widget.response,
+                      controller: widget.controller,
+                      slotId: slot.id,
+                      slotCode: slot.code,
+                      readOnly: widget.readOnly,
+                    ),
+                  if (!widget.readOnly && task.includesKits)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.all_inbox_outlined, size: 18),
+                        label: const Text('Añadir kit a este slot'),
+                        onPressed: () => AddUnexpectedKitDialog.show(
+                          context,
+                          response: widget.response,
+                          controller: widget.controller,
+                          preselectedSlot: SlotSearchResult(
+                            id: slot.id,
+                            code: slot.code,
+                            denominacion: slot.denominacion,
+                            dependency: slot.dependency,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: cs.primary,
+                          side: BorderSide(
+                              color: cs.primary.withValues(alpha: 0.5)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                        ),
+                      ),
+                    ),
+                  if (!widget.readOnly && task.includesArticles)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                       child: OutlinedButton.icon(

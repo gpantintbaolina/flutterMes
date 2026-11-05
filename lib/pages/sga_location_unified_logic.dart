@@ -9,16 +9,18 @@ class SgaLocationUnifiedLogic {
 
   /// `true` cuando se cumplen todos los requisitos para enviar un cross docking:
   /// ambos almacenes seleccionados, al menos un artículo, destino ≠ origen y
-  /// QR confirmado por el usuario.
+  /// QR confirmado por el usuario. [selectedKitsCount] cuenta los lotes de
+  /// kit elegidos: un traslado puede llevar solo kits.
   static bool canSubmitCross({
     required dynamic selectedWarehouse,
     required dynamic selectedDestWarehouse,
     required Map<int, int> selectedQuantities,
     required bool qrConfirmed,
+    int selectedKitsCount = 0,
   }) {
     return selectedDestWarehouse != null &&
         selectedWarehouse != null &&
-        selectedQuantities.isNotEmpty &&
+        (selectedQuantities.isNotEmpty || selectedKitsCount > 0) &&
         selectedDestWarehouse != selectedWarehouse &&
         qrConfirmed;
   }
@@ -26,7 +28,7 @@ class SgaLocationUnifiedLogic {
   /// Determina si el usuario puede avanzar al siguiente paso del `Stepper`.
   ///
   /// - Paso 0: almacén seleccionado.
-  /// - Paso 1: al menos un artículo con cantidad > 0.
+  /// - Paso 1: al menos un artículo (o lote de kit) con cantidad > 0.
   /// - Paso 2 cross: [canSubmitCrossValue] debe ser `true`.
   /// - Paso 2 interno: siempre `false` (el guardado es por artículo).
   static bool canStepContinue({
@@ -35,9 +37,12 @@ class SgaLocationUnifiedLogic {
     required Map<int, int> selectedQuantities,
     required String tipo,
     required bool canSubmitCrossValue,
+    int selectedKitsCount = 0,
   }) {
     if (currentStep == 0) return selectedWarehouse != null;
-    if (currentStep == 1) return selectedQuantities.isNotEmpty;
+    if (currentStep == 1) {
+      return selectedQuantities.isNotEmpty || selectedKitsCount > 0;
+    }
     if (currentStep == 2) {
       return tipo == 'cross' ? canSubmitCrossValue : false;
     }
