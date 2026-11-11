@@ -201,6 +201,49 @@ Future<void> printSgaQrLabel({
   }
 }
 
+/// Igual que [printSgaQrLabel] pero con varias líneas a la vez: el backend
+/// devuelve UN documento con las etiquetas de todos los [ids] (cada una
+/// repetida [copies] veces) y se imprime de una sola vez.
+///
+/// Devuelve `true` si se mandó a imprimir (el usuario no canceló).
+Future<bool> printSgaQrLabels({
+  required BuildContext context,
+  required String type,
+  required List ids,
+  required int copies,
+}) async {
+  try {
+    // `ids[0]=…&ids[1]=…`: PHP no lee `ids=1&ids=2` como array.
+    final query = <String, dynamic>{
+      'type': type,
+      'copies': copies,
+      'auto_print': 0,
+    };
+    for (var i = 0; i < ids.length; i++) {
+      query['ids[$i]'] = ids[i];
+    }
+    final html = await GetHttpClientCustom().getHtmlDio(
+      context: context,
+      urlPath: 'api/v1/sga/labels/qr/print',
+      queryParameters: query,
+    );
+    return await _layoutHtml(html);
+  } on DioException catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        snackBarFinalError(_qrLabelErrorMessage(e)),
+      );
+    }
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        snackBarFinalError('No se pudieron generar las etiquetas QR'),
+      );
+    }
+  }
+  return false;
+}
+
 /// Igual que [printSgaQrLabel] pero para los tipos que se componen con datos
 /// (`payload`) porque el registro todavía no existe, p.ej.
 /// [SgaQrLabelType.crossdockingOrder]: `POST /sga/labels/qr/render` y se
