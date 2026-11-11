@@ -5,6 +5,10 @@
 /// coste. Cada línea se distribuye en su propia pantalla
 /// ([SgaReceptionDistributionDetail]), pudiendo repartirse en varias
 /// llamadas parciales.
+///
+/// Igual que la web, se pueden seleccionar varias líneas para imprimir sus
+/// etiquetas juntas y guardarlas en slot o trasladarlas a otro almacén en
+/// lote ([SgaReceptionBulkDistributionSheet]).
 library;
 
 import 'package:flutter/material.dart';
@@ -17,6 +21,8 @@ import 'package:flutter_application_1/hooks/download_file.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:flutter_application_1/services/sga_my_warehouses.dart';
 import 'package:flutter_application_1/pages/sga_article_providers_logic.dart';
+import 'package:flutter_application_1/pages/sga_reception_bulk_distribution_logic.dart';
+import 'package:flutter_application_1/pages/sga_reception_bulk_distribution_sheet.dart';
 import 'package:flutter_application_1/pages/sga_reception_distribution_detail.dart';
 import 'package:flutter_application_1/pages/sga_reception_distribution_logic.dart';
 
@@ -39,6 +45,9 @@ class _SgaReceptionDistributionListState
   bool _loadingLines = false;
   List<Map<String, dynamic>> _lines = [];
   final Set<dynamic> _printedLineIds = {};
+
+  /// Líneas seleccionadas para las acciones en lote (por id).
+  final Set<dynamic> _selectedIds = {};
 
   /// URL de la foto principal por `article_id` (`null` = el artículo no
   /// tiene fotos). Varias líneas pueden compartir artículo: se pide una vez.
@@ -110,7 +119,11 @@ class _SgaReceptionDistributionListState
         loader: false,
       );
       final raw = (res is Map && res['data'] != null) ? res['data'] : res;
-      setState(() => _lines = SgaReceptionDistributionLogic.parseLines(raw));
+      setState(() {
+        _lines = SgaReceptionDistributionLogic.parseLines(raw);
+        // La selección se pierde al recargar (como en la web).
+        _selectedIds.clear();
+      });
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -251,6 +264,164 @@ class _SgaReceptionDistributionListState
     }
   }
 
+  // ─── Selección múltiple ─────────────────────────────────────────────────
+
+  List<Map<String, dynamic>> get _selectableLines =>
+      _lines.where(SgaReceptionBulkDistributionLogic.isSelectable).toList();
+
+  List<Map<String, dynamic>> get _selectedLines =>
+      _selectableLines.where((l) => _selectedIds.contains(l['id'])).toList();
+
+  void _toggleSelect(Map<String, dynamic> line, bool value) {
+    if (!SgaReceptionBulkDistributionLogic.isSelectable(line)) return;
+    setState(() {
+      if (value) {
+        _selectedIds.add(line['id']);
+      } else {
+        _selectedIds.remove(line['id']);
+      }
+    });
+  }
+
+  void _toggleSelectAll(bool value) {
+    setState(() {
+      _selectedIds.clear();
+      if (value) _selectedIds.addAll(_selectableLines.map((l) => l['id']));
+    });
+  }
+
+  /// Etiquetas de todas las seleccionadas en una sola impresión.
+  Future<void> _printSelected() async {
+    final selected = _selectedLines;
+    if (selected.isEmpty) return;
+    final copies = await SgaQrCopiesDialog.show(context,
+        desc: '${selected.length} líneas seleccionadas');
+    if (copies == null || copies <= 0 || !mounted) return;
+    final ok = await printSgaQrLabels(
+      context: context,
+      type: SgaQrLabelType.distributionLine,
+      ids: selected.map((l) => l['id']).toList(),
+      copies: copies,
+    );
+    if (ok && mounted) {
+      setState(() => _printedLineIds.addAll(selected.map((l) => l['id'])));
+    }
+  }
+
+  Future<void> _openBulk(bool crossdock) async {
+    final selected = _selectedLines;
+    if (selected.isEmpty) return;
+    final saved = await SgaReceptionBulkDistributionSheet.show(context,
+        lines: selected, crossdock: crossdock);
+    if (saved && mounted) _fetchPending();
+  }
+
+  Widget _buildBulkBar(Color primary) {
+    final selectable = _selectableLines;
+    final selected = _selectedLines;
+    final n = selected.length;
+    final allSelected = selectable.isNotEmpty && n == selectable.length;
+    // Misma regla que "Distribuir" en cada tarjeta: QR impreso.
+    final allPrinted =
+        n > 0 && selected.every((l) => _printedLineIds.contains(l['id']));
+    final sameWarehouse =
+        SgaReceptionBulkDistributionLogic.sameWarehouse(selected);
+    final tooMany = n > SgaReceptionBulkDistributionLogic.maxLines;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      decoration: BoxDecoration(
+        color: n > 0 ? primary.withOpacity(0.06) : Colors.transparent,
+        border: Border.all(
+            color: n > 0 ? primary.withOpacity(0.3) : Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Checkbox(
+                value: allSelected ? true : (n > 0 ? null : false),
+                tristate: true,
+                onChanged: selectable.isEmpty
+                    ? null
+                    : (_) => _toggleSelectAll(!allSelected),
+              ),
+              Expanded(
+                child: Text(n > 0 ? '$n seleccionadas' : 'Seleccionar todo',
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+              if (n > 0)
+                TextButton(
+                  onPressed: () => setState(_selectedIds.clear),
+                  child: const Text('Quitar selección'),
+                ),
+            ],
+          ),
+          if (n > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: tooMany ? null : _printSelected,
+                    icon: const Icon(Icons.qr_code_2, size: 16),
+                    label: Text('Imprimir etiquetas ($n)'),
+                  ),
+                  const SizedBox(height: 6),
+                  ElevatedButton.icon(
+                    onPressed:
+                        allPrinted && !tooMany ? () => _openBulk(false) : null,
+                    icon: const Icon(Icons.place_outlined, size: 16),
+                    label: Text('Guardar en slot ($n)'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primary,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: Colors.grey.shade300,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ElevatedButton.icon(
+                    onPressed: sameWarehouse && !tooMany
+                        ? () => _openBulk(true)
+                        : null,
+                    icon: const Icon(Icons.swap_horiz, size: 16),
+                    label: Text('Trasladar a otro almacén ($n)'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.purple.shade700,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: Colors.grey.shade300,
+                    ),
+                  ),
+                  if (tooMany)
+                    _bulkHint('Máximo '
+                        '${SgaReceptionBulkDistributionLogic.maxLines} líneas por lote')
+                  else ...[
+                    if (!allPrinted)
+                      _bulkHint('Imprima el QR de todas las seleccionadas '
+                          'antes de guardar en slot'),
+                    if (!sameWarehouse)
+                      _bulkHint('Para trasladar, todas tienen que ser del '
+                          'mismo almacén de recepción'),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bulkHint(String text) => Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(text,
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+      );
+
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
@@ -328,11 +499,13 @@ class _SgaReceptionDistributionListState
                   style: TextStyle(color: Colors.grey)),
             ),
           )
-        else
+        else ...[
+          if (!_loadingLines) _buildBulkBar(primary),
           Column(
             children:
                 _lines.map((line) => _buildLineCard(line, primary)).toList(),
           ),
+        ],
       ],
     );
   }
@@ -399,8 +572,19 @@ class _SgaReceptionDistributionListState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              if (!done)
+                SizedBox(
+                  width: 32,
+                  height: 24,
+                  child: Checkbox(
+                    value: _selectedIds.contains(line['id']),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onChanged: (v) => _toggleSelect(line, v ?? false),
+                  ),
+                ),
               Expanded(
                 child: sku.isEmpty
                     ? const SizedBox.shrink()
