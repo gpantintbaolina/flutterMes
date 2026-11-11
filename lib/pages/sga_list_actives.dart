@@ -134,7 +134,8 @@ class _SgaListActivesState extends State<SgaListActives> {
         }),
       );
       if (mounted) {
-        snackBarFinalSucessFull(context: context, e: 'Personal actualizado');
+        snackBarFinalSucessFull(
+            context: context, e: 'Tarjeta vinculada a la persona');
         Navigator.of(context).pop();
       }
       _loadStaff();
@@ -154,13 +155,18 @@ class _SgaListActivesState extends State<SgaListActives> {
         urlPath: 'api/v1/sga/sgaAssets/assign',
         jsonData: FormData.fromMap({
           'sgaAsset_id': currentActive['id'] ?? currentActive['gp_id'],
-          'staff_id': staff['id'],
+          // El backend guarda en staff_id un USUARIO (auths2_users), no la ficha de
+          // personal. Enviar staff['id'] asignaba el activo al usuario que
+          // casualmente tuviera ese mismo id (p. ej. "Emilio").
+          'staff_id': staff['auths2_user_id'],
           'location_id': currentActive['location_id'],
           'notes': '',
         }),
       );
       if (mounted) {
-        snackBarFinalSucessFull(context: context, e: 'Personal actualizado');
+        snackBarFinalSucessFull(
+            context: context,
+            e: 'Activo entregado a ${staff['fullname'] ?? 'la persona'}');
         Navigator.of(context).pop();
         setState(() {
           reloder = !reloder;
@@ -225,14 +231,24 @@ class _SgaListActivesState extends State<SgaListActives> {
       builder: (ctx) {
         return StatefulBuilder(builder: (ctx, setStateDialog) {
           return AlertDialog(
-            title: const Text('Asignar Ubicación'),
+            // Llama a sgaAssets/return: el activo deja de estar asignado a una persona
+            // y vuelve al almacén elegido. Antes se titulaba "Asignar Ubicación".
+            title: Text(
+                'Devolver activo${element['name'] != null ? ': ${element['name']}' : ''}'),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Text(
+                    element['assigned_staff'] != null
+                        ? 'El activo deja de estar asignado a ${element['assigned_staff']['fullName'] ?? 'la persona'} y vuelve al almacén que elijas.'
+                        : 'El activo vuelve al almacén que elijas.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 12),
                   SelectComponent(
-                    label: 'Almacén origen *',
+                    label: 'Almacén al que se devuelve *',
                     items: _buildItems(_apiOptions),
                     value: _step1Warehouse,
                     onChanged: _apiOptions.isEmpty
@@ -275,7 +291,8 @@ class _SgaListActivesState extends State<SgaListActives> {
                           );
                           if (mounted) {
                             snackBarFinalSucessFull(
-                                context: context, e: 'Ubicación asignada');
+                                context: context,
+                                e: 'Activo devuelto al almacén');
                             Navigator.of(ctx).pop();
                             setState(() {
                               reloder = !reloder;
@@ -290,7 +307,7 @@ class _SgaListActivesState extends State<SgaListActives> {
                           }
                         }
                       },
-                child: const Text('Enviar'),
+                child: const Text('Devolver activo'),
               ),
             ],
           );
@@ -401,12 +418,12 @@ class _SgaListActivesState extends State<SgaListActives> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Leer tarjeta NFC',
+                  'Vincular tarjeta MIFARE a una persona',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Acerque la tarjeta del personal para identificarlo.',
+                  'Elige la persona y acerca su tarjeta: a partir de ahora esa tarjeta la identificará al entregarle activos.',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 16),
@@ -511,12 +528,12 @@ class _SgaListActivesState extends State<SgaListActives> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Leer tarjeta NFC',
+                  'Entregar activo${currentActive['name'] != null ? ': ${currentActive['name']}' : ''}',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Acerque la tarjeta del personal para identificarlo.',
+                  'Acerca la tarjeta MIFARE de la persona que recibe el activo. Quedará asignado a ella.',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 if (staffLoading)
@@ -630,8 +647,8 @@ class _SgaListActivesState extends State<SgaListActives> {
                   onPressed: () {
                     _openAssignLocationDialog(element);
                   },
-                  textContent: 'Asignar Ubicación',
-                  icon: Icons.add_location)
+                  textContent: 'Devolver activo',
+                  icon: Icons.assignment_return)
               : ButtonFilledIconTextComponent(
                   iconAlignment: IconAlignment.start,
                   color: Theme.of(context).colorScheme.primary,
