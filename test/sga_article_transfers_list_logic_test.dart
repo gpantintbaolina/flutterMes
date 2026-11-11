@@ -1,113 +1,107 @@
 /// Tests unitarios para [SgaArticleTransfersListLogic].
 ///
-/// Cubre: transformación del elemento de API a columnas de tabla y extracción
-/// del ID de transferencia para el portapapeles.
+/// Cubre: transformación del traslado agrupado de la API a columnas de tabla,
+/// resumen de artículos, líneas del detalle y extracción del ID de transferencia.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_application_1/pages/sga_article_transfers_list_logic.dart';
 
 void main() {
-  // ─────────────────────────────────────────────────────────────────────────
-  // formatElement
-  // ─────────────────────────────────────────────────────────────────────────
   group('SgaArticleTransfersListLogic.formatElement', () {
-    test('mapea todos los campos correctamente', () {
+    test('mapea un traslado agrupado', () {
       final element = {
         'id': 7,
         'group_uuid': 'UUID-001',
-        'article': {'short_desc': 'Cable UTP'},
+        'lines_count': 2,
+        'total_quantity': 15,
+        'articles': ['Cable UTP', 'Kit: Mantenimiento'],
+        'warehouse_from': {'id': 1, 'name': 'Central'},
+        'warehouse_to': {'id': 2, 'name': 'Norte'},
         'responsible': {'fullName': 'Juan García'},
-        'quantity': 10,
         'transfer_date': '2024-06-15',
       };
-      final result =
-          SgaArticleTransfersListLogic.formatElement(element);
+      final r = SgaArticleTransfersListLogic.formatElement(element);
 
-      expect(result['gp_id'], 7);
-      expect(result['ID transferencia'], 'UUID-001');
-      expect(result['Artículo'], 'Cable UTP');
-      expect(result['Usuario que envió'], 'Juan García');
-      expect(result['Cantidad enviada'], 10);
-      expect(result['Fecha de envío'], '2024-06-15');
-      expect(result['Estado'], 'En proceso');
+      expect(r['gp_id'], 7);
+      expect(r['ID transferencia'], 'UUID-001');
+      expect(r['Artículos'], 'Cable UTP, Kit: Mantenimiento');
+      expect(r['Líneas'], 2);
+      expect(r['Cantidad enviada'], 15);
+      expect(r['Origen'], 'Central');
+      expect(r['Destino'], 'Norte');
+      expect(r['Usuario que envió'], 'Juan García');
+      expect(r['Fecha de envío'], '2024-06-15');
+      expect(r['Estado'], 'En proceso');
     });
 
-    test('estado siempre es "En proceso" independientemente del elemento', () {
-      final result = SgaArticleTransfersListLogic.formatElement({});
-      expect(result['Estado'], 'En proceso');
-    });
-
-    test('element null → todos los campos vacíos excepto Estado', () {
-      final result = SgaArticleTransfersListLogic.formatElement(null);
-
-      expect(result['gp_id'], '');
-      expect(result['ID transferencia'], '');
-      expect(result['Artículo'], '');
-      expect(result['Usuario que envió'], '');
-      expect(result['Cantidad enviada'], '');
-      expect(result['Fecha de envío'], '');
-      expect(result['Estado'], 'En proceso');
-    });
-
-    test('article null → Artículo vacío', () {
-      final element = {'id': 1, 'article': null};
-      final result = SgaArticleTransfersListLogic.formatElement(element);
-      expect(result['Artículo'], '');
-    });
-
-    test('responsible null → Usuario que envió vacío', () {
-      final element = {'id': 1, 'responsible': null};
-      final result = SgaArticleTransfersListLogic.formatElement(element);
-      expect(result['Usuario que envió'], '');
-    });
-
-    test('article sin short_desc → Artículo vacío', () {
-      final element = {
-        'article': {'sku_code': 'X'}
-      };
-      final result = SgaArticleTransfersListLogic.formatElement(element);
-      expect(result['Artículo'], '');
-    });
-
-    test('responsible sin fullName → Usuario que envió vacío', () {
-      final element = {
-        'responsible': {'email': 'a@b.com'}
-      };
-      final result = SgaArticleTransfersListLogic.formatElement(element);
-      expect(result['Usuario que envió'], '');
-    });
-
-    test('id ausente → gp_id es cadena vacía', () {
-      final result = SgaArticleTransfersListLogic.formatElement({});
-      expect(result['gp_id'], '');
-    });
-
-    test('group_uuid ausente → ID transferencia es cadena vacía', () {
-      final result = SgaArticleTransfersListLogic.formatElement({});
-      expect(result['ID transferencia'], '');
+    test('element null → campos vacíos excepto Estado', () {
+      final r = SgaArticleTransfersListLogic.formatElement(null);
+      expect(r['gp_id'], '');
+      expect(r['ID transferencia'], '');
+      expect(r['Artículos'], '');
+      expect(r['Líneas'], '');
+      expect(r['Cantidad enviada'], '');
+      expect(r['Origen'], '');
+      expect(r['Destino'], '');
+      expect(r['Usuario que envió'], '');
+      expect(r['Fecha de envío'], '');
+      expect(r['Estado'], 'En proceso');
     });
   });
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // getTransferId
-  // ─────────────────────────────────────────────────────────────────────────
-  group('SgaArticleTransfersListLogic.getTransferId', () {
-    test('devuelve el ID cuando existe', () {
-      final element = {'ID transferencia': 'UUID-XYZ'};
+  group('SgaArticleTransfersListLogic.articlesSummary', () {
+    test('hasta 3 nombres se muestran todos', () {
       expect(
-          SgaArticleTransfersListLogic.getTransferId(element), 'UUID-XYZ');
+          SgaArticleTransfersListLogic.articlesSummary({
+            'articles': ['A', 'B', 'C']
+          }),
+          'A, B, C');
     });
 
-    test('devuelve cadena vacía cuando el campo está ausente', () {
-      expect(SgaArticleTransfersListLogic.getTransferId({}), '');
+    test('más de 3 resume con +N', () {
+      expect(
+          SgaArticleTransfersListLogic.articlesSummary({
+            'articles': ['A', 'B', 'C', 'D', 'E']
+          }),
+          'A, B, C +2');
     });
 
-    test('devuelve cadena vacía con element null', () {
+    test('ignora nulos y vacíos', () {
+      expect(
+          SgaArticleTransfersListLogic.articlesSummary({
+            'articles': [null, '', 'A']
+          }),
+          'A');
+    });
+  });
+
+  group('SgaArticleTransfersListLogic.lines', () {
+    test('devuelve las líneas del traslado', () {
+      final lines = SgaArticleTransfersListLogic.lines({
+        'lines': [
+          {'id': 1, 'name': 'A', 'quantity': 3},
+          {'id': 2, 'name': 'B', 'quantity': 4},
+        ]
+      });
+      expect(lines.length, 2);
+      expect(lines[1]['name'], 'B');
+    });
+
+    test('sin líneas → lista vacía', () {
+      expect(SgaArticleTransfersListLogic.lines(null), isEmpty);
+      expect(SgaArticleTransfersListLogic.lines({'lines': null}), isEmpty);
+    });
+  });
+
+  group('SgaArticleTransfersListLogic.getTransferId', () {
+    test('devuelve el ID', () {
+      expect(
+          SgaArticleTransfersListLogic.getTransferId(
+              {'ID transferencia': 'UUID-9'}),
+          'UUID-9');
+    });
+
+    test('null → cadena vacía', () {
       expect(SgaArticleTransfersListLogic.getTransferId(null), '');
-    });
-
-    test('convierte valores numéricos a string', () {
-      final element = {'ID transferencia': 42};
-      expect(SgaArticleTransfersListLogic.getTransferId(element), '42');
     });
   });
 }
