@@ -922,19 +922,120 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
     setState(() => _kitMissingMode.remove(kitId));
   }
 
+  /// Repinta desde las extensiones (setState es protegido).
+  void _refresh() => setState(() {});
+
+  /// Motivo por el que el reporte parcial no tiene sentido (null si lo tiene):
+  /// si no llegó nada se usa "Denegado" y si llegó todo, "Recibido".
+  String? _partialBlockReason({required bool nothing, required bool all}) {
+    if (nothing) return 'No ha llegado nada: usa "Denegado".';
+    if (all) return 'Ha llegado todo: usa "Recibido".';
+    return null;
+  }
+
+  /// Cantidad tecleada (admite coma decimal); null si está vacía o no es número.
+  double? _parseQty(String? text) {
+    final s = (text ?? '').trim().replaceAll(',', '.');
+    return s.isEmpty ? null : double.tryParse(s);
+  }
+
+  double _kitLotQty(Map item) =>
+      (item['kit_quantity'] as num?)?.toDouble() ??
+      (item['quantity'] as num?)?.toDouble() ??
+      0.0;
+
+  /// Piezas de un componente que viajaban en `saved` kits del lote.
+  double _kitLotMaxReceived(Map item, Map comp, double saved) {
+    final sentQty = (comp['qty'] as num?)?.toDouble() ?? 0.0;
+    final kitQty = _kitLotQty(item);
+    if (kitQty <= 0) return sentQty;
+    return sentQty * saved.clamp(0, kitQty) / kitQty;
+  }
+
+  /// Filas antiguas del kit: estado del formulario de cantidades recibidas.
+  String? _kitMissingBlockReason(List<Map<String, dynamic>> kitItems) {
+    final ctrlMap = _kitMissingControllers[kitItems.first['kit_id']] ?? {};
+    var nothing = true;
+    var all = true;
+    for (final item in kitItems) {
+      final sent = (item['quantity'] as num?)?.toDouble() ??
+          double.tryParse('${item['quantity']}') ??
+          0.0;
+      final got = _parseQty(ctrlMap[item['id']]?.text);
+      if (got == null) return 'Completa las cantidades recibidas.';
+      if (got > 0) nothing = false;
+      if (got < sent) all = false;
+    }
+    return _partialBlockReason(nothing: nothing, all: all);
+  }
+
+  /// Lote de kit: estado del formulario (kits recibidos + piezas recibidas).
+  String? _kitLotBlockReason(Map<String, dynamic> item) {
+    final id = item['id'];
+    final saved = _parseQty(_kitLotSavedCtrl[id]?.text);
+    if (saved == null) return 'Indica los kits recibidos.';
+    final ctrls = _kitLotMissingCtrls[id] ?? {};
+    var nothing = saved <= 0;
+    var anyPiece = false;
+    var allPieces = true;
+    for (final comp in _kitLotComponents(item)) {
+      final got = _parseQty(ctrls['${comp['article_id']}']?.text);
+      if (got == null) return 'Completa las piezas recibidas.';
+      if (got > 0) anyPiece = true;
+      if (got < _kitLotMaxReceived(item, comp, saved) - 1e-9) {
+        allPieces = false;
+      }
+    }
+    if (!anyPiece) nothing = true;
+    return _partialBlockReason(
+        nothing: nothing, all: saved >= _kitLotQty(item) && allPieces);
+  }
+
+  Widget _partialBlockNotice(String reason) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+        child: Row(
+          children: [
+            Icon(Icons.info_outline, size: 14, color: Colors.grey.shade600),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(reason,
+                  style:
+                      TextStyle(fontSize: 11.5, color: Colors.grey.shade700)),
+            ),
+          ],
+        ),
+      );
+
   /// Filas antiguas del kit (una por componente): solo cambia el estado de
   /// cada fila según lo recibido (todo → 5, nada → 2, parte → 6).
   Future<void> _submitKitMissing(List<Map<String, dynamic>> kitItems) async {
     final kitId = kitItems.first['kit_id'];
     final ctrlMap = _kitMissingControllers[kitId] ?? {};
+    double sentOf(Map item) =>
+        (item['quantity'] as num?)?.toDouble() ??
+        double.tryParse('${item['quantity']}') ??
+        0.0;
+    // No se puede recibir más de lo enviado (ni cantidades negativas).
+    for (final item in kitItems) {
+      final sent = sentOf(item);
+      final got = _parseQty(ctrlMap[item['id']]?.text);
+      if (got == null || got < 0 || got > sent) {
+        final art = (item['article'] as Map?) ?? {};
+        final name = art['sku_code']?.toString() ??
+            art['code_sku']?.toString() ??
+            art['short_desc']?.toString() ??
+            'Artículo #${item['id_article']}';
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(
+            '$name: la cantidad recibida debe estar entre 0 y ${_fmtNum(sent)}'));
+        return;
+      }
+    }
     await _runAction(() async {
       setState(() => _loading = true);
       var ok = true;
       for (final item in kitItems) {
-        final sent = (item['quantity'] as num?)?.toDouble() ??
-            double.tryParse('${item['quantity']}') ??
-            0.0;
-        final got = double.tryParse(ctrlMap[item['id']]?.text ?? '') ?? sent;
+        final sent = sentOf(item);
+        final got = _parseQty(ctrlMap[item['id']]?.text) ?? sent;
         final status = got >= sent ? 5 : (got <= 0 ? 2 : 6);
         ok = await _postTransferStatus(item['id'], {
               'status_id': status,
@@ -1015,9 +1116,10 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
         c.dispose();
       }
     }
+    // Piezas recibidas por componente: por defecto, todo lo enviado.
     _kitLotMissingCtrls[id] = {
       for (final c in _kitLotComponents(item))
-        '${c['article_id']}': TextEditingController(text: '0'),
+        '${c['article_id']}': TextEditingController(text: _fmtNum(c['qty'])),
     };
     setState(() => _kitLotMissingMode.add(id));
   }
@@ -1034,13 +1136,12 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
   }
 
   /// Recepción parcial de un lote: `saved` = kits recibidos y
-  /// `missing_components` = piezas que faltan en los kits recibidos.
+  /// `missing_components` = piezas que faltan en los kits recibidos
+  /// (lo que viajaba en ellos menos las piezas recibidas que indica el usuario).
   Future<void> _submitKitLotPartial(Map<String, dynamic> item) async {
     final id = item['id'];
-    final kitQty = (item['kit_quantity'] as num?)?.toDouble() ??
-        (item['quantity'] as num?)?.toDouble() ??
-        0.0;
-    final saved = double.tryParse(_kitLotSavedCtrl[id]?.text.trim() ?? '');
+    final kitQty = _kitLotQty(item);
+    final saved = _parseQty(_kitLotSavedCtrl[id]?.text);
     if (saved == null || saved < 0 || saved > kitQty) {
       ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(
           'Indica los kits recibidos (entre 0 y ${_fmtNum(kitQty)})'));
@@ -1051,16 +1152,28 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
           snackBarFinalError('No se ha recibido ningún kit: usa "Denegado"'));
       return;
     }
+    // Las piezas recibidas no pueden superar las que viajaban en los kits
+    // recibidos; la diferencia es lo que falta.
+    final ctrls = _kitLotMissingCtrls[id] ?? {};
     final missing = <Map<String, dynamic>>[];
-    (_kitLotMissingCtrls[id] ?? {}).forEach((articleId, ctrl) {
-      final q = double.tryParse(ctrl.text.trim()) ?? 0.0;
-      if (q > 0) {
+    for (final comp in _kitLotComponents(item)) {
+      final articleId = '${comp['article_id']}';
+      final max = _kitLotMaxReceived(item, comp, saved);
+      final got = _parseQty(ctrls[articleId]?.text);
+      if (got == null || got < 0 || got > max + 1e-9) {
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(
+            '${comp['label'] ?? 'Artículo #$articleId'}: las piezas '
+            'recibidas deben estar entre 0 y ${_fmtNum(max)}'));
+        return;
+      }
+      final lack = max - got;
+      if (lack > 1e-9) {
         missing.add({
           'article_id': int.tryParse(articleId) ?? articleId,
-          'quantity': q
+          'quantity': lack
         });
       }
-    });
+    }
     final allReceived = saved >= kitQty && missing.isEmpty;
 
     await _runAction(() async {
@@ -1094,11 +1207,29 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
     final kitName = kit?['name']?.toString() ?? 'Kit';
     final kitSku = kit?['sku_code']?.toString() ?? '';
     final kitQty = _fmtNum(item['kit_quantity'] ?? item['quantity']);
+    final kitQtyNum = (item['kit_quantity'] as num?)?.toDouble() ??
+        (item['quantity'] as num?)?.toDouble() ??
+        0.0;
+    // Recorta el valor del campo al máximo permitido mientras se escribe.
+    void clampCtrl(TextEditingController? c, double max) {
+      if (c == null) return;
+      final n = _parseQty(c.text);
+      if (n != null && n > max + 1e-9) {
+        c.text = _fmtNum(max);
+        c.selection = TextSelection.collapsed(offset: c.text.length);
+      }
+    }
+
+    // Piezas que viajaban en los kits recibidos (máximo recibible).
+    double maxReceivedOf(Map c) => _kitLotMaxReceived(
+        item, c, _parseQty(_kitLotSavedCtrl[id]?.text) ?? kitQtyNum);
+
     final incomplete = item['kit_incomplete'] == true;
     final isMissingMode = _kitLotMissingMode.contains(id);
     final comps = _kitLotComponents(item);
     final missingCtrls = _kitLotMissingCtrls[id] ?? {};
     final accent = isMissingMode ? Colors.orange : Colors.deepPurple;
+    final lotBlockReason = isMissingMode ? _kitLotBlockReason(item) : null;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1183,9 +1314,9 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               color: Colors.orange.shade50,
               child: Text(
-                'Indica cuántos kits han llegado y, si a los kits recibidos '
-                'les faltan piezas, cuántas faltan de cada artículo. Los kits '
-                'no recibidos y las piezas que faltan quedan como incidencia.',
+                'Indica cuántos kits han llegado y cuántas piezas de cada '
+                'artículo han llegado en ellos. Los kits no recibidos y las '
+                'piezas que faltan quedan como incidencia.',
                 style: TextStyle(fontSize: 11.5, color: Colors.orange.shade800),
               ),
             ),
@@ -1203,6 +1334,18 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
                     child: TextField(
                       controller: _kitLotSavedCtrl[id],
                       keyboardType: TextInputType.number,
+                      onChanged: (_) {
+                        clampCtrl(_kitLotSavedCtrl[id], kitQtyNum);
+                        // Al cambiar los kits recibidos, las piezas recibidas
+                        // pasan a ser el contenido completo de esos kits.
+                        if (_parseQty(_kitLotSavedCtrl[id]?.text) != null) {
+                          for (final c in comps) {
+                            missingCtrls['${c['article_id']}']?.text =
+                                _fmtNum(maxReceivedOf(c));
+                          }
+                        }
+                        setState(() {});
+                      },
                       textAlign: TextAlign.center,
                       decoration: InputDecoration(
                         isDense: true,
@@ -1223,7 +1366,7 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
             child: Text(
-                isMissingMode ? 'Piezas que faltan' : 'Contenido enviado',
+                isMissingMode ? 'Piezas recibidas' : 'Contenido enviado',
                 style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
@@ -1262,9 +1405,13 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
                         keyboardType: const TextInputType.numberWithOptions(
                             decimal: true),
                         textAlign: TextAlign.center,
+                        onChanged: (_) {
+                          clampCtrl(ctrl, maxReceivedOf(c));
+                          setState(() {});
+                        },
                         decoration: InputDecoration(
                           isDense: true,
-                          helperText: 'de ${_fmtNum(c['qty'])}',
+                          helperText: 'de ${_fmtNum(maxReceivedOf(c))}',
                           contentPadding: const EdgeInsets.symmetric(
                               vertical: 6, horizontal: 8),
                           border: OutlineInputBorder(
@@ -1278,6 +1425,7 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
           }),
           const SizedBox(height: 6),
           const Divider(height: 1),
+          if (lotBlockReason != null) _partialBlockNotice(lotBlockReason),
           Padding(
             padding: const EdgeInsets.all(12),
             child: isMissingMode
@@ -1288,15 +1436,16 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
                           onPressed:
                               _busy ? null : () => _exitKitLotMissingMode(id),
                           icon: const Icon(Icons.arrow_back, size: 16),
-                          label: const Text('Volver'),
+                          label: const Text('', style: TextStyle(fontSize: 10)),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         flex: 2,
                         child: ElevatedButton.icon(
-                          onPressed:
-                              _busy ? null : () => _submitKitLotPartial(item),
+                          onPressed: _busy || lotBlockReason != null
+                              ? null
+                              : () => _submitKitLotPartial(item),
                           icon: const Icon(Icons.send_outlined, size: 16),
                           label: const Text('Reportar'),
                           style: ElevatedButton.styleFrom(
@@ -1441,6 +1590,8 @@ extension _TransferCardHelpers on _SgaTransferArticleQrState {
     final kitQty = first['kit_quantity']?.toString() ?? '';
     final isMissingMode = _kitMissingMode.contains(kitId);
     final ctrlMap = _kitMissingControllers[kitId] ?? {};
+    final legacyBlockReason =
+        isMissingMode ? _kitMissingBlockReason(kitItems) : null;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1663,6 +1814,7 @@ extension _TransferCardHelpers on _SgaTransferArticleQrState {
                                 ctrl.selection = TextSelection.collapsed(
                                     offset: ctrl.text.length);
                               }
+                              _refresh();
                             },
                             decoration: InputDecoration(
                               isDense: true,
@@ -1695,6 +1847,7 @@ extension _TransferCardHelpers on _SgaTransferArticleQrState {
 
           // ── Botones del kit ───────────────────────────────────
           const Divider(height: 1),
+          if (legacyBlockReason != null) _partialBlockNotice(legacyBlockReason),
           Padding(
             padding: const EdgeInsets.all(12),
             child: isMissingMode
@@ -1716,8 +1869,9 @@ extension _TransferCardHelpers on _SgaTransferArticleQrState {
                       Expanded(
                         flex: 2,
                         child: ElevatedButton.icon(
-                          onPressed:
-                              _busy ? null : () => _submitKitMissing(kitItems),
+                          onPressed: _busy || legacyBlockReason != null
+                              ? null
+                              : () => _submitKitMissing(kitItems),
                           icon: const Icon(Icons.send_outlined, size: 16),
                           label: const Text('Reportar'),
                           style: ElevatedButton.styleFrom(

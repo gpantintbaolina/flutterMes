@@ -8,7 +8,11 @@ import 'package:flutter_application_1/interfaces_backend/sga_inventory_task.dart
 import 'package:flutter_application_1/services/sga_inventory_entries_controller.dart';
 
 /// Layout for cases 1, 1', 3, 3', 5: operator walks slot by slot.
-class SlotsFirstLayout extends StatelessWidget {
+///
+/// Los slots se ordenan por el último inventariado (el más reciente arriba;
+/// los que no tienen nada reportado, al final en su orden original) y se
+/// pueden filtrar con la lupa de la cabecera.
+class SlotsFirstLayout extends StatefulWidget {
   final WorkOrderResponse response;
   final InventoryEntriesController controller;
   final ValueNotifier<int?>? highlightSlotId;
@@ -19,6 +23,75 @@ class SlotsFirstLayout extends StatelessWidget {
     required this.controller,
     this.highlightSlotId,
   });
+
+  @override
+  State<SlotsFirstLayout> createState() => _SlotsFirstLayoutState();
+}
+
+class _SlotsFirstLayoutState extends State<SlotsFirstLayout> {
+  final TextEditingController _filterCtrl = TextEditingController();
+  bool _searching = false;
+
+  WorkOrderResponse get response => widget.response;
+  InventoryEntriesController get controller => widget.controller;
+  ValueNotifier<int?>? get highlightSlotId => widget.highlightSlotId;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.highlightSlotId?.addListener(_onHighlight);
+  }
+
+  @override
+  void dispose() {
+    widget.highlightSlotId?.removeListener(_onHighlight);
+    _filterCtrl.dispose();
+    super.dispose();
+  }
+
+  /// Un escaneo/búsqueda desde la AppBar debe encontrar su slot aunque el
+  /// filtro local lo esté ocultando.
+  void _onHighlight() {
+    if (widget.highlightSlotId?.value == null) return;
+    if (_filterCtrl.text.isEmpty) return;
+    setState(() => _filterCtrl.clear());
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searching = !_searching;
+      if (!_searching) _filterCtrl.clear();
+    });
+  }
+
+  /// Hora del último reporte del slot (artículos o kits). Null si no tiene
+  /// nada reportado; un reporte sin hora cuenta como "muy antiguo".
+  DateTime? _lastReportedAt(int slotId) {
+    DateTime? last;
+    void consider(DateTime? at) {
+      final t = at ?? DateTime.fromMillisecondsSinceEpoch(0);
+      if (last == null || t.isAfter(last!)) last = t;
+    }
+
+    for (final e in controller.entriesList) {
+      if (e.slotId == slotId && e.remoteId != null && e.included) {
+        consider(e.reportedAt);
+      }
+    }
+    for (final k in controller.kitResultsList) {
+      if (k.slotId == slotId) consider(k.countedAt);
+    }
+    return last;
+  }
+
+  bool _matches(WorkOrderSlot slot, String q) {
+    if (q.isEmpty) return true;
+    bool has(String? s) => (s ?? '').toLowerCase().contains(q);
+    return has(slot.code) ||
+        has(slot.denominacion) ||
+        has(slot.dependency) ||
+        slot.preloadedArticles.any((a) => has(a.skuCode) || has(a.shortDesc));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,47 +113,125 @@ class SlotsFirstLayout extends StatelessWidget {
       );
     }
 
+    // Orden: más recientemente inventariado arriba; sin reportes, al final
+    // conservando el orden original (sort estable por índice).
+    final q = _filterCtrl.text.trim().toLowerCase();
+    final indexed = <(int, WorkOrderSlot, DateTime?)>[
+      for (var i = 0; i < response.slots.length; i++)
+        if (_matches(response.slots[i], q))
+          (i, response.slots[i], _lastReportedAt(response.slots[i].id)),
+    ];
+    indexed.sort((a, b) {
+      final ta = a.$3, tb = b.$3;
+      if (ta != null && tb != null) {
+        final c = tb.compareTo(ta);
+        if (c != 0) return c;
+      } else if (ta != null) {
+        return -1;
+      } else if (tb != null) {
+        return 1;
+      }
+      return a.$1.compareTo(b.$1);
+    });
+    final slots = indexed.map((e) => e.$2).toList();
+    final firstSlotId =
+        response.slots.isNotEmpty ? response.slots.first.id : null;
+
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 96),
-      itemCount: response.slots.length + 1,
+      itemCount: slots.length + 1 + (slots.isEmpty ? 1 : 0),
       itemBuilder: (context, i) {
-        if (i == 0) return _buildIntro(context, task);
-        final slot = response.slots[i - 1];
+        if (i == 0) return _buildIntro(context, task, slots.length);
+        if (slots.isEmpty) {
+          return const InventoryEmptyState(
+            icon: Icons.search_off_rounded,
+            message: 'Ninguna ubicación coincide con la búsqueda.',
+          );
+        }
+        final slot = slots[i - 1];
         return _SlotCard(
+          // La clave mantiene el estado (expandido) al reordenar/filtrar.
+          key: ValueKey(slot.id),
           slot: slot,
           response: response,
           controller: controller,
           readOnly: readOnly,
-          startExpanded: i == 1,
+          startExpanded: slot.id == firstSlotId,
           highlightSlotId: highlightSlotId,
         );
       },
     );
   }
 
-  Widget _buildIntro(BuildContext context, WorkOrderTask task) {
+  Widget _buildIntro(BuildContext context, WorkOrderTask task, int shown) {
     final cs = Theme.of(context).colorScheme;
+    final total = response.slots.length;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(4, 4, 0, 4),
+      child: Column(
         children: [
-          Icon(Icons.format_list_bulleted_rounded, size: 16, color: cs.primary),
-          const SizedBox(width: 6),
-          Text(
-            'RECORRE SLOT POR SLOT',
-            style: TextStyle(
-              fontSize: 11,
-              letterSpacing: 0.8,
-              fontWeight: FontWeight.w700,
-              color: cs.primary,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Icon(Icons.format_list_bulleted_rounded,
+                  size: 16, color: cs.primary),
+              const SizedBox(width: 6),
+              Text(
+                'RECORRE SLOT POR SLOT',
+                style: TextStyle(
+                  fontSize: 11,
+                  letterSpacing: 0.8,
+                  fontWeight: FontWeight.w700,
+                  color: cs.primary,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                shown == total ? '$total slots' : '$shown de $total slots',
+                style: TextStyle(
+                    fontSize: 11,
+                    color: cs.outline,
+                    fontWeight: FontWeight.w600),
+              ),
+              IconButton(
+                tooltip: _searching ? 'Cerrar filtro' : 'Filtrar ubicaciones',
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints:
+                    const BoxConstraints(minWidth: 36, minHeight: 32),
+                iconSize: 20,
+                color: _searching ? cs.primary : cs.outline,
+                icon: Icon(_searching ? Icons.search_off : Icons.search),
+                onPressed: _toggleSearch,
+              ),
+            ],
+          ),
+          if (_searching)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 4, 4, 2),
+              child: TextField(
+                controller: _filterCtrl,
+                autofocus: true,
+                onChanged: (_) => setState(() {}),
+                style: const TextStyle(fontSize: 13.5),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'Código, denominación o artículo…',
+                  prefixIcon: const Icon(Icons.search, size: 18),
+                  suffixIcon: _filterCtrl.text.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.clear, size: 18),
+                          onPressed: () =>
+                              setState(() => _filterCtrl.clear()),
+                        ),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
             ),
-          ),
-          const Spacer(),
-          Text(
-            '${response.slots.length} slots',
-            style: TextStyle(
-                fontSize: 11, color: cs.outline, fontWeight: FontWeight.w600),
-          ),
         ],
       ),
     );
@@ -96,6 +247,7 @@ class _SlotCard extends StatefulWidget {
   final ValueNotifier<int?>? highlightSlotId;
 
   const _SlotCard({
+    super.key,
     required this.slot,
     required this.response,
     required this.controller,

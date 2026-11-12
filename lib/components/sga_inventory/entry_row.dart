@@ -100,6 +100,14 @@ class _EntryRowState extends State<EntryRow> {
                   _ExcludedTag(),
               ],
             ),
+            // Lo que el servidor ya tiene guardado de este ítem.
+            if (entry.remoteId != null && entry.reportedQuantity != null)
+              ReportedLine(
+                text:
+                    'Reportado: ${fmtInventoryQty(entry.reportedQuantity!)} uds',
+                at: entry.reportedAt,
+                notes: entry.reportedNotes,
+              ),
             if (entry.included && entry.showNotes)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -165,13 +173,11 @@ class _EntryRowState extends State<EntryRow> {
                                   '¿Seguro que quieres eliminar este hallazgo?'),
                               actions: [
                                 TextButton(
-                                  onPressed: () =>
-                                      Navigator.of(ctx).pop(false),
+                                  onPressed: () => Navigator.of(ctx).pop(false),
                                   child: const Text('Cancelar'),
                                 ),
                                 TextButton(
-                                  onPressed: () =>
-                                      Navigator.of(ctx).pop(true),
+                                  onPressed: () => Navigator.of(ctx).pop(true),
                                   style: TextButton.styleFrom(
                                       foregroundColor: Colors.red),
                                   child: const Text('Eliminar'),

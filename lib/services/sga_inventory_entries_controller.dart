@@ -129,6 +129,9 @@ class InventoryEntriesController extends ChangeNotifier {
             currentQuantity: art.currentQuantity,
             remoteId: my?.id,
             isUnexpected: my?.isUnexpected ?? false,
+            reportedQuantity: my?.quantity,
+            reportedNotes: my?.notes,
+            reportedAt: my?.countedAt,
             initialQuantityText: my != null && my.quantity != null
                 ? fmtQty(my.quantity!)
                 : (task.isInformed && art.currentQuantity != null
@@ -153,6 +156,9 @@ class InventoryEntriesController extends ChangeNotifier {
             currentQuantity: slot.currentQuantity,
             remoteId: my?.id,
             isUnexpected: my?.isUnexpected ?? false,
+            reportedQuantity: my?.quantity,
+            reportedNotes: my?.notes,
+            reportedAt: my?.countedAt,
             initialQuantityText: my != null && my.quantity != null
                 ? fmtQty(my.quantity!)
                 : (task.isInformed && slot.currentQuantity != null
@@ -187,6 +193,9 @@ class InventoryEntriesController extends ChangeNotifier {
         currentQuantity: null,
         remoteId: my.id,
         isUnexpected: my.isUnexpected,
+        reportedQuantity: my.quantity,
+        reportedNotes: my.notes,
+        reportedAt: my.countedAt,
         initialQuantityText: my.quantity != null ? fmtQty(my.quantity!) : '',
         initialNotesText: my.notes ?? '',
       );
@@ -204,6 +213,8 @@ class InventoryEntriesController extends ChangeNotifier {
         shortDesc: articleInfo?.shortDesc ?? '',
         remoteId: my.id,
         notFound: true,
+        reportedNotes: my.notes,
+        reportedAt: my.countedAt,
         initialNotesText: my.notes ?? '',
       );
     }
@@ -486,6 +497,9 @@ class InventoryEntriesController extends ChangeNotifier {
           : <String, dynamic>{};
       entry.remoteId = (data['id'] as num?)?.toInt() ?? entry.remoteId;
       entry.isUnexpected = data['is_unexpected'] == true;
+      entry.reportedQuantity = qty;
+      entry.reportedNotes = notes.isEmpty ? null : notes;
+      entry.reportedAt = parseServerDate(data['counted_at']) ?? DateTime.now();
       entry.saving = false;
       entry.saveError = null;
     } on DioException catch (e) {
@@ -519,6 +533,8 @@ class InventoryEntriesController extends ChangeNotifier {
           ? Map<String, dynamic>.from(parsed['data'] as Map)
           : <String, dynamic>{};
       entry.remoteId = (data['id'] as num?)?.toInt() ?? entry.remoteId;
+      entry.reportedNotes = notes.isEmpty ? null : notes;
+      entry.reportedAt = parseServerDate(data['counted_at']) ?? DateTime.now();
       entry.saving = false;
       entry.saveError = null;
     } on DioException catch (e) {
@@ -547,6 +563,9 @@ class InventoryEntriesController extends ChangeNotifier {
       );
       entry.remoteId = null;
       entry.isUnexpected = false;
+      entry.reportedQuantity = null;
+      entry.reportedNotes = null;
+      entry.reportedAt = null;
       entry.saving = false;
       entry.saveError = null;
     } on DioException catch (e) {
@@ -610,6 +629,7 @@ class InventoryEntriesController extends ChangeNotifier {
         'is_complete': isComplete,
         'components': body['components'],
         'notes': notes,
+        'counted_at': DateTime.now().toIso8601String(),
         ...data,
       });
       _kitResults[kitKey(slotId, kitId)] = result;

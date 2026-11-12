@@ -281,3 +281,80 @@ class StockBadge extends StatelessWidget {
     );
   }
 }
+
+/// Hora de un reporte: "10:32" si es de hoy, "05/11 10:32" si no.
+String fmtReportedAt(DateTime d) {
+  final l = d.toLocal();
+  final now = DateTime.now();
+  String two(int n) => n.toString().padLeft(2, '0');
+  final time = '${two(l.hour)}:${two(l.minute)}';
+  final sameDay =
+      l.year == now.year && l.month == now.month && l.day == now.day;
+  return sameDay ? time : '${two(l.day)}/${two(l.month)} $time';
+}
+
+/// Línea con lo que el operador ya ha reportado (confirmado por el servidor):
+/// "Reportado: 5 uds · 10:32", con detalle y notas opcionales debajo.
+class ReportedLine extends StatelessWidget {
+  final String text;
+  final DateTime? at;
+  final String? detail;
+  final String? notes;
+  final Color? color;
+
+  const ReportedLine({
+    super.key,
+    required this.text,
+    this.at,
+    this.detail,
+    this.notes,
+    this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? Colors.green.shade700;
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(Icons.task_alt, size: 13, color: c),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  at == null ? text : '$text · ${fmtReportedAt(at!)}',
+                  style: TextStyle(
+                      fontSize: 11.5, fontWeight: FontWeight.w600, color: c),
+                ),
+                if ((detail ?? '').isNotEmpty)
+                  Text(detail!, style: TextStyle(fontSize: 11, color: muted)),
+                if ((notes ?? '').trim().isNotEmpty)
+                  Text(
+                    'Notas: ${notes!.trim()}',
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: muted,
+                        fontStyle: FontStyle.italic),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cantidad sin decimales sobrantes: 5.0 → "5", 2.5 → "2.5".
+String fmtInventoryQty(double q) =>
+    q == q.truncateToDouble() ? q.toInt().toString() : q.toString();

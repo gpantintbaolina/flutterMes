@@ -290,10 +290,12 @@ class PreloadedSlot {
 
 class MyResult {
   final int id;
+
   /// Null when [notFound] is true — SPEC-018 branch where the operator
   /// declared the article doesn't exist in any slot of the warehouse.
   final int? slotId;
   final int articleId;
+
   /// Null when [notFound] is true.
   final double? quantity;
   final String? notes;
@@ -337,6 +339,12 @@ double? _toDouble(dynamic v) {
   if (v == null) return null;
   if (v is num) return v.toDouble();
   return double.tryParse(v.toString());
+}
+
+/// Fecha ISO del backend → DateTime (null si viene vacía o no es válida).
+DateTime? parseServerDate(dynamic v) {
+  final s = v?.toString() ?? '';
+  return s.isEmpty ? null : DateTime.tryParse(s);
 }
 
 int? _toInt(dynamic v) {
@@ -470,6 +478,9 @@ class MyKitResult {
   final String? notes;
   final bool isUnexpected;
 
+  /// Hora en que el servidor registró el conteo (`counted_at`/`updated_at`).
+  final DateTime? countedAt;
+
   MyKitResult({
     required this.id,
     required this.slotId,
@@ -480,6 +491,7 @@ class MyKitResult {
     this.components,
     this.notes,
     this.isUnexpected = false,
+    this.countedAt,
   });
 
   factory MyKitResult.fromJson(Map<String, dynamic> json) => MyKitResult(
@@ -497,6 +509,7 @@ class MyKitResult {
         notes: json['notes']?.toString(),
         isUnexpected:
             json['is_unexpected'] == true || json['is_unexpected'] == 1,
+        countedAt: parseServerDate(json['counted_at'] ?? json['updated_at']),
       );
 }
 
@@ -608,6 +621,12 @@ class CountEntry {
   /// Whether the notes field is expanded in the UI.
   bool showNotes;
 
+  /// Último reporte confirmado por el servidor (lo que el operador ya ha
+  /// enviado). Null mientras no hay nada guardado o tras un DELETE.
+  double? reportedQuantity;
+  String? reportedNotes;
+  DateTime? reportedAt;
+
   /// Text controllers for the inline editors. The controller manages their
   /// lifecycle.
   final TextEditingController quantityController;
@@ -629,6 +648,9 @@ class CountEntry {
     this.saving = false,
     this.saveError,
     this.showNotes = false,
+    this.reportedQuantity,
+    this.reportedNotes,
+    this.reportedAt,
     String initialQuantityText = '',
     String initialNotesText = '',
   })  : quantityController = TextEditingController(text: initialQuantityText),

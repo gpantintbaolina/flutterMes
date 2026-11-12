@@ -71,8 +71,7 @@ class NotFoundCard extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                             color: Colors.red.shade900,
                             decoration: TextDecoration.lineThrough,
-                            decorationColor:
-                                Colors.red.shade400,
+                            decorationColor: Colors.red.shade400,
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -106,6 +105,13 @@ class NotFoundCard extends StatelessWidget {
                           ),
                         ),
                       ],
+                      // Notas ya mostradas arriba: solo el estado y la hora.
+                      if (entry.remoteId != null)
+                        ReportedLine(
+                          text: 'Reportado: no encontrado',
+                          at: entry.reportedAt,
+                          color: Colors.red.shade700,
+                        ),
                     ],
                   ),
                 ),
@@ -169,8 +175,7 @@ class _NotFoundChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.search_off_rounded,
-              size: 11, color: Colors.red.shade700),
+          Icon(Icons.search_off_rounded, size: 11, color: Colors.red.shade700),
           const SizedBox(width: 3),
           Text('No encontrado en almacén',
               style: TextStyle(

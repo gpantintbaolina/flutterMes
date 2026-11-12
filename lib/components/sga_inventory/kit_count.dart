@@ -502,6 +502,19 @@ class _KitCountSheetState extends State<KitCountSheet> {
 
 /// Una fila de kit en un hueco: lote planificado ([lot]) o conteo inesperado.
 class KitCountRow extends StatelessWidget {
+  /// Piezas contadas del kit: "SKU1 ×2 · SKU2 ×1" (nombre de la receta).
+  String? _componentsDetail(Map<int, double>? comps) {
+    if (comps == null || comps.isEmpty) return null;
+    final labels = {
+      for (final r in kit.recipe)
+        r.articleId: r.skuCode.isNotEmpty ? r.skuCode : r.shortDesc,
+    };
+    return 'Piezas: ${comps.entries.map((e) {
+      final l = labels[e.key];
+      return '${(l == null || l.isEmpty) ? '#${e.key}' : l} ×${_fmtQty(e.value)}';
+    }).join(' · ')}';
+  }
+
   final InventoryEntriesController controller;
   final WorkOrderTask task;
   final int slotId;
@@ -570,14 +583,25 @@ class KitCountRow extends StatelessWidget {
                   if (task.isInformed && lot?.currentQuantity != null)
                     Text('Sistema: ${_fmtQty(lot!.currentQuantity!)} kit(s)',
                         style: TextStyle(fontSize: 11.5, color: cs.outline)),
+                  // Lo que el servidor ya tiene guardado de este kit.
+                  if (result != null)
+                    ReportedLine(
+                      text: 'Reportado: ${_fmtQty(result.countedQuantity)} '
+                          'kit(s)${incompleteCount ? ' · incompleto' : ''}',
+                      at: result.countedAt,
+                      detail: _componentsDetail(result.components),
+                      notes: result.notes,
+                      color: incompleteCount
+                          ? Colors.orange.shade800
+                          : Colors.green.shade700,
+                    ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
             if (counted)
               _Chip(
-                text: 'Contado: ${_fmtQty(result.countedQuantity)}'
-                    '${incompleteCount ? ' · incompleto' : ''}',
+                text: incompleteCount ? 'Incompleto' : 'Contado',
                 color: incompleteCount ? Colors.orange : Colors.green,
               )
             else
