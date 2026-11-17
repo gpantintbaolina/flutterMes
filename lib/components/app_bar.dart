@@ -12,6 +12,7 @@ class BaseAppBar extends StatelessWidget implements PreferredSizeWidget {
   final List<Widget>? widgets;
   final bool? goBackBool;
   final bool? goBackNavigator;
+  final bool? centerTitle;
 
   /// you can add more fields that meet your needs
 
@@ -20,7 +21,8 @@ class BaseAppBar extends StatelessWidget implements PreferredSizeWidget {
       this.titleCode,
       this.widgets,
       this.goBackBool,
-      this.goBackNavigator})
+      this.goBackNavigator,
+      this.centerTitle})
       : super(key: key);
 
   Widget? goBack(HistoryLogProvider value2, BuildContext context) {
@@ -47,6 +49,7 @@ class BaseAppBar extends StatelessWidget implements PreferredSizeWidget {
             colorString: Theme.of(context).colorScheme.surface,
             size: 16,
             textContent: traslate(context: context, code: titleCode ?? '')),
+        centerTitle: centerTitle,
         backgroundColor: backgroundColor,
         actions: widgets,
         automaticallyImplyLeading: goBackBool != null && goBackBool == true,
