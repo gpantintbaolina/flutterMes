@@ -57,6 +57,7 @@ class _SgaPickingState extends State<SgaPicking> {
 
   String? _qrData;
   bool _qrConfirmed = false;
+  bool _downloadingPackingList = false;
   Set<dynamic> _dueArticleIds = {};
   bool _loadingDueArticles = false;
 
@@ -253,7 +254,9 @@ class _SgaPickingState extends State<SgaPicking> {
         // Al retomar un traslado con todas las líneas ya recogidas (p. ej. tras
         // cerrar la app) no queda ninguna línea por confirmar que genere el QR:
         // se genera aquí para poder validarlo y completar la orden.
-        if (_filterType == 'transfer' && _allLinesConfirmed) {
+        // El consumo muestra el QR de la orden y la descarga del comprobante
+        // desde que se abre, sin esperar a recoger las líneas (TOBALINA-1043).
+        if (_filterType == 'consumption' || _allLinesConfirmed) {
           _qrData = detail['code']?.toString() ?? detail['id']?.toString();
         }
       });
@@ -282,9 +285,7 @@ class _SgaPickingState extends State<SgaPicking> {
       if (mounted) {
         setState(() {
           _lineConfirmed[lineId] = true;
-          if (_filterType == 'transfer' &&
-              _allLinesConfirmed &&
-              _qrData == null) {
+          if (_allLinesConfirmed && _qrData == null) {
             // El backend agrupa los traslados del picking con
             // group_uuid = code de la orden: el QR debe codificar ese valor.
             _qrData = _orderDetail?['code']?.toString() ??
@@ -424,7 +425,11 @@ class _SgaPickingState extends State<SgaPicking> {
       } else {
         ScaffoldMessenger.of(context)
             .showSnackBar(snackBarFinalSuccessful('Orden completada'));
-        Navigator.of(context).pop();
+        // Consumo: ofrecer el comprobante con QR antes de salir.
+        if (_filterType == 'consumption') {
+          await _offerPackingListAfterComplete();
+        }
+        if (mounted) Navigator.of(context).pop();
       }
     } on DioException catch (e) {
       if (mounted) {
@@ -482,6 +487,59 @@ class _SgaPickingState extends State<SgaPicking> {
     );
     if (slot == null || !mounted) return;
     setState(() => _lineDestSlots[lineId] = Map<String, dynamic>.from(slot));
+  }
+
+  /// Descarga el PDF de la orden generado en el backend (packing list del
+  /// traslado o comprobante del consumo, ambos con el QR) y abre el diálogo
+  /// de imprimir / guardar / compartir.
+  Future<void> _downloadPackingList() async {
+    if (_orderDetail == null || _downloadingPackingList) return;
+    final orderId = _orderDetail!['id'];
+    final code = _orderDetail!['code']?.toString() ?? '$orderId';
+    final prefix = _filterType == 'consumption' ? 'consumo' : 'packing-list';
+    setState(() => _downloadingPackingList = true);
+    try {
+      final bytes = await GetHttpClientCustom().getBytesDio(
+        context: context,
+        urlPath: 'api/v1/sga/internal/orders/$orderId/packing-list',
+        queryParameters: {'format': 'pdf'},
+        loader: false,
+      );
+      if (!mounted) return;
+      await Printing.layoutPdf(
+        name: '$prefix-$code.pdf',
+        onLayout: (_) async => bytes,
+      );
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(snackBarFinalError(errorMessage(e)));
+      }
+    } finally {
+      if (mounted) setState(() => _downloadingPackingList = false);
+    }
+  }
+
+  Future<void> _offerPackingListAfterComplete() async {
+    final download = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Consumo completado'),
+        content: const Text(
+            '¿Quieres descargar el comprobante del consumo (PDF con QR)?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Ahora no')),
+          ElevatedButton.icon(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            icon: const Icon(Icons.picture_as_pdf, size: 18),
+            label: const Text('Descargar'),
+          ),
+        ],
+      ),
+    );
+    if (download == true && mounted) await _downloadPackingList();
   }
 
   Future<void> _printQr() async {
@@ -1101,6 +1159,12 @@ class _SgaPickingState extends State<SgaPicking> {
           _buildWorkOrderInfo(primary),
           const SizedBox(height: 12),
 
+          // QR del consumo arriba, visible al abrir la orden (TOBALINA-1043).
+          if (_filterType == 'consumption' && _qrData != null) ...[
+            _buildQrSection(),
+            const SizedBox(height: 12),
+          ],
+
           // Progress badge
           Container(
             margin: const EdgeInsets.only(bottom: 12),
@@ -1137,61 +1201,91 @@ class _SgaPickingState extends State<SgaPicking> {
 
           ...active.map((line) => _buildLineCard(line, primary)),
 
-          // ── QR section (transfer only) ────────────────────
+          // ── QR del traslado (abajo: se genera al recoger todo) ──
           if (_filterType == 'transfer' && _qrData != null) ...[
             const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: Colors.grey.shade200),
-                borderRadius: BorderRadius.circular(10),
+            _buildQrSection(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// QR de la orden con imprimir QR y descargar el PDF del backend (packing
+  /// list / comprobante). En el traslado añade la confirmación de entrega.
+  Widget _buildQrSection() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        children: [
+          Text(
+              _filterType == 'transfer'
+                  ? 'Código QR del traslado'
+                  : 'Código QR del consumo',
+              style:
+                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text(_qrData!,
+              style: TextStyle(fontSize: 10, color: Colors.grey.shade500),
+              textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          QrImageView(
+            data: _qrData!,
+            version: QrVersions.auto,
+            size: 180,
+            backgroundColor: Colors.white,
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _printQr,
+              icon: const Icon(Icons.print, size: 18),
+              label: const Text('Imprimir / Descargar QR'),
+              style: OutlinedButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
-              child: Column(
-                children: [
-                  const Text('Código QR del traslado',
-                      style:
-                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 4),
-                  Text(_qrData!,
-                      style:
-                          TextStyle(fontSize: 10, color: Colors.grey.shade500),
-                      textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  QrImageView(
-                    data: _qrData!,
-                    version: QrVersions.auto,
-                    size: 180,
-                    backgroundColor: Colors.white,
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: _printQr,
-                      icon: const Icon(Icons.print, size: 18),
-                      label: const Text('Imprimir / Descargar QR'),
-                      style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8)),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: const Text(
-                      'Confirmo que he impreso y entregado el QR al transportista',
-                      style: TextStyle(fontSize: 13),
-                    ),
-                    value: _qrConfirmed,
-                    onChanged: (v) => setState(() => _qrConfirmed = v ?? false),
-                    controlAffinity: ListTileControlAffinity.leading,
-                  ),
-                ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _downloadingPackingList ? null : _downloadPackingList,
+              icon: _downloadingPackingList
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.picture_as_pdf, size: 18),
+              label: Text(_filterType == 'transfer'
+                  ? 'Descargar packing list (PDF)'
+                  : 'Descargar (PDF)'),
+              style: OutlinedButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
+            ),
+          ),
+          if (_filterType == 'transfer') ...[
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text(
+                'Confirmo que he impreso y entregado el QR al transportista',
+                style: TextStyle(fontSize: 13),
+              ),
+              value: _qrConfirmed,
+              onChanged: (v) => setState(() => _qrConfirmed = v ?? false),
+              controlAffinity: ListTileControlAffinity.leading,
             ),
           ],
         ],

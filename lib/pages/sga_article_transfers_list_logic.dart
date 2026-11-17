@@ -22,7 +22,9 @@ class SgaArticleTransfersListLogic {
       'Cantidad enviada': element?['total_quantity'] ?? '',
       'Origen': element?['warehouse_from']?['name'] ?? '',
       'Destino': element?['warehouse_to']?['name'] ?? '',
-      'Usuario que envió': element?['responsible']?['fullName'] ?? '',
+      'Usuario que envió': element?['responsible']?['user'] ??
+          element?['responsible']?['fullName'] ??
+          '',
       'Fecha de envío': element?['transfer_date'] ?? '',
       'Estado': 'En proceso',
     };

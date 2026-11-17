@@ -42,6 +42,10 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
   final Map<dynamic, Map<String, TextEditingController>> _kitLotMissingCtrls =
       {};
 
+  // ── Recepción múltiple (TOBALINA-1043): filas de artículo marcadas para
+  // recibirlas completas en una misma ubicación ──
+  final Set<dynamic> _bulkSelected = {};
+
   // Almacenes del usuario ("Usuarios por almacén"). Solo quien es usuario del
   // almacén DESTINO puede validar la entrada. null = aún cargando.
   Set<int>? _myWarehouseIds;
@@ -168,6 +172,7 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
       setState(() {
         _validation = preres.cast<Map<String, dynamic>>();
         _currentStep = 1;
+        _bulkSelected.clear();
       });
     } catch (e) {
       if (!mounted) return;
@@ -448,6 +453,7 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
       Map? slot,
       String saved = '0',
       String? label,
+      String? labelKey,
       String? sentLabel,
       String? savedLabel}) async {
     final article = item?['article'];
@@ -490,7 +496,7 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
       title: title,
       message: message,
       details: [
-        MapEntry(label != null ? 'Kit' : 'Artículo',
+        MapEntry(labelKey ?? (label != null ? 'Kit' : 'Artículo'),
             label ?? [code, desc].where((e) => e.isNotEmpty).join(' · ')),
         MapEntry('Enviado', sent),
         if ((state == 5 || state == 6) && (savedLabel ?? saved).isNotEmpty)
@@ -744,6 +750,8 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
                 }
                 final seenKits = <dynamic>{};
                 final widgets = <Widget>[];
+                final bulkBar = _buildBulkBar(primary);
+                if (bulkBar != null) widgets.add(bulkBar);
                 for (final item in _validation!) {
                   final kitId = item['kit_id'];
                   if (kitId == null) {
@@ -924,6 +932,9 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
 
   /// Repinta desde las extensiones (setState es protegido).
   void _refresh() => setState(() {});
+
+  /// setState accesible desde la extensión de las tarjetas (TOBALINA-1043).
+  void _update(VoidCallback fn) => setState(fn);
 
   /// Motivo por el que el reporte parcial no tiene sentido (null si lo tiene):
   /// si no llegó nada se usa "Denegado" y si llegó todo, "Recibido".
@@ -1230,6 +1241,9 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
     final missingCtrls = _kitLotMissingCtrls[id] ?? {};
     final accent = isMissingMode ? Colors.orange : Colors.deepPurple;
     final lotBlockReason = isMissingMode ? _kitLotBlockReason(item) : null;
+    final bulkSelectable =
+        !isMissingMode && _canValidate(item['id_warehouse_to']);
+    final bulkSelected = _bulkSelected.contains(id);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1304,6 +1318,26 @@ class _SgaTransferArticleQrState extends State<SgaTransferArticleQr> {
                           fontWeight: FontWeight.w700,
                           color: Colors.white)),
                 ),
+                if (bulkSelectable) ...[
+                  const SizedBox(width: 6),
+                  SizedBox(
+                    height: 24,
+                    width: 24,
+                    child: Checkbox(
+                      value: bulkSelected,
+                      visualDensity: VisualDensity.compact,
+                      onChanged: _busy
+                          ? null
+                          : (v) => _update(() {
+                                if (v == true) {
+                                  _bulkSelected.add(id);
+                                } else {
+                                  _bulkSelected.remove(id);
+                                }
+                              }),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1518,12 +1552,16 @@ extension _TransferCardHelpers on _SgaTransferArticleQrState {
     final qty = item['quantity']?.toString() ?? '0';
     final date = item['transfer_date']?.toString() ?? '';
     final qtyInt = int.tryParse(qty) ?? 0;
+    final selectable = _canValidate(warehouseToId);
+    final selected = _bulkSelected.contains(transferId);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: Colors.grey.shade200),
+        color: selected ? primary.withValues(alpha: 0.04) : Colors.white,
+        border: Border.all(
+            color: selected ? primary : Colors.grey.shade200,
+            width: selected ? 1.5 : 1),
         borderRadius: BorderRadius.circular(10),
         boxShadow: [
           BoxShadow(
@@ -1536,23 +1574,53 @@ extension _TransferCardHelpers on _SgaTransferArticleQrState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (code.isNotEmpty)
-            Container(
-              margin: const EdgeInsets.only(bottom: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade100,
-                borderRadius: BorderRadius.circular(4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: code.isNotEmpty
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(code,
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.grey,
+                                letterSpacing: 0.5,
+                              )),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
-              child: Text(code,
-                  style: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey,
-                    letterSpacing: 0.5,
-                  )),
-            ),
+              if (selectable)
+                SizedBox(
+                  height: 24,
+                  width: 24,
+                  child: Checkbox(
+                    value: selected,
+                    visualDensity: VisualDensity.compact,
+                    onChanged: _busy
+                        ? null
+                        : (v) => _update(() {
+                              if (v == true) {
+                                _bulkSelected.add(transferId);
+                              } else {
+                                _bulkSelected.remove(transferId);
+                              }
+                            }),
+                  ),
+                ),
+            ],
+          ),
           Text(desc,
               style:
                   const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
@@ -1934,6 +2002,179 @@ extension _TransferCardHelpers on _SgaTransferArticleQrState {
         ],
       ),
     );
+  }
+
+  // ── Recepción múltiple (TOBALINA-1043) ──────────────────────────────────────
+
+  /// Filas que el usuario puede validar y que se ubican en un hueco: artículos
+  /// y lotes de kit (los que no están en modo "faltan piezas"). Las filas
+  /// antiguas de kit (una por componente) solo cambian de estado y no entran.
+  List<Map<String, dynamic>> get _bulkCandidates => (_validation ?? const [])
+      .where((i) =>
+          (i['kit_id'] == null ||
+              (_isKitLotRow(i) && !_kitLotMissingMode.contains(i['id']))) &&
+          _canValidate(i['id_warehouse_to']))
+      .toList();
+
+  /// Centro de coste con el que entra la fila (el lote de kit lleva el suyo).
+  String _bulkCostCenter(Map i) =>
+      (_isKitLotRow(i) ? i['kit_cost_center'] : i['cost_center'])
+          ?.toString()
+          .trim() ??
+      '';
+
+  List<Map<String, dynamic>> get _bulkSelectedItems =>
+      _bulkCandidates.where((i) => _bulkSelected.contains(i['id'])).toList();
+
+  /// Motivo por el que la selección no puede ir a una sola ubicación, o null.
+  /// Todas deben entrar en el mismo almacén destino y con el mismo centro de
+  /// coste: la ubicación elegida tiene que valer para todas.
+  String? _bulkBlockReason(List<Map<String, dynamic>> items) {
+    if (items.isEmpty) return null;
+    final warehouses =
+        items.map((i) => i['id_warehouse_to']?.toString() ?? '').toSet();
+    if (warehouses.length > 1) {
+      return 'Los artículos seleccionados van a almacenes distintos.';
+    }
+    final costCenters =
+        items.map(_bulkCostCenter).toSet();
+    if (costCenters.length > 1) {
+      return 'Los artículos seleccionados tienen centros de coste distintos.';
+    }
+    return null;
+  }
+
+  Widget? _buildBulkBar(Color primary) {
+    final candidates = _bulkCandidates;
+    if (candidates.length < 2) return null;
+    final selected = _bulkSelectedItems;
+    final blockReason = _bulkBlockReason(selected);
+    final allSelected = selected.length == candidates.length;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: primary.withValues(alpha: 0.05),
+        border: Border.all(color: primary.withValues(alpha: 0.3)),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.checklist, size: 18, color: primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  selected.isEmpty
+                      ? 'Marca varios artículos o kits para recibirlos completos en una misma ubicación'
+                      : '${selected.length} de ${candidates.length} seleccionados',
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+              ),
+              TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => _update(() {
+                          if (allSelected) {
+                            _bulkSelected.clear();
+                          } else {
+                            _bulkSelected
+                                .addAll(candidates.map((i) => i['id']));
+                          }
+                        }),
+                child: Text(allSelected ? 'Quitar todos' : 'Todos'),
+              ),
+            ],
+          ),
+          if (blockReason != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(blockReason,
+                  style:
+                      TextStyle(fontSize: 12, color: Colors.orange.shade800)),
+            ),
+          if (selected.isNotEmpty)
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _busy || blockReason != null
+                    ? null
+                    : () => _runAction(() => _receiveSelected(selected)),
+                icon: const Icon(Icons.move_to_inbox_outlined, size: 18),
+                label: Text(
+                    'Recibir ${selected.length} completos en una ubicación'),
+                style: ElevatedButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Recibe completas (estado 5, todo lo enviado) las filas marcadas en una
+  /// única ubicación. Las recepciones parciales siguen siendo una a una.
+  Future<void> _receiveSelected(List<Map<String, dynamic>> items) async {
+    if (items.isEmpty || _bulkBlockReason(items) != null) return;
+    final first = items.first;
+    final slot = await _pickReceptionSlot(first['id_warehouse_to'],
+        costCenter: _bulkCostCenter(first));
+    if (slot == null || !mounted) return;
+
+    _update(() => _loading = true);
+    final failed = <Map<String, dynamic>>[];
+    num totalQty = 0;
+    num totalKits = 0;
+    for (final item in items) {
+      final isKit = _isKitLotRow(item);
+      final qty = item['quantity']?.toString() ?? '0';
+      // Lote de kit: recepción completa como en _receiveKitTransfer (sin
+      // 'saved'); artículo: todo lo enviado.
+      final ok = await _postTransferStatus(
+          item['id'],
+          isKit
+              ? {'status_id': 5, 'slot_id': slot['id']}
+              : {'status_id': 5, 'saved': qty, 'slot_id': slot['id']});
+      if (!mounted) return;
+      if (!ok) {
+        failed.add(item);
+      } else if (isKit) {
+        totalKits += _kitLotQty(item);
+      } else {
+        totalQty += num.tryParse(qty) ?? 0;
+      }
+    }
+    _update(() => _loading = false);
+
+    final okCount = items.length - failed.length;
+    // Si fallaron todos, los errores ya se mostraron en _postTransferStatus.
+    if (okCount == 0) return;
+    if (failed.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('${failed.length} fila(s) no se pudieron recibir; '
+            'revísalos uno a uno.'),
+      ));
+    }
+    await _showResult(5, items.map((i) => i['id']).join(', #'),
+        slot: slot,
+        labelKey: 'Artículos / kits',
+        label: '$okCount de ${items.length} recibidos',
+        sentLabel: _bulkTotalLabel(totalQty, totalKits),
+        savedLabel: _bulkTotalLabel(totalQty, totalKits));
+  }
+
+  String _bulkTotalLabel(num units, num kits) {
+    final parts = <String>[
+      if (units > 0) '${_fmtNum(units)} ud.',
+      if (kits > 0) '${_fmtNum(kits)} kit${kits == 1 ? '' : 's'}',
+    ];
+    return parts.isEmpty ? '0' : parts.join(' + ');
   }
 
   Widget _buildTransferActions({
