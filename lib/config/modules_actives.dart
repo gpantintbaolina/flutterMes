@@ -46,6 +46,18 @@ final Map<String, Function(BuildContext context)> modulesActives = {
   'epis_assignment': (BuildContext context) {
     RoutesV2().episAssignmentList(context: context);
   },
+  // Solicitud de EPIs (misma key que la web: config/modules.js → epis_request)
+  'epis_request': (BuildContext context) {
+    RoutesV2().episRequestList(context: context);
+  },
+  // Aprobación de solicitudes (web: personal/episRequestApproval)
+  'epis_request_approval': (BuildContext context) {
+    RoutesV2().episRequestApproval(context: context);
+  },
+  // Solicitud grupal (web: personal/episgrouprequest)
+  'epis_group_request': (BuildContext context) {
+    RoutesV2().episGroupRequestList(context: context);
+  },
   // ASSETS2
   'gmao_assets2': (BuildContext context) {
     RoutesV2().gmaoAsset2List(context: context);

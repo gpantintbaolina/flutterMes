@@ -40,7 +40,8 @@ class SharedPreferencesProvider extends ChangeNotifier {
         id: userDecode['id'] ?? -1,
         email: userDecode['email'] ?? '',
         permissions: userDecode['permissions'] ?? [],
-        groups: userDecode['groups'] ?? []);
+        groups: userDecode['groups'] ?? [],
+        staffId: int.tryParse('${userDecode['staff_id'] ?? ''}'));
     notifyListeners();
   }
 

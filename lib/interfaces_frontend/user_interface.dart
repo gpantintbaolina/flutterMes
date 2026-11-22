@@ -18,11 +18,16 @@ class UserProfile implements UserRaw {
   @override
   List groups;
 
+  /// Ficha de trabajador (`staff_staff.id`) del usuario, si tiene. La
+  /// devuelve el login (`staff_id`); necesaria para EPIs.
+  int? staffId;
+
   @override
   UserProfile(
       {required this.username,
       required this.id,
       required this.email,
       required this.permissions,
-      required this.groups});
+      required this.groups,
+      this.staffId});
 }

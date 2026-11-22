@@ -102,6 +102,30 @@ final globalLang = {
   "Capacitación": {"cat": "Formació", "en": "Training"},
   "Maquinas": {"cat": "Màquines", "en": "Machines"},
   "Epis": {"cat": "Equips de protecció individual", "en": "Epis"},
+  "Mis solicitudes de EPIs": {
+    "cat": "Les meves sol·licituds d'EPIs",
+    "en": "My PPE requests"
+  },
+  "Crear solicitud de EPIs": {
+    "cat": "Crear sol·licitud d'EPIs",
+    "en": "Create PPE request"
+  },
+  "Aprobación de Solicitudes de EPIs": {
+    "cat": "Aprovació de sol·licituds d'EPIs",
+    "en": "PPE request approval"
+  },
+  "Solicitudes grupales de EPIs": {
+    "cat": "Sol·licituds grupals d'EPIs",
+    "en": "Group PPE requests"
+  },
+  "Crear solicitud grupal de EPIs": {
+    "cat": "Crear sol·licitud grupal d'EPIs",
+    "en": "Create group PPE request"
+  },
+  "Asignación de EPIS": {
+    "cat": "Assignació d'EPIs",
+    "en": "PPE assignment"
+  },
   "Personal": {"cat": "Personal", "en": "Staff"},
   "Fecha de expiración": {"cat": "Data d'expiració", "en": "Expiration date"},
   "Fecha de aceptación o rechazo": {

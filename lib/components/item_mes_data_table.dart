@@ -31,28 +31,44 @@ class ItemMesDataTable extends StatelessWidget {
       required this.listCard,
       required this.rowRaw});
 
+  /// Color de fondo de un registro: `colorSet` > `coloring` (si no hay
+  /// `select`) > selección. Lo usa también el `itemBuilder` de
+  /// `MesDataTablePage` para que la UI personalizada tenga el mismo color.
+  static Color resolveColor({
+    required BuildContext context,
+    required Map element,
+    ColorsCards? bgColor,
+    bool? select,
+    Color? colorSet,
+  }) {
+    if (colorSet != null) {
+      return colorSet;
+    }
+    if (bgColor != null && select == null) {
+      Color colorDymamic = Theme.of(context).colorScheme.primary;
+      bgColor.colors.forEach((str, color) {
+        if (element[bgColor.key] == str) {
+          colorDymamic = color;
+        }
+      });
+      return colorDymamic;
+    } else {
+      return select == null
+          ? Theme.of(context).colorScheme.primary
+          : element['#select'] == false
+              ? Theme.of(context).colorScheme.primary
+              : Theme.of(context).colorScheme.onSurface;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    bgColorDynamic() {
-      if (colorSet != null) {
-        return colorSet;
-      }
-      if (bgColor != null && select == null) {
-        Color colorDymamic = Theme.of(context).colorScheme.primary;
-        bgColor!.colors.forEach((str, color) {
-          if (element[bgColor!.key] == str) {
-            colorDymamic = color;
-          }
-        });
-        return colorDymamic;
-      } else {
-        return select == null
-            ? Theme.of(context).colorScheme.primary
-            : element['#select'] == false
-                ? Theme.of(context).colorScheme.primary
-                : Theme.of(context).colorScheme.onSurface;
-      }
-    }
+    bgColorDynamic() => resolveColor(
+        context: context,
+        element: element,
+        bgColor: bgColor,
+        select: select,
+        colorSet: colorSet);
 
     borderStyle() {
       return border;

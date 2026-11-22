@@ -9,6 +9,11 @@ import 'package:flutter_application_1/pages/cae_workers_list.dart';
 import 'package:flutter_application_1/pages/cae_workers_tc2.dart';
 import 'package:flutter_application_1/pages/dashboard.dart';
 import 'package:flutter_application_1/pages/epis_assigment_list.dart';
+import 'package:flutter_application_1/pages/epis_group_request_form.dart';
+import 'package:flutter_application_1/pages/epis_group_request_list.dart';
+import 'package:flutter_application_1/pages/epis_request_approval.dart';
+import 'package:flutter_application_1/pages/epis_request_form.dart';
+import 'package:flutter_application_1/pages/epis_request_list.dart';
 import 'package:flutter_application_1/pages/gmao_asset2_list_page.dart';
 import 'package:flutter_application_1/pages/gmao_maintenance_order_form.dart';
 import 'package:flutter_application_1/pages/gmao_maintenance_order_list.dart';
@@ -254,6 +259,48 @@ class RoutesV2 {
         CupertinoPageRoute(
             settings: const RouteSettings(name: '/episAssignmentList'),
             builder: (context) => const EpisAssigmentListPage()));
+  }
+
+  episRequestList({required BuildContext context}) {
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/episRequestList'),
+            builder: (context) => const EpisRequestListPage()));
+  }
+
+  /// Devuelve `true` si se envió la solicitud.
+  Future<bool?> episRequestForm({required BuildContext context}) {
+    return Navigator.push<bool>(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/episRequestForm'),
+            builder: (context) => const EpisRequestFormPage()));
+  }
+
+  episRequestApproval({required BuildContext context}) {
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/episRequestApproval'),
+            builder: (context) => const EpisRequestApprovalPage()));
+  }
+
+  episGroupRequestList({required BuildContext context}) {
+    Navigator.push(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/episGroupRequestList'),
+            builder: (context) => const EpisGroupRequestListPage()));
+  }
+
+  /// Devuelve `true` si se creó la solicitud grupal.
+  Future<bool?> episGroupRequestForm({required BuildContext context}) {
+    return Navigator.push<bool>(
+        context,
+        CupertinoPageRoute(
+            settings: const RouteSettings(name: '/episGroupRequestForm'),
+            builder: (context) => const EpisGroupRequestFormPage()));
   }
 
   accessFind({required BuildContext context}) {

@@ -21,6 +21,7 @@ import 'package:flutter_application_1/hooks/list_flex.dart';
 import 'package:flutter_application_1/interfaces_frontend/colors_cards.dart';
 import 'package:flutter_application_1/interfaces_frontend/filter_interface.dart';
 import 'package:flutter_application_1/interfaces_frontend/header_interface.dart';
+import 'package:flutter_application_1/interfaces_frontend/mes_data_table_item_interface.dart';
 import 'package:flutter_application_1/provider/mes_data_table_tools.dart';
 import 'package:flutter_application_1/services/httpClient.dart';
 import 'package:provider/provider.dart';
@@ -56,8 +57,16 @@ class MesDataTablePage extends StatefulWidget {
 
   /// Se invoca con la lista cruda del API tras cargar (para caché offline).
   final void Function(List<Map>)? onListLoaded;
+
+  /// UI propia para cada registro. `null` = tarjeta por defecto
+  /// ([ItemMesDataTable]). Recibe el registro crudo y el formateado, el
+  /// color de `coloring` y las acciones de `onClick`, `select` y `countItem`.
+  /// No se envuelve en `TextButton`: el tap lo gestiona el propio item con
+  /// `item.onTap`. `longstring` no aplica.
+  final MesDataTableItemBuilder? itemBuilder;
   const MesDataTablePage(
       {super.key,
+      this.itemBuilder,
       this.onClick,
       this.onListLoaded,
       this.onColoringTap,
@@ -90,6 +99,10 @@ class MesDataTablePage extends StatefulWidget {
 
 class _MesDataTablePageState extends State<MesDataTablePage> {
   List<Map> listCard = [];
+
+  /// Registro crudo de cada mapa formateado de [listCard]. Va asociado al
+  /// propio objeto, así sigue bien aunque [listCard] se vacíe o se concatene.
+  final Expando<Map> _rawOf = Expando<Map>('rawOf');
 
   TextEditingController searchController = TextEditingController(text: '');
   ScrollController scrollingController = ScrollController();
@@ -252,6 +265,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
       final findList = returnList(objectRaw: listRaw);
       for (var element in findList) {
         final Map mapFormat = widget.format(element);
+        if (element is Map) _rawOf[mapFormat] = element;
         if (mapFormat.keys.toList() is List<HeaderInterface>) {
           addAllHeaders
               .addAll(mapFormat.keys.toList() as List<HeaderInterface>);
@@ -427,13 +441,20 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
       if (listRaw.isNotEmpty && widget.onListLoaded != null) {
         widget.onListLoaded!(listRaw.cast<Map>());
       }
+      // Paginación de Laravel dentro de `data` ({data: {data, current_page,
+      // last_page}}) o en la raíz ({data: [...], current_page, last_page}),
+      // como hacen los endpoints con LengthAwarePaginator->toArray().
+      final Map? pageMeta = response['data'] is Map
+          ? response['data']
+          : (response is Map && response['last_page'] != null
+              ? response
+              : null);
       formatingData(
           listRaw: listRaw,
           scrolling: scrolling,
           forCurrentPage:
-              response['data'] is List ? 1 : response['data']?['current_page'],
-          forLastPage:
-              response['data'] is List ? 1 : response['data']?['last_page']);
+              int.tryParse('${pageMeta?['current_page'] ?? 1}') ?? 1,
+          forLastPage: int.tryParse('${pageMeta?['last_page'] ?? 1}') ?? 1);
       if (mounted) {
         setState(() {
           empty = listCard.isEmpty ? true : false;
@@ -445,6 +466,56 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
             .showSnackBar(snackBarFinalError(errorMessage(e)));
       }
     }
+  }
+
+  // ─── itemBuilder ────────────────────────────────────────────────────────
+
+  /// Igual que [ItemMesDataTable]: localiza el registro por `gp_id`.
+  int _indexOf(Map element) =>
+      listCard.indexWhere((e) => e['gp_id'] == element['gp_id']);
+
+  void _toggleSelect(Map element) {
+    final i = _indexOf(element);
+    if (i < 0) return;
+    setState(() => listCard[i]['#select'] = !(listCard[i]['#select'] == true));
+    widget.selectHandler?.call(listCard);
+  }
+
+  void _changeAmount(Map element, int delta) {
+    final i = _indexOf(element);
+    if (i < 0) return;
+    final current = (listCard[i]['#amount'] as num?) ?? 0;
+    final next = current + delta;
+    setState(() => listCard[i]['#amount'] = next < 0 ? 0 : next);
+    widget.countHandler?.call(listCard);
+  }
+
+  Widget _buildCustomItem(BuildContext context, Map element, int index) {
+    return widget.itemBuilder!(
+      context,
+      MesDataTableItemInterface(
+        raw: _rawOf[element] ?? element,
+        element: element,
+        index: index,
+        color: ItemMesDataTable.resolveColor(
+          context: context,
+          element: element,
+          bgColor: widget.coloring,
+          select: widget.select,
+        ),
+        onTap: widget.onClick == null ? null : () => widget.onClick!(element),
+        selectable: widget.select != null,
+        selected: element['#select'] == true,
+        toggleSelect:
+            widget.select == null ? null : () => _toggleSelect(element),
+        countable: widget.countItem != null,
+        amount: (element['#amount'] as num?) ?? 0,
+        increment:
+            widget.countItem == null ? null : () => _changeAmount(element, 1),
+        decrement:
+            widget.countItem == null ? null : () => _changeAmount(element, -1),
+      ),
+    );
   }
 
   isHeaderWidgets() {
@@ -676,6 +747,10 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                             // physics: AlwaysScrollableScrollPhysics(),
                             itemBuilder: (context, index) {
                               final Map element = listCard.elementAt(index);
+                              if (widget.itemBuilder != null) {
+                                return _buildCustomItem(
+                                    context, element, index);
+                              }
                               final values = element.values.toList();
                               final keys = element.keys.toList();
                               final List<Flex> rowRaw = listFlex(
