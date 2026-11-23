@@ -175,6 +175,7 @@ class _ArticulosTabState extends State<_ArticulosTab> {
     return MesDataTablePage(
       codeTitle: 'Stock',
       urlGet: 'api/v1/sga/location/slots/stock/list',
+      suggestionsUrl: 'api/v1/sga/location/slots/stock/suggestions',
       moreFilters:
           '&include_quarantine=true&include_returns=true&slotlocked=true',
       reload: _reload,

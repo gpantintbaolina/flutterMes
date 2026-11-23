@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-// import 'dart:typed_data';
+import 'dart:typed_data';
 import 'package:curl_logger_dio_interceptor/curl_logger_dio_interceptor.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -172,6 +172,58 @@ class GetHttpClientCustom {
         await urlDioDie(context: context, requestOptions: e.requestOptions);
       }
       rethrow;
+    }
+  }
+
+  /// Descarga un fichero binario (p. ej. un PDF). Usa un Dio aparte porque el
+  /// interceptor de [dio] decodifica todas las respuestas como UTF-8, lo que
+  /// corrompería el fichero. Los errores se devuelven como [DioException] con
+  /// el cuerpo (JSON) en `message`.
+  Future<Uint8List> getBytesDio({
+    required BuildContext context,
+    required String urlPath,
+    Map<String, dynamic>? queryParameters,
+    bool loader = true,
+  }) async {
+    final prefs = Provider.of<SharedPreferencesProvider>(context, listen: false);
+    final client = Dio(BaseOptions(
+      responseType: ResponseType.bytes,
+      headers: {
+        'authorization': 'Bearer ${prefs.tokenUser}',
+        ...TelemetryService.instance.requestHeaders,
+      },
+    ));
+    if (loader == true) showLoaderComponent(context);
+    try {
+      final Response<List<int>> a = await client.get<List<int>>(
+        prefs.tenant + urlPath,
+        queryParameters: queryParameters,
+      );
+      if (loader == true) {
+        // ignore: use_build_context_synchronously
+        closeDialog(context);
+      }
+      return Uint8List.fromList(a.data ?? const []);
+    } on DioException catch (e) {
+      if (loader == true) {
+        // ignore: use_build_context_synchronously
+        closeDialog(context);
+      }
+      final int statusCode = e.response?.statusCode ?? 0;
+      if (statusCode == 401 || statusCode == 302) {
+        // ignore: use_build_context_synchronously
+        await urlDioDie(context: context, requestOptions: e.requestOptions);
+      }
+      final body = e.response?.data;
+      throw DioException(
+        requestOptions: e.requestOptions,
+        response: e.response,
+        message: body is List<int>
+            ? utf8.decode(body, allowMalformed: true)
+            : (statusCode == 0
+                ? 'Sin conexión con el servidor. Verifica tu red.'
+                : e.message),
+      );
     }
   }
 

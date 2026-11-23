@@ -64,9 +64,15 @@ class MesDataTablePage extends StatefulWidget {
   /// No se envuelve en `TextButton`: el tap lo gestiona el propio item con
   /// `item.onTap`. `longstring` no aplica.
   final MesDataTableItemBuilder? itemBuilder;
+
+  /// Si se define, tras cada búsqueda (>= 3 caracteres) se piden búsquedas
+  /// parecidas a este endpoint (`?search=`) y se muestran como chips
+  /// "¿Quisiste decir?" por si el operario tecleó mal (TOBALINA-1043).
+  final String? suggestionsUrl;
   const MesDataTablePage(
       {super.key,
       this.itemBuilder,
+      this.suggestionsUrl,
       this.onClick,
       this.onListLoaded,
       this.onColoringTap,
@@ -109,6 +115,9 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
   int currentPage = 1;
   int lastPage = 1;
   bool empty = false;
+  List<String> searchSuggestions = [];
+  String lastSuggestionsSearch = '';
+  int _suggestionsSeq = 0;
   List<HeaderInterface> filterAdvancedHeaders = [];
   List<DropdownMenuItem<dynamic>> selectFilterHeaders = [];
   List<DropdownMenuItem<dynamic>> conditionalQuerysMesDataTable = [];
@@ -460,6 +469,7 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
           empty = listCard.isEmpty ? true : false;
         });
       }
+      if (!scrolling) loadSuggestions(filterLog);
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -514,6 +524,82 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
             widget.countItem == null ? null : () => _changeAmount(element, 1),
         decrement:
             widget.countItem == null ? null : () => _changeAmount(element, -1),
+      ),
+    );
+  }
+
+  // ─── Sugerencias de búsqueda (TOBALINA-1043) ───────────────────────────
+
+  /// Pide búsquedas parecidas sin bloquear la lista; si llega tarde (ya se
+  /// buscó otra cosa) se descarta. Un fallo aquí no debe molestar al operario.
+  Future<void> loadSuggestions(String search) async {
+    if (widget.suggestionsUrl == null) return;
+    final term = search.trim();
+    final seq = ++_suggestionsSeq;
+    if (term.length < 3) {
+      if (searchSuggestions.isNotEmpty && mounted) {
+        setState(() {
+          searchSuggestions = [];
+          lastSuggestionsSearch = '';
+        });
+      }
+      return;
+    }
+    try {
+      final response = await GetHttpClientCustom().getDio(
+        context: context,
+        urlPath:
+            '${widget.suggestionsUrl}?search=${Uri.encodeQueryComponent(term)}',
+        loader: false,
+      );
+      if (!mounted || seq != _suggestionsSeq) return;
+      final data = response is Map ? response['data'] : null;
+      setState(() {
+        searchSuggestions =
+            data is List ? data.map((e) => e.toString()).toList() : [];
+        lastSuggestionsSearch = term;
+      });
+    } catch (_) {
+      if (mounted && seq == _suggestionsSeq) {
+        setState(() => searchSuggestions = []);
+      }
+    }
+  }
+
+  void applySuggestion(String term) {
+    setState(() {
+      searchSuggestions = [];
+      searchController.text = term;
+      currentPage = 1;
+    });
+    getList();
+  }
+
+  Widget suggestionsWidget() {
+    final color = empty
+        ? Colors.orange.shade800
+        : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Icon(Icons.lightbulb_outline, size: 16, color: color),
+          Text(
+            empty
+                ? 'Sin resultados para "$lastSuggestionsSearch". ¿Quisiste decir?'
+                : 'Búsquedas parecidas:',
+            style: TextStyle(fontSize: 12, color: color),
+          ),
+          ...searchSuggestions.map((s) => ActionChip(
+                avatar: const Icon(Icons.search, size: 14),
+                label: Text(s, style: const TextStyle(fontSize: 12)),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => applySuggestion(s),
+              )),
+        ],
       ),
     );
   }
@@ -712,6 +798,10 @@ class _MesDataTablePageState extends State<MesDataTablePage> {
                             // ),
                           ],
                         ),
+                  searchSuggestions.isNotEmpty &&
+                          searchController.text.trim() == lastSuggestionsSearch
+                      ? suggestionsWidget()
+                      : const SizedBox.shrink(),
                   ...widget.listHeadersWidgets ?? [],
                   _silentReloading
                       ? const Padding(

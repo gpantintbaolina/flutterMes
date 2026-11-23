@@ -1,10 +1,10 @@
 /// Devolución de artículos consumidos al stock (SPEC-063).
 ///
-/// El centro de coste es obligatorio: garantiza que, si esas unidades se
-/// vuelven a consumir en el futuro, el gating de SPEC-059 las excluya de
-/// cualquier llamada a SAP (esa cantidad "ya se dio de baja una vez" desde
-/// la perspectiva de SAP). El slot destino debe pertenecer a ese mismo
-/// centro de coste — se filtra al elegirlo, igual que en SPEC-062.
+/// El centro de coste se elige de la misma lista que el de un slot (vacío, K
+/// o F) y el slot destino debe tener ese mismo centro — se filtra al elegirlo,
+/// igual que en SPEC-062. TOBALINA-1043: sin centro de coste la devolución se
+/// envía a SAP (como un ajuste de stock, y si SAP no la acepta no se hace);
+/// con K o F no se llama a SAP. Siempre queda una solicitud de ajuste aprobada.
 library;
 
 import 'package:dio/dio.dart';
@@ -29,7 +29,13 @@ class _SgaReturnConsumptionSheetState extends State<SgaReturnConsumptionSheet> {
   List<dynamic> _warehouses = [];
   dynamic _selectedWarehouseId;
 
-  final TextEditingController _costCenterCtrl = TextEditingController();
+  /// '' = sin centro de coste (se envía a SAP); 'K' / 'F' = no se envía.
+  String _costCenter = '';
+  static const List<MapEntry<String, String>> _costCenterOptions = [
+    MapEntry('', 'Sin centro de coste (se envía a SAP)'),
+    MapEntry('K', 'K'),
+    MapEntry('F', 'F'),
+  ];
   final TextEditingController _qtyCtrl = TextEditingController(text: '1');
   final TextEditingController _obsCtrl = TextEditingController();
 
@@ -45,7 +51,6 @@ class _SgaReturnConsumptionSheetState extends State<SgaReturnConsumptionSheet> {
 
   @override
   void dispose() {
-    _costCenterCtrl.dispose();
     _qtyCtrl.dispose();
     _obsCtrl.dispose();
     super.dispose();
@@ -80,16 +85,13 @@ class _SgaReturnConsumptionSheetState extends State<SgaReturnConsumptionSheet> {
     });
   }
 
-  String get _costCenter => _costCenterCtrl.text.trim();
-
-  bool get _canPickSlot =>
-      _selectedWarehouseId != null && _costCenter.isNotEmpty;
+  bool get _canPickSlot => _selectedWarehouseId != null;
 
   Future<void> _pickSlot() async {
     if (!_canPickSlot) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Selecciona almacén y centro de coste primero')),
+            content: Text('Selecciona el almacén primero')),
       );
       return;
     }
@@ -114,7 +116,6 @@ class _SgaReturnConsumptionSheetState extends State<SgaReturnConsumptionSheet> {
   bool get _canSubmit =>
       !_saving &&
       _selectedWarehouseId != null &&
-      _costCenter.isNotEmpty &&
       _selectedArticle != null &&
       _selectedSlot != null &&
       (num.tryParse(_qtyCtrl.text.trim()) ?? 0) > 0;
@@ -125,7 +126,7 @@ class _SgaReturnConsumptionSheetState extends State<SgaReturnConsumptionSheet> {
 
     setState(() => _saving = true);
     try {
-      await GetHttpClientCustom().postDio(
+      final res = await GetHttpClientCustom().postDio(
         context: context,
         urlPath:
             'api/v1/sga/location/slots/${_selectedSlot!['id']}/stock/return-consumption',
@@ -138,8 +139,13 @@ class _SgaReturnConsumptionSheetState extends State<SgaReturnConsumptionSheet> {
         }),
       );
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalSuccessful('Consumo devuelto al stock'));
+        final body = res is Response ? res.data : res;
+        final data = body is Map ? body['data'] : null;
+        final sentToSap = data is Map && data['sent_to_sap'] == true;
+        final adjId = data is Map ? data['adjustment_request_id'] : null;
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalSuccessful(
+            '${sentToSap ? 'Consumo devuelto al stock y enviado a SAP' : 'Consumo devuelto al stock'}'
+            '${adjId != null ? ' (ajuste #$adjId aprobado)' : ''}'));
         Navigator.of(context).pop(true);
       }
     } on DioException catch (e) {
@@ -239,7 +245,7 @@ class _SgaReturnConsumptionSheetState extends State<SgaReturnConsumptionSheet> {
                 ),
                 const SizedBox(height: 14),
 
-                // ── Info banner: cost center obligatorio ────────
+                // ── Info banner: centro de coste y SAP ──────────
                 Container(
                   width: double.infinity,
                   padding:
@@ -257,7 +263,9 @@ class _SgaReturnConsumptionSheetState extends State<SgaReturnConsumptionSheet> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'El centro de coste es obligatorio: evita que estas unidades vuelvan a imputarse a SAP si se consumen de nuevo.',
+                          _costCenter.isEmpty
+                              ? 'Sin centro de coste: la devolución se envía a SAP. Si SAP no la acepta, no se registra.'
+                              : 'Con centro de coste $_costCenter: no se envía a SAP.',
                           style: TextStyle(
                               fontSize: 11.5, color: Colors.amber.shade900),
                         ),
@@ -305,11 +313,11 @@ class _SgaReturnConsumptionSheetState extends State<SgaReturnConsumptionSheet> {
                 if (!_loadingWarehouses && _warehouses.isEmpty)
                   const SgaNoWarehouseNotice(),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _costCenterCtrl,
+                DropdownButtonFormField<String>(
+                  value: _costCenter,
+                  isExpanded: true,
                   decoration: InputDecoration(
-                    labelText: 'Centro de coste *',
-                    hintText: 'Ej. 1234',
+                    labelText: 'Centro de coste',
                     prefixIcon: const Icon(Icons.badge_outlined, size: 20),
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8)),
@@ -317,7 +325,17 @@ class _SgaReturnConsumptionSheetState extends State<SgaReturnConsumptionSheet> {
                         horizontal: 12, vertical: 10),
                     isDense: true,
                   ),
-                  onChanged: (_) => setState(() => _selectedSlot = null),
+                  items: _costCenterOptions
+                      .map((o) => DropdownMenuItem<String>(
+                            value: o.key,
+                            child: Text(o.value,
+                                overflow: TextOverflow.ellipsis),
+                          ))
+                      .toList(),
+                  onChanged: (v) => setState(() {
+                    _costCenter = v ?? '';
+                    _selectedSlot = null;
+                  }),
                 ),
                 const SizedBox(height: 20),
                 Divider(height: 1, color: Colors.grey.shade200),
@@ -386,7 +404,7 @@ class _SgaReturnConsumptionSheetState extends State<SgaReturnConsumptionSheet> {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              'Selecciona almacén y centro de coste para ver ubicaciones válidas',
+                              'Selecciona el almacén para ver ubicaciones válidas',
                               style: TextStyle(
                                   fontSize: 11, color: Colors.grey.shade500),
                             ),

@@ -62,7 +62,8 @@ class _SgaPickingListState extends State<SgaPickingList> {
           'gp_id': element?['id'] ?? '',
           'Albaran': element['id_albaran'],
           'Estado': 'Pendiente',
-          'Usuario que validó': element?['user']?['fullName'] ?? '',
+          'Usuario que validó':
+              element?['user']?['user'] ?? element?['user']?['fullName'] ?? '',
           'Fecha de recepción': element?['date'] ?? '',
           'Daños de empaque': element?['images_report'] == "[]" ? 'No' : 'Sí',
           'Contenido del albaran validado':
