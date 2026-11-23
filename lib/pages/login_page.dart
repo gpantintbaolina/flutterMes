@@ -260,8 +260,7 @@ class _LoginPageState extends State<LoginPage> {
         } else {
           message = 'Error al iniciar sesión';
         }
-        ScaffoldMessenger.of(context)
-            .showSnackBar(snackBarFinalError(message));
+        ScaffoldMessenger.of(context).showSnackBar(snackBarFinalError(message));
       }
     } finally {
       isHandlingSessionExpired = false;
